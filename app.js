@@ -214,6 +214,7 @@
   // ---------- 補助 ----------
   const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
   function formatDate(str) {
+    if (/^\d{4}$/.test(String(str || '').trim())) return `${String(str).trim()}年（日にち不明）`;
     const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(str || '').trim());
     if (!m) return str || '';
     const d = new Date(+m[1], +m[2] - 1, +m[3]);
@@ -221,6 +222,7 @@
   }
 
   function shortDate(str) {
+    if (/^\d{4}$/.test(String(str || '').trim())) return `${String(str).trim()}年のどこか`;
     const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(str || '').trim());
     return m ? `${+m[2]}月${+m[3]}日` : (str || '');
   }
@@ -229,6 +231,12 @@
     if (v == null || v === '') return '';
     const n = Number(v);
     return Number.isFinite(n) ? `${n}%` : String(v);
+  }
+
+  // 飲んだ回数。書いていない記録は1回として扱う
+  function countOf(item) {
+    const n = Math.floor(Number(item && item.count));
+    return Number.isFinite(n) && n >= 1 ? Math.min(n, 999) : 1;
   }
 
   function clampRating(n) {
@@ -270,45 +278,212 @@
     const b = el('button', ITEM_CLASS[kind]);
     b.type = 'button';
     const what = kind === 'cocktail' ? 'カクテル' : typeLabelOf(item, kind);
-    b.setAttribute('aria-label', `${item.name || '名前なし'}（${what}）の詳細を見る`);
+    const n = countOf(item);
+    b.setAttribute('aria-label', `${item.name || '名前なし'}（${what}${n >= 2 ? `、${n}回` : ''}）の詳細を見る`);
     b.innerHTML = ART[kind](item);
-    b.appendChild(el('span', 'tag', item.name || '名前なし'));
+    const tag = el('span', 'tag');
+    tag.appendChild(el('span', 'tag-name', item.name || '名前なし'));
+    if (n >= 2) tag.appendChild(el('span', 'tag-count', `×${n}`));
+    b.appendChild(tag);
     b.addEventListener('click', () => openSheet(item, kind, b));
     return b;
   }
 
-  function layoutRows(host, list, kind, rowClass, slotVar, padX, minRows, emptyText, gapPx) {
-    const slot = cssPx(slotVar), gap = gapPx || cssPx('--gap');
-    const width = host.clientWidth - padX * 2;
-    const perRow = Math.max(1, Math.floor((width + gap) / (slot + gap)));
-    const rows = list.length ? chunk(list, perRow) : [];
-    while (rows.length < minRows) rows.push([]);
+  // ---------- 絞り込み ----------
+  const filter = { q: '', kind: 'all', rating: 0, year: '' };
+
+  function filterActive() {
+    return !!(filter.q || filter.kind !== 'all' || filter.rating || filter.year);
+  }
+
+  function matches(item, kind) {
+    if (filter.kind !== 'all') {
+      const [k, sub] = filter.kind.split(':');
+      if (k !== kind) return false;
+      if (sub && (kind === 'cocktail' ? item.glass : item.type) !== sub) return false;
+    }
+    if (filter.rating && clampRating(item.rating) < filter.rating) return false;
+    if (filter.year && String(item.date || '').slice(0, 4) !== filter.year) return false;
+    if (filter.q) {
+      const hay = [item.name, item.place, item.memo, item.base, item.flavor, typeLabelOf(item, kind),
+        ...(Array.isArray(item.ingredients) ? item.ingredients : [])].join(' ').toLowerCase();
+      if (!filter.q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w))) return false;
+    }
+    return true;
+  }
+
+  function fillFilterOptions() {
+    const sel = $('flt-kind');
+    if (!sel.options.length) {
+      const add = (parent, value, label) => { const o = el('option', null, label); o.value = value; parent.appendChild(o); };
+      add(sel, 'all', 'すべて');
+      const g1 = document.createElement('optgroup'); g1.label = '瓶（酒棚）';
+      add(g1, 'bottle', '瓶すべて');
+      Object.entries(BOTTLE_TYPES).forEach(([k, t]) => add(g1, `bottle:${k}`, t.label));
+      const g2 = document.createElement('optgroup'); g2.label = 'カクテル（カウンター）';
+      add(g2, 'cocktail', 'カクテルすべて');
+      Object.entries(GLASS_TYPES).forEach(([k, t]) => add(g2, `cocktail:${k}`, t.label));
+      const g3 = document.createElement('optgroup'); g3.label = '缶（冷蔵庫）';
+      add(g3, 'can', '缶すべて');
+      Object.entries(CAN_TYPES).forEach(([k, t]) => add(g3, `can:${k}`, t.label));
+      sel.append(g1, g2, g3);
+    }
+    // 年は記録にある年だけ
+    const years = new Set();
+    [...data.bottles, ...data.cocktails, ...data.cans].forEach((d) => {
+      const y = String(d.date || '').slice(0, 4);
+      if (/^\d{4}$/.test(y)) years.add(y);
+    });
+    if (filter.year) years.add(filter.year);
+    const ysel = $('flt-year');
+    const want = ['', ...[...years].sort().reverse()];
+    const have = Array.from(ysel.options).map((o) => o.value);
+    if (want.join() !== have.join()) {
+      ysel.replaceChildren();
+      want.forEach((y) => { const o = el('option', null, y ? `${y}年` : 'すべて'); o.value = y; ysel.appendChild(o); });
+      ysel.value = filter.year;
+    }
+  }
+
+  function onFilterChange() {
+    filter.q = $('flt-q').value.trim();
+    filter.kind = $('flt-kind').value || 'all';
+    filter.rating = Number($('flt-rating').value) || 0;
+    filter.year = $('flt-year').value || '';
+    pageOf.bottle = pageOf.cocktail = pageOf.can = null;
+    render();
+  }
+
+  let qTimer = 0;
+  $('flt-q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(onFilterChange, 200); });
+  ['flt-kind', 'flt-rating', 'flt-year'].forEach((id) => $(id).addEventListener('change', onFilterChange));
+  $('filter-toggle').addEventListener('click', () => {
+    const open = $('filter-panel').hidden;
+    $('filter-panel').hidden = !open;
+    $('filter-toggle').setAttribute('aria-expanded', String(open));
+    if (open) $('flt-q').focus();
+  });
+  $('filter-clear').addEventListener('click', () => {
+    $('flt-q').value = '';
+    $('flt-kind').value = 'all';
+    $('flt-rating').value = '0';
+    $('flt-year').value = '';
+    onFilterChange();
+  });
+
+  // ---------- 並べる（棚は1ページ3段まで。あふれたら左右にめくる） ----------
+  const AREAS = {
+    bottle:   { host: 'shelves',      list: 'bottles',   rowClass: 'shelf',       slotVar: '--slot',       pad: (s) => (s ? 8 : 12),  gap: 0, minRows: 2, maxRows: 3, unit: '本', count: 'bottle-count',   empty: 'まだ空っぽ。「一杯を記録する」から1本並べてみて' },
+    cocktail: { host: 'counter',      list: 'cocktails', rowClass: 'counter-row', slotVar: '--glass-slot', pad: (s) => (s ? 10 : 16), gap: 0, minRows: 1, maxRows: 2, unit: '杯', count: 'cocktail-count', empty: 'まだグラスがありません' },
+    can:      { host: 'fridge-inside', list: 'cans',     rowClass: 'fridge-row',  slotVar: '--can-slot',   pad: () => 10,             gap: 8, minRows: 2, maxRows: 3, unit: '缶', count: 'can-count',      empty: 'まだ缶がありません' }
+  };
+  const pageOf = { bottle: null, cocktail: null, can: null };   // null = いちばん新しいページ
+  const pageCount = { bottle: 1, cocktail: 1, can: 1 };
+
+  function perRowOf(kind) {
+    const a = AREAS[kind];
+    const small = window.matchMedia('(max-width: 480px)').matches;
+    const slot = cssPx(a.slotVar), gap = a.gap || cssPx('--gap');
+    return Math.max(1, Math.floor(($(a.host).clientWidth - a.pad(small) * 2 + gap) / (slot + gap)));
+  }
+
+  function layoutArea(kind, turn) {
+    const a = AREAS[kind];
+    // 種類で絞っているときは関係ないコーナーを隠す（幅を測る前に）
+    $(`area-${kind}`).hidden = filter.kind !== 'all' && filter.kind.split(':')[0] !== kind;
+    const host = $(a.host);
+    const all = data[a.list];
+    const list = all.filter((item) => matches(item, kind));
+    const perRow = perRowOf(kind);
+    const pageSize = perRow * a.maxRows;
+    const pages = Math.max(1, Math.ceil(list.length / pageSize));
+    pageCount[kind] = pages;
+    let page = pageOf[kind] == null ? pages - 1 : Math.min(pageOf[kind], pages - 1);
+    if (pageOf[kind] != null) pageOf[kind] = page;
+    const slice = list.slice(page * pageSize, (page + 1) * pageSize);
+    const rows = slice.length ? chunk(slice, perRow) : [];
+    while (rows.length < a.minRows) rows.push([]);
+
     host.replaceChildren();
     rows.forEach((row, i) => {
-      const r = el('div', rowClass);
-      if (!row.length && i === 0 && !list.length) r.appendChild(el('p', 'shelf-empty', emptyText));
+      const r = el('div', a.rowClass);
+      if (turn) r.classList.add('page-turn', turn < 0 ? 'from-left' : 'from-right');
+      if (!row.length && i === 0 && !slice.length) {
+        r.appendChild(el('p', 'shelf-empty', all.length && filterActive() ? '条件に合う一杯はありません' : a.empty));
+      }
       row.forEach((item) => r.appendChild(makeItem(item, kind)));
       host.appendChild(r);
     });
+
+    // 本数の表示（絞り込み中は「該当 / 全部」）
+    $(a.count).textContent = filterActive() ? `${list.length} / ${all.length}${a.unit}` : `${all.length}${a.unit}`;
+
+    // めくるボタン
+    const pager = $(`pager-${kind}`);
+    pager.replaceChildren();
+    pager.hidden = pages <= 1;
+    if (pages > 1) {
+      const prev = el('button', null, '‹');
+      prev.type = 'button';
+      prev.setAttribute('aria-label', '前の棚');
+      prev.disabled = page === 0;
+      prev.addEventListener('click', () => turnPage(kind, -1));
+      const next = el('button', null, '›');
+      next.type = 'button';
+      next.setAttribute('aria-label', '次の棚');
+      next.disabled = page === pages - 1;
+      next.addEventListener('click', () => turnPage(kind, 1));
+      const no = el('span', 'page-no', `${page + 1} / ${pages}`);
+      no.setAttribute('aria-live', 'polite');
+      pager.append(prev, no, next);
+    }
+
     return perRow;
   }
 
+  function turnPage(kind, dir) {
+    const pages = pageCount[kind];
+    const cur = pageOf[kind] == null ? pages - 1 : pageOf[kind];
+    const nextPage = Math.max(0, Math.min(pages - 1, cur + dir));
+    if (nextPage === cur) return;
+    pageOf[kind] = nextPage === pages - 1 ? null : nextPage;
+    layoutArea(kind, dir);
+  }
+
+  // 指で左右にスワイプしてもめくれる
+  Object.keys(AREAS).forEach((kind) => {
+    const host = $(AREAS[kind].host);
+    let sx = 0, sy = 0, tracking = false;
+    host.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) { tracking = false; return; }
+      tracking = true;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+    }, { passive: true });
+    host.addEventListener('touchend', (e) => {
+      if (!tracking) return;
+      tracking = false;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) turnPage(kind, dx < 0 ? 1 : -1);
+    }, { passive: true });
+  });
+
   function render() {
-    const shelves = $('shelves'), counter = $('counter');
-    const small = window.matchMedia('(max-width: 480px)').matches;
-    const a = layoutRows(shelves, data.bottles, 'bottle', 'shelf', '--slot', small ? 8 : 12, 2, 'まだ空っぽ。drinks.json の bottles に1本足してみて');
-    const b = layoutRows(counter, data.cocktails, 'cocktail', 'counter-row', '--glass-slot', small ? 10 : 16, 1, 'まだグラスがありません');
-    const c = layoutRows($('fridge-inside'), data.cans, 'can', 'fridge-row', '--can-slot', 10, 2, 'まだ缶がありません', 8);
+    fillFilterOptions();
+    const a = layoutArea('bottle');
+    const b = layoutArea('cocktail');
+    const c = layoutArea('can');
     lastLayout = `${a}/${b}/${c}`;
+    const on = filterActive();
+    $('filter-clear').hidden = !on;
+    $('filter-toggle').classList.toggle('active', on);
+    const shown = ['bottle', 'cocktail', 'can'].reduce((n, k) => n + data[AREAS[k].list].filter((it) => matches(it, k)).length, 0);
+    $('filter-status').textContent = on ? `${shown}件が該当` : '';
   }
 
   function perRowsNow() {
-    const small = window.matchMedia('(max-width: 480px)').matches;
-    const calc = (host, slotVar, padX, gapPx) => {
-      const slot = cssPx(slotVar), gap = gapPx || cssPx('--gap');
-      return Math.max(1, Math.floor((host.clientWidth - padX * 2 + gap) / (slot + gap)));
-    };
-    return `${calc($('shelves'), '--slot', small ? 8 : 12)}/${calc($('counter'), '--glass-slot', small ? 10 : 16)}/${calc($('fridge-inside'), '--can-slot', 10, 8)}`;
+    return `${perRowOf('bottle')}/${perRowOf('cocktail')}/${perRowOf('can')}`;
   }
 
   function renderSummary() {
@@ -377,6 +552,9 @@
 
   // ---------- 詳細シート ----------
   let lastTrigger = null;
+  let bumpedId = null;          // 「もう一杯」で増えた記録（回数を一瞬光らせる）
+  let currentItem = null;
+  let currentKind = null;
 
   function addRow(dl, label, value, cls) {
     if (value == null || value === '' || (Array.isArray(value) && !value.length)) return;
@@ -392,7 +570,7 @@
     dl.appendChild(dd);
   }
 
-  function openSheet(item, kind, trigger) {
+  function openSheet(item, kind, trigger, refresh) {
     lastTrigger = trigger;
     const art = $('sheet-art');
     art.className = { bottle: 'sheet-art', cocktail: 'sheet-art is-glass', can: 'sheet-art is-can' }[kind];
@@ -423,7 +601,9 @@
       addRow(dl, '度数', formatAbv(item.abv));
       addRow(dl, '容量', item.size ? `${item.size}ml` : '');
     }
-    addRow(dl, '飲んだ日', formatDate(item.date));
+    addRow(dl, '初めて飲んだ日', formatDate(item.date));
+    addRow(dl, '飲んだ回数', `${countOf(item)}回`, item._id && item._id === bumpedId ? 'count-value bumped' : 'count-value');
+    bumpedId = null;
     addRow(dl, '場所', item.place);
     if (kind === 'cocktail') {
       addRow(dl, 'ベース', item.base);
@@ -431,47 +611,486 @@
     }
     addRow(dl, 'メモ', item.memo, 'memo');
 
+    currentItem = item;
+    currentKind = kind;
+    $('sheet-actions').hidden = !(item._id && canWrite);
+    disarmDelete();
+
     $('sheet-backdrop').hidden = false;
     document.body.style.overflow = 'hidden';
-    $('sheet-close').focus();
+    if (!refresh || !$('sheet').contains(document.activeElement)) $('sheet-close').focus();
   }
 
-  function closeSheet() {
+  function closeSheet(restoreFocus = true) {
     if ($('sheet-backdrop').hidden) return;
     $('sheet-backdrop').hidden = true;
-    document.body.style.overflow = '';
-    if (lastTrigger) lastTrigger.focus();
+    disarmDelete();
+    currentItem = null;
+    if ($('form-backdrop').hidden) document.body.style.overflow = '';
+    if (restoreFocus && lastTrigger && document.contains(lastTrigger)) lastTrigger.focus();
   }
 
-  $('sheet-close').addEventListener('click', closeSheet);
+  $('sheet-close').addEventListener('click', () => closeSheet());
   $('sheet-backdrop').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeSheet(); });
+
+  // 開いている画面（フォーム or 詳細）の中だけでフォーカスを回す
+  function openModal() {
+    if (!$('form-backdrop').hidden) return $('drink-form');
+    if (!$('sheet-backdrop').hidden) return $('sheet');
+    return null;
+  }
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeSheet();
-    if (e.key === 'Tab' && !$('sheet-backdrop').hidden) {
-      // シートの中だけでフォーカスを回す
-      e.preventDefault();
-      $('sheet-close').focus();
+    const modal = openModal();
+    if (!modal) return;
+    if (e.key === 'Escape') {
+      if (modal.id === 'drink-form') closeForm(); else closeSheet();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const focusables = Array.from(modal.querySelectorAll('button, input, select, textarea'))
+      .filter((n) => !n.disabled && n.offsetParent !== null);
+    if (!focusables.length) return;
+    const first = focusables[0], last = focusables[focusables.length - 1];
+    if (!modal.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+
+  // ---------- データ（このサイト専用のデータベース） ----------
+  // 記録は db の drinks コレクションに 1杯 = 1ドキュメントで保存する。
+  // まだ1杯もないときだけ drinks.json の見本を並べる（見本は保存しない）。
+  const COLL = 'drinks';
+  const KINDS = ['bottle', 'cocktail', 'can'];
+  let db = null;
+  let canWrite = false;
+  let samples = { bottles: [], cocktails: [], cans: [] };
+  let dbDocs = null;            // null = まだ届いていない
+
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const DATE_RE = /^\d{4}-\d{1,2}-\d{1,2}$/;
+  const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+  // 保存されているデータは信用せず、表示に使う形に整える
+  function cleanDoc(raw, id) {
+    if (!raw || !KINDS.includes(raw.kind)) return null;
+    const kind = raw.kind;
+    const item = {
+      _id: id,
+      kind,
+      name: str(raw.name, 60),
+      date: DATE_RE.test(String(raw.date || '')) || /^\d{4}$/.test(String(raw.date || '')) ? raw.date : '',
+      place: str(raw.place, 60),
+      rating: clampRating(raw.rating),
+      count: countOf(raw),
+      memo: str(raw.memo, 1000),
+      createdAt: Number(raw.createdAt) || 0
+    };
+    if (kind === 'bottle') {
+      item.type = BOTTLE_TYPES[raw.type] ? raw.type : 'other';
+    } else if (kind === 'cocktail') {
+      item.glass = GLASS_TYPES[raw.glass] ? raw.glass : 'rocks';
+      item.base = str(raw.base, 40);
+      item.ingredients = Array.isArray(raw.ingredients) ? raw.ingredients.filter((x) => typeof x === 'string').map((x) => x.slice(0, 80)).slice(0, 20) : [];
+    } else {
+      item.type = CAN_TYPES[raw.type] ? raw.type : 'other';
+      item.flavor = str(raw.flavor, 40);
+      const abv = Number(raw.abv);
+      if (raw.abv !== '' && raw.abv != null && Number.isFinite(abv)) item.abv = abv;
+      item.size = [250, 350, 500].includes(Number(raw.size)) ? Number(raw.size) : 350;
+    }
+    if (kind !== 'bottle' && HEX.test(String(raw.color || ''))) item.color = raw.color;
+    return item;
+  }
+
+  function dateKey(d) {
+    if (/^\d{4}$/.test(String(d || ''))) return `${d}1299`;   // 年だけ：その年の最後に並べる
+    if (!DATE_RE.test(String(d || ''))) return '99999999';
+    return d.split('-').map((p, i) => (i ? p.padStart(2, '0') : p)).join('');
+  }
+
+  function splitByKind(list) {
+    const sorted = list.slice().sort((a, b) => dateKey(a.date).localeCompare(dateKey(b.date)) || a.createdAt - b.createdAt);
+    return {
+      bottles: sorted.filter((d) => d.kind === 'bottle'),
+      cocktails: sorted.filter((d) => d.kind === 'cocktail'),
+      cans: sorted.filter((d) => d.kind === 'can')
+    };
+  }
+
+  function applyData() {
+    const useSamples = !dbDocs || dbDocs.length === 0;
+    data = useSamples ? samples : splitByKind(dbDocs);
+    renderSummary();
+    render();
+    // 開いている詳細が消えた・変わったときの後始末
+    if (currentItem && currentItem._id && !$('sheet-backdrop').hidden) {
+      const fresh = (dbDocs || []).find((d) => d._id === currentItem._id);
+      if (!fresh) closeSheet(false);
+      else if (JSON.stringify(fresh) !== JSON.stringify(currentItem)) openSheet(fresh, fresh.kind, lastTrigger, true);
+    }
+  }
+
+  function setNote(text) { $('sync-note').textContent = text || ''; }
+  function showError(text) { const e = $('load-error'); e.textContent = text || ''; e.hidden = !text; }
+
+  async function loadSamples() {
+    try {
+      const res = await fetch('drinks.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      samples = {
+        bottles: Array.isArray(json.bottles) ? json.bottles : [],
+        cocktails: Array.isArray(json.cocktails) ? json.cocktails : [],
+        cans: Array.isArray(json.cans) ? json.cans : []
+      };
+    } catch (err) {
+      console.error('見本（drinks.json）の読み込みに失敗しました:', err);
+    }
+  }
+
+  async function connect() {
+    const host = window.claude;
+    let api = null;
+    try { api = host && typeof host.use === 'function' ? await host.use('db') : null; } catch (e) { api = null; }
+    if (!api) {
+      setNote('この画面では記録の保存が使えないため、見本だけ表示しています');
+      return;
+    }
+    db = api;
+
+    let writable = null;
+    try {
+      const user = await host.use('user');
+      if (user && typeof user.can === 'function') writable = await user.can('data.write');
+    } catch (e) { writable = null; }
+    canWrite = writable !== false;
+    $('add-btn').hidden = !canWrite;
+
+    setNote('記録を読み込み中…');
+    let timer = setTimeout(() => {
+      setNote(dbDocs ? '最新の記録を確認できていません。表示が古いかもしれません' : '記録に接続できていません。電波のいい場所で開き直してみて');
+    }, 10000);
+
+    db.collection(COLL).onSnapshot((snap) => {
+      dbDocs = snap.docs.filter((d) => d.exists).map((d) => cleanDoc(d.data(), d.id)).filter(Boolean);
+      if (!snap.metadata.fromCache) { clearTimeout(timer); setNote(''); }
+      applyData();
+    }, (err) => {
+      clearTimeout(timer);
+      setNote('');
+      console.error('記録の読み込みエラー:', err);
+      showError(err && err.code === 'revoked'
+        ? '記録を表示できなくなりました。'
+        : '記録を読み込めませんでした。ページを開き直してみてください。');
+    });
+  }
+
+  function errorText(err) {
+    const code = err && err.code;
+    if (code === 'quota_exceeded') return '保存できる量がいっぱいです。いらない記録を消してから試してください。';
+    if (code === 'invalid_argument') return 'このアカウントでは記録を保存できません。';
+    if (code === 'resource_exhausted') return '保存が混み合っています。少し待ってからもう一度押してください。';
+    return '保存できませんでした。電波を確認してもう一度押してください。';
+  }
+
+  async function withRetry(fn) {
+    try { return await fn(); } catch (err) {
+      if (err && err.code === 'unavailable') {
+        await new Promise((r) => setTimeout(r, 600 + Math.random() * 800));
+        return fn();
+      }
+      throw err;
+    }
+  }
+
+  // ---------- 記録フォーム ----------
+  const form = $('drink-form');
+  let editing = null;          // 編集中の記録（新規なら null）
+  let formRating = 0;
+  let formTrigger = null;
+
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function formKind() { return form.elements.kind.value || 'bottle'; }
+
+  function typeOptions(kind) {
+    if (kind === 'bottle') return BOTTLE_TYPES;
+    if (kind === 'cocktail') return GLASS_TYPES;
+    return CAN_TYPES;
+  }
+
+  function defaultColor(kind, type) {
+    if (kind === 'cocktail') return (GLASS_TYPES[type] || GLASS_TYPES.rocks).liquid;
+    const t = CAN_TYPES[type] || CAN_TYPES.other;
+    return t.style === 'stripe' ? t.accent : t.base;
+  }
+
+  function fillTypeSelect(kind, value) {
+    const sel = $('f-type');
+    sel.replaceChildren();
+    Object.entries(typeOptions(kind)).forEach(([key, t]) => {
+      const o = el('option', null, t.label);
+      o.value = key;
+      sel.appendChild(o);
+    });
+    sel.value = value && typeOptions(kind)[value] ? value : Object.keys(typeOptions(kind))[0];
+    $('f-type-label').textContent = kind === 'bottle' ? '瓶の種類' : kind === 'cocktail' ? 'グラス' : '缶の種類';
+  }
+
+  function onKindChange(keepType) {
+    const kind = formKind();
+    form.dataset.kind = kind;
+    fillTypeSelect(kind, keepType);
+    if (!$('f-use-color').checked) $('f-color').value = defaultColor(kind, $('f-type').value);
+    updatePreview();
+  }
+
+  function renderStars() {
+    const row = $('stars-row');
+    row.replaceChildren();
+    for (let i = 1; i <= 5; i++) {
+      const b = el('button', i <= formRating ? 'star-btn on' : 'star-btn', '★');
+      b.type = 'button';
+      b.setAttribute('aria-label', `星${i}つ`);
+      b.setAttribute('aria-pressed', String(i === formRating));
+      b.addEventListener('click', () => { formRating = (formRating === i ? 0 : i); renderStars(); row.children[i - 1].focus(); });
+      row.appendChild(b);
+    }
+    const note = el('span', 'count stars-clear', formRating ? `${formRating} / 5` : '未評価');
+    row.appendChild(note);
+  }
+
+  function draftFromForm() {
+    const f = form.elements;
+    const kind = formKind();
+    const d = {
+      kind,
+      name: f.name.value.trim(),
+      date: $('f-year-only').checked ? (/^\d{4}$/.test(f.yearOnly.value) ? f.yearOnly.value : '') : (f.date.value || ''),
+      place: f.place.value.trim(),
+      rating: formRating,
+      count: countOf({ count: f.count.value }),
+      memo: f.memo.value.trim()
+    };
+    if (kind === 'bottle') d.type = f.type.value;
+    if (kind === 'cocktail') {
+      d.glass = f.type.value;
+      d.base = f.base.value.trim();
+      d.ingredients = f.ingredients.value.split('\n').map((x) => x.trim()).filter(Boolean);
+    }
+    if (kind === 'can') {
+      d.type = f.type.value;
+      d.flavor = f.flavor.value.trim();
+      if (f.abv.value !== '' && Number.isFinite(Number(f.abv.value))) d.abv = Number(f.abv.value);
+      d.size = Number(f.size.value) || 350;
+    }
+    if (kind !== 'bottle' && $('f-use-color').checked && HEX.test(f.color.value)) d.color = f.color.value;
+    return d;
+  }
+
+  function updatePreview() {
+    const d = draftFromForm();
+    const box = $('form-preview');
+    box.innerHTML = ART[d.kind](cleanDoc(d, 'preview') || {});
+  }
+
+  function openForm(item) {
+    editing = item || null;
+    formTrigger = document.activeElement;
+    form.reset();
+    const f = form.elements;
+    $('form-error').hidden = true;
+    $('f-name').removeAttribute('aria-invalid');
+    $('form-title').textContent = editing ? '記録を直す' : '一杯を記録する';
+    $('form-submit').textContent = editing ? '保存する' : '並べる';
+
+    const kind = editing ? editing.kind : 'bottle';
+    f.kind.value = kind;
+    form.dataset.kind = kind;
+    fillTypeSelect(kind, editing ? (kind === 'cocktail' ? editing.glass : editing.type) : null);
+    f.name.value = editing ? editing.name : '';
+    const yearOnly = !!(editing && /^\d{4}$/.test(editing.date || ''));
+    $('f-year-only').checked = yearOnly;
+    f.yearOnly.value = yearOnly ? editing.date : String(new Date().getFullYear());
+    f.date.value = editing && !yearOnly ? (editing.date || '') : (editing ? '' : todayStr());
+    syncYearOnly();
+    f.place.value = editing ? editing.place : '';
+    f.memo.value = editing ? editing.memo : '';
+    f.count.value = String(editing ? countOf(editing) : 1);
+    f.base.value = editing && editing.base ? editing.base : '';
+    f.ingredients.value = editing && editing.ingredients ? editing.ingredients.join('\n') : '';
+    f.flavor.value = editing && editing.flavor ? editing.flavor : '';
+    f.abv.value = editing && editing.abv != null ? editing.abv : '';
+    f.size.value = editing && editing.size ? String(editing.size) : '350';
+    const hasColor = !!(editing && editing.color);
+    $('f-use-color').checked = hasColor;
+    $('f-color').disabled = !hasColor;
+    $('f-color').value = hasColor ? editing.color : defaultColor(kind, $('f-type').value);
+    formRating = editing ? editing.rating : 0;
+    renderStars();
+    updatePreview();
+
+    $('form-backdrop').hidden = false;
+    document.body.style.overflow = 'hidden';
+    form.scrollTop = 0;
+    $('f-name').focus();
+  }
+
+  function syncYearOnly() {
+    const on = $('f-year-only').checked;
+    $('f-date').hidden = on;
+    $('f-year').hidden = !on;
+  }
+
+  function closeForm() {
+    if ($('form-backdrop').hidden) return;
+    $('form-backdrop').hidden = true;
+    if ($('sheet-backdrop').hidden) document.body.style.overflow = '';
+    const back = formTrigger && document.contains(formTrigger) && formTrigger.offsetParent !== null ? formTrigger : $('add-btn');
+    if (back && !back.hidden) back.focus();
+  }
+
+  form.addEventListener('change', (e) => {
+    if (e.target.name === 'kind') onKindChange();
+    else if (e.target.id === 'f-type' && !$('f-use-color').checked) { $('f-color').value = defaultColor(formKind(), e.target.value); updatePreview(); }
+    else if (e.target.id === 'f-year-only') syncYearOnly();
+    else if (e.target.id === 'f-use-color') {
+      $('f-color').disabled = !e.target.checked;
+      if (!e.target.checked) $('f-color').value = defaultColor(formKind(), $('f-type').value);
+      updatePreview();
+    } else updatePreview();
+  });
+  form.addEventListener('input', (e) => {
+    if (e.target.id === 'f-name' && e.target.value.trim()) e.target.removeAttribute('aria-invalid');
+    if (e.target.id === 'f-color') updatePreview();
+  });
+
+  let saving = false;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (saving || !db) return;
+    const d = draftFromForm();
+    if (!d.name) {
+      $('f-name').setAttribute('aria-invalid', 'true');
+      $('form-error').textContent = '名前を入れてください。';
+      $('form-error').hidden = false;
+      $('f-name').focus();
+      return;
+    }
+    saving = true;
+    const btn = $('form-submit');
+    btn.disabled = true;
+    $('form-error').hidden = true;
+    try {
+      const now = Date.now();
+      const body = { ...d, createdAt: editing ? (editing.createdAt || now) : now, updatedAt: now };
+      const ref = editing ? db.collection(COLL).doc(editing._id) : db.collection(COLL).doc();
+      await withRetry(() => ref.set(body));
+      const wasEditing = !!editing;
+      if (!wasEditing) pageOf[d.kind] = null;
+      editing = null;
+      closeForm();
+      if (wasEditing) closeSheet(false);
+      setNote(wasEditing ? '直しました' : `「${d.name}」を並べました`);
+      setTimeout(() => setNote(''), 3000);
+      $('add-btn').focus();
+    } catch (err) {
+      console.error('保存エラー:', err);
+      $('form-error').textContent = errorText(err);
+      $('form-error').hidden = false;
+      if (err && err.code === 'invalid_argument') { canWrite = false; $('add-btn').hidden = true; }
+    } finally {
+      saving = false;
+      btn.disabled = false;
+    }
+  });
+
+  $('form-close').addEventListener('click', closeForm);
+  $('form-cancel').addEventListener('click', closeForm);
+  $('form-backdrop').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeForm(); });
+  $('add-btn').addEventListener('click', () => openForm(null));
+
+  // ---------- 詳細シートの編集・削除 ----------
+  let deleteArmed = false;
+  let deleteTimer = 0;
+  function disarmDelete() {
+    deleteArmed = false;
+    clearTimeout(deleteTimer);
+    const b = $('delete-btn');
+    b.classList.remove('armed');
+    b.textContent = '削除する';
+  }
+
+  // 回数を「いまの回数 + 1」で上書きする。同じ値を書くので、再送されても二重には増えない
+  let pouring = false;
+  $('one-more-btn').addEventListener('click', async () => {
+    if (pouring || !currentItem || !currentItem._id || !db) return;
+    const b = $('one-more-btn');
+    const item = currentItem;
+    const next = Math.min(countOf(item) + 1, 999);
+    if (next === countOf(item)) return;
+    pouring = true;
+    b.setAttribute('aria-disabled', 'true');
+    b.textContent = '注いでいます…';
+    try {
+      bumpedId = item._id;
+      await withRetry(() => db.collection(COLL).doc(item._id).update({ count: next, updatedAt: Date.now() }));
+      setNote(`「${item.name || '名前なし'}」${next}回目`);
+      setTimeout(() => setNote(''), 3000);
+    } catch (err) {
+      console.error('もう一杯の保存エラー:', err);
+      bumpedId = null;
+      b.textContent = '保存できませんでした';
+      setTimeout(() => { b.textContent = 'もう一杯'; }, 2500);
+      return;
+    } finally {
+      pouring = false;
+      b.removeAttribute('aria-disabled');
+    }
+    b.textContent = 'もう一杯';
+  });
+
+  $('edit-btn').addEventListener('click', () => {
+    if (currentItem && currentItem._id) openForm(currentItem);
+  });
+
+  $('delete-btn').addEventListener('click', async () => {
+    if (!currentItem || !currentItem._id || !db) return;
+    const b = $('delete-btn');
+    if (!deleteArmed) {
+      deleteArmed = true;
+      b.classList.add('armed');
+      b.textContent = 'もう一度押すと削除';
+      deleteTimer = setTimeout(disarmDelete, 4000);
+      return;
+    }
+    clearTimeout(deleteTimer);
+    b.disabled = true;
+    const name = currentItem.name;
+    try {
+      await withRetry(() => db.collection(COLL).doc(currentItem._id).delete());
+      closeSheet(false);
+      setNote(`「${name || '名前なし'}」を片付けました`);
+      setTimeout(() => setNote(''), 3000);
+      if (!$('add-btn').hidden) $('add-btn').focus();
+    } catch (err) {
+      console.error('削除エラー:', err);
+      disarmDelete();
+      b.textContent = '削除できませんでした';
+    } finally {
+      b.disabled = false;
     }
   });
 
   // ---------- 読み込み ----------
   async function load() {
     renderGuide();
-    try {
-      const res = await fetch('drinks.json', { cache: 'no-store' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      data = {
-        bottles: Array.isArray(json.bottles) ? json.bottles : [],
-        cocktails: Array.isArray(json.cocktails) ? json.cocktails : [],
-        cans: Array.isArray(json.cans) ? json.cans : []
-      };
-    } catch (err) {
-      console.error('drinks.json の読み込みに失敗しました:', err);
-      $('load-error').hidden = false;
-    }
-    renderSummary();
-    render();
+    await loadSamples();
+    if (!dbDocs) applyData();
+    connect();
   }
 
   // ---------- 冷蔵庫の扉 ----------

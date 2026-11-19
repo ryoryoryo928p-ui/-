@@ -61,11 +61,31 @@
     </div>
     <p class="eyebrow">飲んだお酒の記録帳</p>
     <p class="summary" id="summary">読み込み中…</p>
-    <p class="notice" id="sample-notice" hidden>いま並んでいるのはサンプルです。<code>drinks.json</code> を書き換えると自分の棚になります。</p>
+    <div class="mast-actions">
+      <button class="add-btn" id="add-btn" type="button" hidden><span aria-hidden="true">＋</span> 一杯を記録する</button>
+      <span class="sync-note" id="sync-note" role="status"></span>
+    </div>
+    <p class="notice" id="sample-notice" hidden>いま並んでいるのは見本です。「一杯を記録する」で最初の一杯を登録すると、見本は片付いてあなたの棚になります。</p>
   </header>
 
   <main>
-    <section class="area" aria-labelledby="shelf-title">
+    <section class="filters" aria-label="絞り込み">
+      <div class="filter-top">
+        <button class="text-btn filter-toggle" id="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-panel">絞り込み</button>
+        <span class="filter-status" id="filter-status" role="status"></span>
+        <button class="text-btn" id="filter-clear" type="button" hidden>解除</button>
+      </div>
+      <div class="filter-panel" id="filter-panel" hidden>
+        <label class="field filter-search"><span>さがす</span><input type="search" id="flt-q" placeholder="名前・場所・メモ・味など" autocomplete="off"></label>
+        <label class="field"><span>種類</span><select id="flt-kind"></select></label>
+        <label class="field"><span>評価</span><select id="flt-rating">
+          <option value="0">すべて</option><option value="3">★3以上</option><option value="4">★4以上</option><option value="5">★5だけ</option>
+        </select></label>
+        <label class="field"><span>年</span><select id="flt-year"><option value="">すべて</option></select></label>
+      </div>
+    </section>
+
+    <section class="area" id="area-bottle" aria-labelledby="shelf-title">
       <div class="area-head">
         <h2 id="shelf-title">酒棚</h2>
         <span class="count" id="bottle-count"></span>
@@ -73,9 +93,10 @@
       <div class="cabinet">
         <div class="cabinet-back" id="shelves"></div>
       </div>
+      <div class="pager" id="pager-bottle" hidden></div>
     </section>
 
-    <section class="area" aria-labelledby="counter-title">
+    <section class="area" id="area-cocktail" aria-labelledby="counter-title">
       <div class="area-head">
         <h2 id="counter-title">カウンター</h2>
         <span class="count" id="cocktail-count"></span>
@@ -84,9 +105,10 @@
         <div class="bar-back" id="counter"></div>
         <div class="bar-rail" aria-hidden="true"></div>
       </div>
+      <div class="pager" id="pager-cocktail" hidden></div>
     </section>
 
-    <section class="area" aria-labelledby="fridge-title">
+    <section class="area" id="area-can" aria-labelledby="fridge-title">
       <div class="area-head">
         <h2 id="fridge-title">冷蔵庫</h2>
         <span class="count" id="can-count"></span>
@@ -102,22 +124,17 @@
             </button>
           </div>
           <div class="fridge-feet" aria-hidden="true"></div>
+          <div class="pager" id="pager-can" hidden></div>
         </div>
         <button class="text-btn fridge-toggle" id="fridge-toggle" type="button" aria-controls="fridge-inside">扉を開ける</button>
       </div>
     </section>
 
-    <p class="load-error" id="load-error" hidden>
-      <strong>drinks.json を読み込めませんでした。</strong><br>
-      ファイルを直接ダブルクリックで開くと、ブラウザの制限で読み込めません。
-      フォルダで <code>python3 -m http.server</code> を実行して
-      <code>http://localhost:8000</code> を開くか、GitHub Pages などで公開して見てください。
-      JSON の書き方（カンマの抜けなど）が間違っている場合もこの表示になります。
-    </p>
+    <p class="load-error" id="load-error" hidden></p>
 
     <section class="guide" aria-labelledby="guide-title">
-      <h2 id="guide-title">種類の書き方</h2>
-      <p>drinks.json に1件足すと、棚・カウンター・冷蔵庫の右端に並びます。瓶（bottles）と缶（cans）は <code>"type"</code>、カクテル（cocktails）は <code>"glass"</code> に次の英語を書きます。</p>
+      <h2 id="guide-title">瓶・グラス・缶の種類</h2>
+      <p>記録するときに選べる種類です。登録した一杯は、初めて飲んだ日の順に棚・カウンター・冷蔵庫の右端へ並んでいきます。</p>
       <div class="key-grid" id="bottle-keys"></div>
       <div class="key-grid" id="glass-keys"></div>
       <div class="key-grid" id="can-keys"></div>
@@ -141,7 +158,77 @@
       </div>
     </div>
     <dl class="sheet-rows" id="sheet-rows"></dl>
+    <div class="sheet-actions" id="sheet-actions" hidden>
+      <button class="add-btn one-more" id="one-more-btn" type="button">もう一杯</button>
+      <button class="text-btn" id="edit-btn" type="button">編集する</button>
+      <button class="text-btn danger" id="delete-btn" type="button">削除する</button>
+    </div>
   </div>
+</div>
+
+<!-- 記録フォーム -->
+<div class="sheet-backdrop" id="form-backdrop" hidden>
+  <form class="sheet form-sheet" id="drink-form" role="dialog" aria-modal="true" aria-labelledby="form-title" novalidate>
+    <button class="sheet-close" id="form-close" type="button" aria-label="閉じる">×</button>
+    <h3 class="form-title" id="form-title">一杯を記録する</h3>
+
+    <fieldset class="kind-pick" id="kind-pick">
+      <legend>どこに並べる？</legend>
+      <label><input type="radio" name="kind" value="bottle" checked><span>瓶<small>酒棚</small></span></label>
+      <label><input type="radio" name="kind" value="cocktail"><span>カクテル<small>カウンター</small></span></label>
+      <label><input type="radio" name="kind" value="can"><span>缶<small>冷蔵庫</small></span></label>
+    </fieldset>
+
+    <div class="form-preview" id="form-preview" aria-hidden="true"></div>
+
+    <label class="field"><span>名前<em>必須</em></span><input type="text" name="name" id="f-name" maxlength="60" autocomplete="off" required></label>
+    <label class="field"><span id="f-type-label">瓶の種類</span><select name="type" id="f-type"></select></label>
+
+    <div class="only-cocktail">
+      <label class="field"><span>ベース</span><input type="text" name="base" maxlength="40" placeholder="ジン、ラムなど" autocomplete="off"></label>
+      <label class="field"><span>材料</span><textarea name="ingredients" rows="3" maxlength="600" placeholder="1行に1つずつ&#10;例：ジン 45ml"></textarea></label>
+    </div>
+
+    <div class="only-can">
+      <label class="field"><span>味</span><input type="text" name="flavor" maxlength="40" placeholder="レモン、グレープフルーツなど" autocomplete="off"></label>
+      <div class="field-row">
+        <label class="field"><span>度数（%）</span><input type="number" name="abv" min="0" max="100" step="0.5" inputmode="decimal"></label>
+        <label class="field"><span>容量</span><select name="size"><option value="350">350ml</option><option value="500">500ml</option><option value="250">250ml</option></select></label>
+      </div>
+    </div>
+
+    <div class="field color-field only-color">
+      <label class="skip-pref-label"><input type="checkbox" name="useColor" id="f-use-color"> 色を指定する</label>
+      <input type="color" name="color" id="f-color" value="#f2d64b" aria-label="色" disabled>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="f-date" id="f-date-label"><span>初めて飲んだ日</span></label>
+        <input type="date" name="date" id="f-date" aria-labelledby="f-date-label">
+        <input type="number" name="yearOnly" id="f-year" min="1990" max="2100" step="1" inputmode="numeric" aria-label="初めて飲んだ年" hidden>
+        <label class="skip-pref-label year-only-label"><input type="checkbox" id="f-year-only"> 年しか分からない</label>
+      </div>
+      <label class="field"><span>場所</span><input type="text" name="place" maxlength="60" placeholder="家、お店の名前など" autocomplete="off"></label>
+    </div>
+
+    <label class="field count-field"><span>飲んだ回数</span>
+      <span class="count-input"><input type="number" name="count" id="f-count" min="1" max="999" step="1" inputmode="numeric" value="1"><span aria-hidden="true">回</span></span>
+    </label>
+
+    <fieldset class="field star-pick" id="star-pick">
+      <legend>評価</legend>
+      <div class="stars-row" id="stars-row"></div>
+    </fieldset>
+
+    <label class="field"><span>メモ</span><textarea name="memo" rows="3" maxlength="1000"></textarea></label>
+
+    <p class="form-error" id="form-error" role="alert" hidden></p>
+    <div class="form-actions">
+      <button class="text-btn" id="form-cancel" type="button">やめる</button>
+      <button class="add-btn" id="form-submit" type="submit">棚に並べる</button>
+    </div>
+  </form>
 </div>
 
 <script src="entrance.js"></script>
