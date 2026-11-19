@@ -161,6 +161,56 @@
     return `<svg viewBox="0 0 90 130" xmlns="http://www.w3.org/2000/svg" focusable="false">${s}</svg>`;
   }
 
+  // ---------- 缶の種類（cans の "type" に書く値） ----------
+  // color を書くと、酎ハイは味の色（帯と果物）、それ以外は缶の地の色が変わる
+  const CAN_TYPES = {
+    chuhai:   { label: '酎ハイ',       base: '#eef1f3', accent: '#f2d64b', style: 'stripe' },
+    beer:     { label: '缶ビール',     base: '#d8b24a', accent: '#b3261e', style: 'band' },
+    highball: { label: 'ハイボール缶', base: '#1d2a44', accent: '#c9a24a', style: 'lines' },
+    other:    { label: 'その他',       base: '#5a3f6a', accent: '#e9d8f0', style: 'band' }
+  };
+
+  // ---------- 缶の絵 ----------
+  function canSVG(item) {
+    const t = CAN_TYPES[item.type] || CAN_TYPES.other;
+    const isStripe = t.style === 'stripe';
+    const base = (!isStripe && item.color) || t.base;
+    const accent = (isStripe && item.color) || t.accent;
+    const H = 88;
+    const h = Number(item.size) >= 500 ? 76 : 62;   // 500ml は背が高い
+    const top = H - h;
+    const y1 = top + 5, bh = H - 4 - y1;
+    const body = `M9 ${top} L31 ${top} L34 ${y1} L34 ${H - 4} Q34 ${H} 30 ${H} L10 ${H} Q6 ${H} 6 ${H - 4} L6 ${y1} Z`;
+
+    let design = '';
+    if (t.style === 'stripe') {
+      const fy = y1 + bh * 0.3;
+      design = `<path d="M6 ${y1 + bh * 0.58} L34 ${y1 + bh * 0.38} L34 ${y1 + bh * 0.56} L6 ${y1 + bh * 0.76} Z" fill="${accent}"/>
+        <circle cx="20" cy="${fy}" r="6" fill="${accent}"/>
+        <path d="M20 ${fy - 5} V${fy + 5} M15 ${fy} H25 M16.5 ${fy - 3.5} L23.5 ${fy + 3.5} M23.5 ${fy - 3.5} L16.5 ${fy + 3.5}" stroke="#fff" stroke-width="0.8" opacity="0.8"/>
+        <rect x="11" y="${y1 + bh * 0.84}" width="18" height="2" fill="#5a6a72" opacity="0.6"/>`;
+    } else if (t.style === 'band') {
+      const by = y1 + bh * 0.34, bhh = bh * 0.32;
+      design = `<rect x="6" y="${by}" width="28" height="${bhh}" fill="#f6f0e0"/>
+        <circle cx="20" cy="${by + bhh / 2}" r="${Math.min(5, bhh * 0.32)}" fill="${accent}"/>
+        <rect x="6" y="${by - 2}" width="28" height="1.2" fill="${accent}"/><rect x="6" y="${by + bhh + 0.8}" width="28" height="1.2" fill="${accent}"/>`;
+    } else if (t.style === 'lines') {
+      design = `<rect x="6" y="${y1 + bh * 0.22}" width="28" height="1.5" fill="${accent}"/>
+        <rect x="6" y="${y1 + bh * 0.78}" width="28" height="1.5" fill="${accent}"/>
+        <text x="20" y="${y1 + bh * 0.58}" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="13" fill="${accent}">H</text>`;
+    }
+
+    return `<svg viewBox="0 0 40 90" xmlns="http://www.w3.org/2000/svg" focusable="false">
+      <path d="${body}" fill="${base}"/>${design}
+      <path d="M9 ${top} L31 ${top} L34 ${y1} L6 ${y1} Z" fill="#c9ced2"/>
+      <rect x="9" y="${top - 2}" width="22" height="3" rx="1.5" fill="#dfe3e6"/>
+      <rect x="6" y="${H - 5}" width="28" height="1.5" fill="#b9bfc3"/>
+      <rect x="6" y="${y1}" width="3" height="${bh}" fill="#000" opacity="0.18"/>
+      <rect x="11" y="${y1}" width="3" height="${bh}" fill="#fff" opacity="0.3"/>
+      <rect x="30" y="${y1}" width="4" height="${bh}" fill="#000" opacity="0.2"/>
+    </svg>`;
+  }
+
   // ---------- 補助 ----------
   const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
   function formatDate(str) {
@@ -173,6 +223,12 @@
   function shortDate(str) {
     const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(str || '').trim());
     return m ? `${+m[2]}月${+m[3]}日` : (str || '');
+  }
+
+  function formatAbv(v) {
+    if (v == null || v === '') return '';
+    const n = Number(v);
+    return Number.isFinite(n) ? `${n}%` : String(v);
   }
 
   function clampRating(n) {
@@ -198,24 +254,31 @@
   }
 
   // ---------- 並べる ----------
-  let data = { bottles: [], cocktails: [] };
+  let data = { bottles: [], cocktails: [], cans: [] };
   let lastLayout = '';
 
+  const ART = { bottle: bottleSVG, cocktail: glassSVG, can: canSVG };
+  const ITEM_CLASS = { bottle: 'item bottle', cocktail: 'item glass', can: 'item can' };
+
+  function typeLabelOf(item, kind) {
+    if (kind === 'bottle') return (BOTTLE_TYPES[item.type] || BOTTLE_TYPES.other).label;
+    if (kind === 'can') return (CAN_TYPES[item.type] || CAN_TYPES.other).label;
+    return (GLASS_TYPES[item.glass] || GLASS_TYPES.rocks).label;
+  }
+
   function makeItem(item, kind) {
-    const b = el('button', kind === 'bottle' ? 'item bottle' : 'item glass');
+    const b = el('button', ITEM_CLASS[kind]);
     b.type = 'button';
-    const typeLabel = kind === 'bottle'
-      ? (BOTTLE_TYPES[item.type] || BOTTLE_TYPES.other).label
-      : (GLASS_TYPES[item.glass] || GLASS_TYPES.rocks).label;
-    b.setAttribute('aria-label', `${item.name || '名前なし'}（${kind === 'bottle' ? typeLabel : 'カクテル'}）の詳細を見る`);
-    b.innerHTML = kind === 'bottle' ? bottleSVG(item) : glassSVG(item);
+    const what = kind === 'cocktail' ? 'カクテル' : typeLabelOf(item, kind);
+    b.setAttribute('aria-label', `${item.name || '名前なし'}（${what}）の詳細を見る`);
+    b.innerHTML = ART[kind](item);
     b.appendChild(el('span', 'tag', item.name || '名前なし'));
     b.addEventListener('click', () => openSheet(item, kind, b));
     return b;
   }
 
-  function layoutRows(host, list, kind, rowClass, slotVar, padX, minRows, emptyText) {
-    const slot = cssPx(slotVar), gap = cssPx('--gap');
+  function layoutRows(host, list, kind, rowClass, slotVar, padX, minRows, emptyText, gapPx) {
+    const slot = cssPx(slotVar), gap = gapPx || cssPx('--gap');
     const width = host.clientWidth - padX * 2;
     const perRow = Math.max(1, Math.floor((width + gap) / (slot + gap)));
     const rows = list.length ? chunk(list, perRow) : [];
@@ -235,36 +298,41 @@
     const small = window.matchMedia('(max-width: 480px)').matches;
     const a = layoutRows(shelves, data.bottles, 'bottle', 'shelf', '--slot', small ? 8 : 12, 2, 'まだ空っぽ。drinks.json の bottles に1本足してみて');
     const b = layoutRows(counter, data.cocktails, 'cocktail', 'counter-row', '--glass-slot', small ? 10 : 16, 1, 'まだグラスがありません');
-    lastLayout = `${a}/${b}`;
+    const c = layoutRows($('fridge-inside'), data.cans, 'can', 'fridge-row', '--can-slot', 10, 2, 'まだ缶がありません', 8);
+    lastLayout = `${a}/${b}/${c}`;
   }
 
   function perRowsNow() {
     const small = window.matchMedia('(max-width: 480px)').matches;
-    const calc = (host, slotVar, padX) => {
-      const slot = cssPx(slotVar), gap = cssPx('--gap');
+    const calc = (host, slotVar, padX, gapPx) => {
+      const slot = cssPx(slotVar), gap = gapPx || cssPx('--gap');
       return Math.max(1, Math.floor((host.clientWidth - padX * 2 + gap) / (slot + gap)));
     };
-    return `${calc($('shelves'), '--slot', small ? 8 : 12)}/${calc($('counter'), '--glass-slot', small ? 10 : 16)}`;
+    return `${calc($('shelves'), '--slot', small ? 8 : 12)}/${calc($('counter'), '--glass-slot', small ? 10 : 16)}/${calc($('fridge-inside'), '--can-slot', 10, 8)}`;
   }
 
   function renderSummary() {
-    const nb = data.bottles.length, nc = data.cocktails.length;
+    const nb = data.bottles.length, nc = data.cocktails.length, nn = data.cans.length;
     $('bottle-count').textContent = `${nb}本`;
     $('cocktail-count').textContent = `${nc}杯`;
+    $('can-count').textContent = `${nn}缶`;
 
     const all = [
       ...data.bottles.map((d) => ({ d, kind: 'bottle' })),
-      ...data.cocktails.map((d) => ({ d, kind: 'cocktail' }))
+      ...data.cocktails.map((d) => ({ d, kind: 'cocktail' })),
+      ...data.cans.map((d) => ({ d, kind: 'can' }))
     ].filter((x) => /^\d{4}-\d{1,2}-\d{1,2}$/.test(String(x.d.date || '')));
     const toKey = (s) => s.split('-').map((p, i) => (i ? p.padStart(2, '0') : p)).join('');
     all.sort((x, y) => toKey(y.d.date).localeCompare(toKey(x.d.date)));
 
     const s = $('summary');
     s.replaceChildren();
-    s.append('これまでに ');
+    s.append('これまでに 瓶 ');
     s.append(el('strong', null, `${nb}本`));
-    s.append(' と ');
+    s.append('、カクテル ');
     s.append(el('strong', null, `${nc}杯`));
+    s.append('、缶 ');
+    s.append(el('strong', null, `${nn}本`));
     s.append('。');
     if (all.length) {
       s.append(`最近の一杯は ${shortDate(all[0].d.date)} の `);
@@ -272,14 +340,23 @@
       s.append('。');
     }
 
-    const hasSample = [...data.bottles, ...data.cocktails].some((d) => d.sample);
+    const hasSample = [...data.bottles, ...data.cocktails, ...data.cans].some((d) => d.sample);
     $('sample-notice').hidden = !hasSample;
   }
 
   function renderGuide() {
-    const bk = $('bottle-keys'), gk = $('glass-keys');
+    const bk = $('bottle-keys'), gk = $('glass-keys'), ck = $('can-keys');
     bk.replaceChildren();
     gk.replaceChildren();
+    ck.replaceChildren();
+    Object.entries(CAN_TYPES).forEach(([key, t]) => {
+      const k = el('div', 'key can-key');
+      k.innerHTML = canSVG({ type: key, size: 500 });
+      const txt = el('div');
+      txt.append(el('code', null, key), el('span', null, t.label));
+      k.appendChild(txt);
+      ck.appendChild(k);
+    });
     Object.entries(BOTTLE_TYPES).forEach(([key, t]) => {
       const k = el('div', 'key');
       k.innerHTML = bottleSVG({ type: key });
@@ -318,13 +395,13 @@
   function openSheet(item, kind, trigger) {
     lastTrigger = trigger;
     const art = $('sheet-art');
-    art.className = kind === 'bottle' ? 'sheet-art' : 'sheet-art is-glass';
-    art.innerHTML = kind === 'bottle' ? bottleSVG(item) : glassSVG(item);
+    art.className = { bottle: 'sheet-art', cocktail: 'sheet-art is-glass', can: 'sheet-art is-can' }[kind];
+    art.innerHTML = ART[kind](item);
 
     const kindEl = $('sheet-kind');
-    kindEl.textContent = kind === 'bottle'
-      ? (BOTTLE_TYPES[item.type] || BOTTLE_TYPES.other).label
-      : `カクテル・${(GLASS_TYPES[item.glass] || GLASS_TYPES.rocks).label}`;
+    kindEl.textContent = kind === 'bottle' ? typeLabelOf(item, kind)
+      : kind === 'can' ? `缶・${typeLabelOf(item, kind)}`
+      : `カクテル・${typeLabelOf(item, kind)}`;
     if (item.sample) kindEl.appendChild(el('span', 'sample-chip', 'サンプル'));
 
     $('sheet-name').textContent = item.name || '名前なし';
@@ -341,6 +418,11 @@
 
     const dl = $('sheet-rows');
     dl.replaceChildren();
+    if (kind === 'can') {
+      addRow(dl, '味', item.flavor);
+      addRow(dl, '度数', formatAbv(item.abv));
+      addRow(dl, '容量', item.size ? `${item.size}ml` : '');
+    }
     addRow(dl, '飲んだ日', formatDate(item.date));
     addRow(dl, '場所', item.place);
     if (kind === 'cocktail') {
@@ -381,7 +463,8 @@
       const json = await res.json();
       data = {
         bottles: Array.isArray(json.bottles) ? json.bottles : [],
-        cocktails: Array.isArray(json.cocktails) ? json.cocktails : []
+        cocktails: Array.isArray(json.cocktails) ? json.cocktails : [],
+        cans: Array.isArray(json.cans) ? json.cans : []
       };
     } catch (err) {
       console.error('drinks.json の読み込みに失敗しました:', err);
@@ -390,6 +473,18 @@
     renderSummary();
     render();
   }
+
+  // ---------- 冷蔵庫の扉 ----------
+  function setFridge(open) {
+    $('fridge').classList.toggle('open', open);
+    $('fridge-inside').inert = !open;
+    $('fridge-door').setAttribute('aria-expanded', String(open));
+    $('fridge-door').setAttribute('aria-label', open ? '冷蔵庫の扉を閉める' : '冷蔵庫の扉を開ける');
+    $('fridge-toggle').textContent = open ? '扉を閉める' : '扉を開ける';
+    $('fridge-toggle').setAttribute('aria-expanded', String(open));
+  }
+  $('fridge-door').addEventListener('click', () => setFridge(!$('fridge').classList.contains('open')));
+  $('fridge-toggle').addEventListener('click', () => setFridge(!$('fridge').classList.contains('open')));
 
   let resizeTimer = 0;
   window.addEventListener('resize', () => {

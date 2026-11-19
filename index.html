@@ -86,6 +86,27 @@
       </div>
     </section>
 
+    <section class="area" aria-labelledby="fridge-title">
+      <div class="area-head">
+        <h2 id="fridge-title">冷蔵庫</h2>
+        <span class="count" id="can-count"></span>
+        <span class="area-note">カウンター裏</span>
+      </div>
+      <div class="backbar">
+        <div class="fridge" id="fridge">
+          <div class="fridge-body">
+            <div class="fridge-inside" id="fridge-inside" inert></div>
+            <button class="fridge-door" id="fridge-door" type="button" aria-expanded="false" aria-controls="fridge-inside" aria-label="冷蔵庫の扉を開ける">
+              <span class="fridge-badge">marron</span>
+              <span class="fridge-handle"></span>
+            </button>
+          </div>
+          <div class="fridge-feet" aria-hidden="true"></div>
+        </div>
+        <button class="text-btn fridge-toggle" id="fridge-toggle" type="button" aria-controls="fridge-inside">扉を開ける</button>
+      </div>
+    </section>
+
     <p class="load-error" id="load-error" hidden>
       <strong>drinks.json を読み込めませんでした。</strong><br>
       ファイルを直接ダブルクリックで開くと、ブラウザの制限で読み込めません。
@@ -96,9 +117,10 @@
 
     <section class="guide" aria-labelledby="guide-title">
       <h2 id="guide-title">種類の書き方</h2>
-      <p>drinks.json に1件足すと、棚かカウンターの右端に並びます。瓶は <code>"type"</code>、グラスは <code>"glass"</code> に次の英語を書きます。</p>
+      <p>drinks.json に1件足すと、棚・カウンター・冷蔵庫の右端に並びます。瓶（bottles）と缶（cans）は <code>"type"</code>、カクテル（cocktails）は <code>"glass"</code> に次の英語を書きます。</p>
       <div class="key-grid" id="bottle-keys"></div>
       <div class="key-grid" id="glass-keys"></div>
+      <div class="key-grid" id="can-keys"></div>
       <div class="settings">
         <label class="skip-pref-label"><input type="checkbox" class="skip-pref" id="skip-pref-store"> 次回から入店の演出を省略する</label>
         <button class="text-btn" id="replay-entrance" type="button">入口に戻る</button>

@@ -473,6 +473,7 @@ h2 {
 
 .sheet-art svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 0 14px rgb(var(--glow) / 0.35)); }
 .sheet-art.is-glass { width: 84px; }
+.sheet-art.is-can { width: 44px; }
 
 .sheet-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
@@ -875,4 +876,158 @@ h2 {
   .door, .entrance.entering .alley { transition: none; }
   .entrance.entering .alley { transform: none; }
   .lamp-glass, .doorway::after, .door-hint { animation: none; }
+}
+
+/* ---------- カウンター裏の冷蔵庫 ---------- */
+:root { --can-slot: 38px; }
+
+.area-note {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  padding: 0 10px;
+  border-left: 1px solid var(--line);
+}
+
+.backbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 24px;
+  padding: 28px max(16px, 6%) 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background:
+    radial-gradient(50% 60% at 30% 100%, rgb(var(--glow) / 0.12), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 48px),
+    linear-gradient(180deg, #120c08, #1a110b);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.fridge {
+  width: min(100%, 360px);
+  display: flex;
+  flex-direction: column;
+}
+
+.fridge-body {
+  position: relative;
+  perspective: 1100px;
+  border-radius: 10px 10px 6px 6px;
+  padding: 10px;
+  background: linear-gradient(90deg, #2a1712, #3d2219 30%, #2a1712);
+  box-shadow: inset 0 1px 0 rgba(255, 220, 190, 0.18), 0 10px 26px rgba(0, 0, 0, 0.6);
+}
+
+.fridge-inside {
+  position: relative;
+  min-height: 150px;
+  border-radius: 4px;
+  padding: 0 10px;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(80% 50% at 50% 0%, rgba(255, 255, 255, 0.9), transparent 70%),
+    linear-gradient(180deg, #dfeaee, #c3d3d9);
+  box-shadow: inset 0 0 20px rgba(60, 90, 110, 0.35);
+}
+
+.fridge-row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding-top: 16px;
+  min-height: calc(var(--can-slot) * 90 / 40 + 30px);
+}
+
+/* 金網の棚 */
+.fridge-row::after {
+  content: "";
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  bottom: -5px;
+  height: 5px;
+  background:
+    repeating-linear-gradient(90deg, #8d9aa0 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #a9b6bb, #7b878c);
+  opacity: 0.85;
+  z-index: 1;
+}
+
+.fridge-row + .fridge-row { margin-top: 5px; }
+.fridge-row:last-child { margin-bottom: 8px; }
+.fridge-row:last-child::after { display: none; }
+
+.fridge-inside .shelf-empty { color: #5f7279; }
+
+.item.can { width: var(--can-slot); flex-basis: var(--can-slot); }
+.item.can .tag { color: #3d4f56; font-size: 9px; }
+.item.can:hover .tag, .item.can:focus-visible .tag { color: #13222a; }
+.item.can svg { filter: drop-shadow(0 3px 3px rgba(30, 50, 60, 0.35)); }
+
+.fridge-door {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px 10px 6px 6px;
+  cursor: pointer;
+  transform-origin: left center;
+  transition: transform 0.7s cubic-bezier(0.5, 0, 0.25, 1);
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06), transparent 30%),
+    linear-gradient(180deg, #4a291d, var(--chestnut) 45%, #4a2618);
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 170, 0.15), inset 0 -8px 18px rgba(0, 0, 0, 0.3);
+  z-index: 3;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fridge-door:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
+
+.fridge-handle {
+  position: absolute;
+  right: 14px;
+  top: 18%;
+  width: 7px;
+  height: 64%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #8b8f92, #f0f2f2 45%, #9a9ea1);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.fridge-badge {
+  position: absolute;
+  left: 18px;
+  top: 16px;
+  font-family: var(--font-latin);
+  font-style: italic;
+  font-size: 16px;
+  color: #e9cf9e;
+  opacity: 0.85;
+}
+
+.fridge.open .fridge-door { transform: rotateY(-102deg); }
+
+.fridge-feet {
+  height: 8px;
+  margin: 0 18px;
+  background:
+    linear-gradient(90deg, #111 0 14px, transparent 14px calc(100% - 14px), #111 calc(100% - 14px));
+}
+
+.fridge-toggle { margin-bottom: 18px; }
+
+.key.can-key svg { width: 22px; height: 44px; }
+
+@media (max-width: 480px) {
+  :root { --can-slot: 34px; }
+  .backbar { padding-inline: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fridge-door { transition: none; }
 }

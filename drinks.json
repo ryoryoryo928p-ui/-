@@ -53,5 +53,32 @@
       "garnish": "mint",
       "sample": true
     }
+  ],
+  "cans": [
+    {
+      "name": "レモンサワー",
+      "type": "chuhai",
+      "flavor": "レモン",
+      "abv": 7,
+      "size": 500,
+      "date": "2026-11-12",
+      "place": "家（映画を観ながら）",
+      "rating": 4,
+      "memo": "すっきりして飲みやすい。気づくと空いてる。",
+      "color": "#f2d64b",
+      "sample": true
+    },
+    {
+      "name": "濃いめハイボール",
+      "type": "highball",
+      "flavor": "ウイスキー・ソーダ（濃いめ）",
+      "abv": 9,
+      "size": 350,
+      "date": "2026-11-15",
+      "place": "帰り道の公園",
+      "rating": 3,
+      "memo": "炭酸が強め。冷えてるうちに飲むのがいい。",
+      "sample": true
+    }
   ]
 }
