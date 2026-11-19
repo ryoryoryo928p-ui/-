@@ -152,6 +152,13 @@
         <span class="count" id="photos-count"></span>
         <span class="area-note">写真をタップすると、そのお酒の詳細が開きます</span>
       </div>
+      <div class="pin-bar" id="pin-bar" hidden>
+        <label class="add-btn pin-add" id="pin-add-label">
+          <input type="file" id="pin-file" accept="image/*" class="visually-hidden">
+          <span aria-hidden="true">＋</span> 写真を貼る
+        </label>
+        <span class="sync-note" id="pin-note" role="status"></span>
+      </div>
       <div class="cork-board">
         <ul class="photo-wall" id="photo-wall"></ul>
       </div>
@@ -353,6 +360,38 @@
       <button class="text-btn" id="edit-btn" type="button">編集する</button>
       <button class="text-btn danger" id="delete-btn" type="button">削除する</button>
     </div>
+  </div>
+</div>
+
+<!-- 写真をどのお酒に貼るか選ぶ -->
+<div class="sheet-backdrop" id="pin-backdrop" hidden>
+  <div class="sheet pin-sheet" id="pin-sheet" role="dialog" aria-modal="true" aria-labelledby="pin-title">
+    <button class="sheet-close" id="pin-close" type="button" aria-label="閉じる">×</button>
+    <h3 class="form-title" id="pin-title">どのお酒に貼る？</h3>
+    <div class="pin-head">
+      <div class="photo-thumb pin-thumb"><img id="pin-img" alt="選んだ写真"></div>
+      <div class="pin-head-side">
+        <p class="photo-note">一覧にないお酒なら、写真が入った状態で記録を始められます</p>
+        <button class="text-btn pin-new" id="pin-new" type="button">＋ 新しく記録する</button>
+      </div>
+    </div>
+    <div class="pin-choose" id="pin-choose">
+      <label class="field"><span>名前でさがす</span><input type="search" id="pin-q" autocomplete="off" placeholder="お酒の名前・場所"></label>
+      <div class="pin-lists" id="pin-lists"></div>
+    </div>
+    <div class="pin-confirm" id="pin-confirm" hidden>
+      <p class="pin-confirm-text" id="pin-confirm-text"></p>
+      <div class="pin-compare" aria-hidden="true">
+        <span class="photo-thumb"><img id="pin-old-img" alt=""></span>
+        <span class="pin-arrow">→</span>
+        <span class="photo-thumb"><img id="pin-new-img" alt=""></span>
+      </div>
+      <div class="form-actions">
+        <button class="text-btn" id="pin-confirm-no" type="button">やめる</button>
+        <button class="add-btn" id="pin-confirm-yes" type="button">入れ替える</button>
+      </div>
+    </div>
+    <p class="form-error" id="pin-error" role="alert" hidden></p>
   </div>
 </div>
 

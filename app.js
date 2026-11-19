@@ -661,6 +661,7 @@
   // 開いている画面（フォーム or 詳細）の中だけでフォーカスを回す
   function openModal() {
     if (!$('form-backdrop').hidden) return $('drink-form');
+    if (!$('pin-backdrop').hidden) return $('pin-sheet');
     if (!$('sheet-backdrop').hidden) return $('sheet');
     return null;
   }
@@ -668,7 +669,9 @@
     const modal = openModal();
     if (!modal) return;
     if (e.key === 'Escape') {
-      if (modal.id === 'drink-form') closeForm(); else closeSheet();
+      if (modal.id === 'drink-form') closeForm();
+      else if (modal.id === 'pin-sheet') closePin();
+      else closeSheet();
       return;
     }
     if (e.key !== 'Tab') return;
@@ -955,6 +958,14 @@
       : (current ? 'この画面では写真を変えられません' : 'この画面では写真を追加できません');
   }
 
+  function presetPhoto(file) {
+    if (!file || !assets) return;
+    if (photo.url) URL.revokeObjectURL(photo.url);
+    photo.file = file; photo.removed = false; photo.url = URL.createObjectURL(file);
+    setPhotoPreview(photo.url);
+    if (pin.url && pin.url !== photo.url) { URL.revokeObjectURL(pin.url); pin.url = ''; pin.file = null; }
+  }
+
   $('f-photo').addEventListener('change', () => {
     const f = $('f-photo').files && $('f-photo').files[0];
     if (!f) return;
@@ -989,6 +1000,22 @@
       img.onerror = () => { URL.revokeObjectURL(url); reject({ code: 'decode' }); };
       img.src = url;
     });
+  }
+
+  // 縮めて写真の置き場へ。失敗したら err.photo = true を付けて投げる
+  async function uploadPhoto(file) {
+    try {
+      const blob = await shrinkPhoto(file);
+      let r;
+      try { r = await assets.upload(blob, { type: 'image/jpeg' }); } catch (err) {
+        if (err && err.code === 'store_unavailable') { await new Promise((ok) => setTimeout(ok, 800)); r = await assets.upload(blob, { type: 'image/jpeg' }); } else throw err;
+      }
+      return r.id;
+    } catch (err) {
+      const e = err && typeof err === 'object' ? err : {};
+      e.photo = true;
+      throw e;
+    }
   }
 
   function photoErrorText(err) {
@@ -1094,19 +1121,7 @@
     try {
       if (photo.file && assets) {
         btn.textContent = '写真を保存中…';
-        let blob;
-        try {
-          blob = await shrinkPhoto(photo.file);
-          let r;
-          try { r = await assets.upload(blob, { type: 'image/jpeg' }); } catch (err) {
-            if (err && err.code === 'store_unavailable') { await new Promise((ok) => setTimeout(ok, 800)); r = await assets.upload(blob, { type: 'image/jpeg' }); } else throw err;
-          }
-          newPhoto = r.id;
-        } catch (err) {
-          err = err || {};
-          err.photo = true;
-          throw err;
-        }
+        newPhoto = await uploadPhoto(photo.file);
       }
       const keepPhoto = newPhoto || (photo.removed ? null : oldPhoto);
       if (keepPhoto) d.photo = keepPhoto;
@@ -1114,6 +1129,7 @@
       const now = Date.now();
       const body = { ...d, createdAt: editing ? (editing.createdAt || now) : now, updatedAt: now };
       const ref = editing ? db.collection(COLL).doc(editing._id) : db.collection(COLL).doc();
+      if (newPhoto) flashPin(ref.id);
       try {
         await withRetry(() => ref.set(body));
       } catch (err) {
@@ -1657,6 +1673,7 @@
     if (currentView() !== 'photos') return;
     const list = photoEntries();
     $('photos-count').textContent = `${list.length}枚`;
+    $('pin-bar').hidden = !(assets && canWrite && db);
     const wall = $('photo-wall');
     wall.replaceChildren();
     if (!list.length) {
@@ -1686,10 +1703,176 @@
       b.appendChild(el('span', 'polaroid-name', item.name || '名前なし'));
       if (item.date) b.appendChild(el('span', 'polaroid-date', shortDate(item.date)));
       b.addEventListener('click', () => openSheet(item, kind, b));
+      if (item._id && item._id === pinned.id && Date.now() < pinned.until) {
+        // 貼ったばかりの写真：上から落ちてきてピンで留まる
+        const elapsed = PIN_MS - (pinned.until - Date.now());
+        b.classList.add('just-pinned');
+        b.style.setProperty('--elapsed', `${-Math.max(0, elapsed)}ms`);
+        if (!pinned.scrolled) {
+          pinned.scrolled = true;
+          requestAnimationFrame(() => b.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+        }
+      }
       li.appendChild(b);
       wall.appendChild(li);
     });
   }
+
+  // ---------- コルク板から写真を貼る ----------
+  const PIN_MS = 1300;
+  const pinned = { id: null, until: 0, scrolled: false };
+  function flashPin(id) { pinned.id = id; pinned.until = Date.now() + PIN_MS + 400; pinned.scrolled = false; }
+
+  const pin = { file: null, url: '', target: null, busy: false };
+
+  function pinCandidates() {
+    return allEntries().filter((e) => e.item._id);
+  }
+
+  function pinRow(entry) {
+    const { item, kind } = entry;
+    const li = el('li');
+    const b = el('button', 'pin-row');
+    b.type = 'button';
+    const thumb = el('span', item.photo ? 'pin-row-thumb has-photo' : `pin-row-thumb rank-art is-${kind}`);
+    if (item.photo) {
+      const im = document.createElement('img');
+      im.src = photoSrc(item.photo); im.alt = ''; im.loading = 'lazy';
+      thumb.appendChild(im);
+    } else {
+      thumb.innerHTML = ART[kind](item);
+    }
+    b.appendChild(thumb);
+    const mid = el('span', 'pin-row-mid');
+    mid.appendChild(el('span', 'pin-row-name', item.name || '名前なし'));
+    mid.appendChild(el('span', 'pin-row-sub', [kind === 'cocktail' ? 'カクテル' : typeLabelOf(item, kind), shortDate(item.date), item.place].filter(Boolean).join('・')));
+    b.appendChild(mid);
+    if (item.photo) b.appendChild(el('span', 'pin-row-badge', '写真あり'));
+    b.setAttribute('aria-label', `${item.name || '名前なし'}に貼る${item.photo ? '（写真あり。入れ替えの確認が出ます）' : ''}`);
+    b.addEventListener('click', () => choosePinTarget(entry));
+    li.appendChild(b);
+    return li;
+  }
+
+  function renderPinLists() {
+    const q = $('pin-q').value.trim().toLowerCase();
+    const all = pinCandidates().filter(({ item }) => !q || `${item.name || ''} ${item.place || ''}`.toLowerCase().includes(q));
+    const byNew = (a, b) => dateKey(b.item.date).localeCompare(dateKey(a.item.date)) || (b.item.createdAt || 0) - (a.item.createdAt || 0);
+    const without = all.filter((e) => !e.item.photo).sort(byNew);
+    const withPhoto = all.filter((e) => e.item.photo).sort(byNew);
+    const host = $('pin-lists');
+    host.replaceChildren();
+    const group = (title, list) => {
+      if (!list.length) return;
+      const sec = el('section', 'pin-group');
+      sec.appendChild(el('h4', null, `${title}（${list.length}）`));
+      const ul = el('ul', 'pin-list');
+      list.forEach((e) => ul.appendChild(pinRow(e)));
+      sec.appendChild(ul);
+      host.appendChild(sec);
+    };
+    group('写真のないお酒', without);
+    group('写真があるお酒', withPhoto);
+    if (!all.length) host.appendChild(el('p', 'photo-note', q ? `「${$('pin-q').value.trim()}」に合うお酒がありません。「新しく記録する」から始められます` : 'まだ記録がありません。「新しく記録する」から始められます'));
+  }
+
+  function openPin(file) {
+    if (pin.url) URL.revokeObjectURL(pin.url);
+    pin.file = file; pin.url = URL.createObjectURL(file); pin.target = null; pin.busy = false;
+    $('pin-img').src = pin.url;
+    $('pin-q').value = '';
+    $('pin-error').hidden = true;
+    $('pin-choose').hidden = false;
+    $('pin-confirm').hidden = true;
+    renderPinLists();
+    $('pin-backdrop').hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('pin-sheet').scrollTop = 0;
+    $('pin-q').focus({ preventScroll: true });
+  }
+
+  function closePin(keepFile) {
+    if ($('pin-backdrop').hidden) return;
+    $('pin-backdrop').hidden = true;
+    if (!keepFile && pin.url) URL.revokeObjectURL(pin.url);
+    if (!keepFile) { pin.file = null; pin.url = ''; }
+    pin.target = null;
+    $('pin-file').value = '';
+    if ($('sheet-backdrop').hidden && $('form-backdrop').hidden) document.body.style.overflow = '';
+    $('pin-file').focus({ preventScroll: true });
+  }
+
+  function choosePinTarget(entry) {
+    if (pin.busy) return;
+    pin.target = entry;
+    if (entry.item.photo) {
+      $('pin-confirm-text').textContent = `「${entry.item.name || '名前なし'}」にはもう写真があります。写真を入れ替えますか？`;
+      $('pin-old-img').src = photoSrc(entry.item.photo);
+      $('pin-new-img').src = pin.url;
+      $('pin-choose').hidden = true;
+      $('pin-confirm').hidden = false;
+      $('pin-confirm-no').focus();
+    } else {
+      attachPin();
+    }
+  }
+
+  async function attachPin() {
+    const entry = pin.target;
+    if (!entry || pin.busy || !pin.file || !assets || !db) return;
+    pin.busy = true;
+    $('pin-error').hidden = true;
+    $('pin-sheet').classList.add('busy');
+    $('pin-note').textContent = '写真を貼っています…';
+    const oldPhoto = entry.item.photo || null;
+    let newPhoto = null;
+    try {
+      newPhoto = await uploadPhoto(pin.file);
+      flashPin(entry.item._id);
+      try {
+        await withRetry(() => db.collection(COLL).doc(entry.item._id).update({ photo: newPhoto, updatedAt: Date.now() }));
+      } catch (err) {
+        assets.delete(newPhoto).catch(() => {});
+        pinned.id = null;
+        throw err;
+      }
+      if (oldPhoto && oldPhoto !== newPhoto) assets.delete(oldPhoto).catch((e) => console.warn('古い写真を消せませんでした', e));
+      closePin();
+      $('pin-note').textContent = `「${entry.item.name || '名前なし'}」に貼りました`;
+      setTimeout(() => { $('pin-note').textContent = ''; }, 3000);
+    } catch (err) {
+      console.error('写真を貼れませんでした:', err);
+      $('pin-note').textContent = '';
+      $('pin-error').textContent = err && err.photo ? photoErrorText(err) : errorText(err);
+      $('pin-error').hidden = false;
+      $('pin-choose').hidden = false;
+      $('pin-confirm').hidden = true;
+    } finally {
+      pin.busy = false;
+      $('pin-sheet').classList.remove('busy');
+    }
+  }
+
+  $('pin-file').addEventListener('change', () => {
+    const f = $('pin-file').files && $('pin-file').files[0];
+    if (f) openPin(f);
+  });
+  $('pin-q').addEventListener('input', renderPinLists);
+  $('pin-close').addEventListener('click', () => closePin());
+  $('pin-backdrop').addEventListener('click', (e) => { if (e.target === e.currentTarget && !pin.busy) closePin(); });
+  $('pin-confirm-no').addEventListener('click', () => {
+    pin.target = null;
+    $('pin-confirm').hidden = true;
+    $('pin-choose').hidden = false;
+    $('pin-q').focus({ preventScroll: true });
+  });
+  $('pin-confirm-yes').addEventListener('click', attachPin);
+  $('pin-new').addEventListener('click', () => {
+    const file = pin.file;
+    closePin(true);
+    openForm(null);
+    presetPhoto(file);
+  });
 
   // ---------- レジ：お店ごとの記録と使ったお金 ----------
   const NO_PLACE = '場所なし';

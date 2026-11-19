@@ -2365,3 +2365,93 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 @media (min-width: 561px) and (max-width: 760px) {
   .lobby-cork { width: 23%; top: 10%; }
 }
+
+/* ---------- コルク板から写真を貼る ---------- */
+.pin-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.pin-add { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.pin-add:focus-within { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+.pin-sheet { display: flex; flex-direction: column; gap: 14px; }
+.pin-sheet.busy { cursor: progress; }
+.pin-sheet.busy .pin-row, .pin-sheet.busy #pin-confirm-yes, .pin-sheet.busy .pin-new { pointer-events: none; opacity: 0.55; }
+.pin-head { display: flex; align-items: center; gap: 16px; padding-right: 36px; }
+.pin-thumb { width: 92px; flex: none; }
+.pin-head-side { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.pin-choose { display: flex; flex-direction: column; gap: 12px; }
+.pin-lists { display: flex; flex-direction: column; gap: 14px; }
+.pin-group h4 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+}
+.pin-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.pin-list li + li { border-top: 1px solid var(--line); }
+.pin-row {
+  appearance: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--cream);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pin-row:hover { background: rgba(241, 227, 204, 0.06); }
+.pin-row:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+.pin-row-thumb { display: flex; justify-content: center; align-items: flex-end; height: 44px; }
+.pin-row-thumb svg { height: 44px; width: auto; }
+.pin-row-thumb.has-photo { padding: 3px 3px 7px; background: var(--polaroid); height: auto; transform: rotate(-3deg); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4); }
+.pin-row-thumb.has-photo img { display: block; width: 34px; height: 34px; object-fit: cover; background: #d9d3c7; }
+.pin-row-mid { display: flex; flex-direction: column; min-width: 0; line-height: 1.5; }
+.pin-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-row-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-row-badge { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; white-space: nowrap; }
+
+.pin-confirm { display: flex; flex-direction: column; gap: 14px; }
+.pin-confirm-text { margin: 0; line-height: 1.7; }
+.pin-compare { display: flex; align-items: center; gap: 16px; }
+.pin-compare .photo-thumb { width: 92px; }
+.pin-compare .photo-thumb:first-child { opacity: 0.6; filter: grayscale(0.5); }
+.pin-arrow { color: var(--amber); font-size: 20px; }
+
+/* 貼ったばかりの写真：落ちてきて、ピンが刺さる */
+.polaroid.just-pinned {
+  animation: pin-drop 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.15) var(--elapsed, 0ms) both;
+  z-index: 2;
+}
+.polaroid.just-pinned .pin { animation: pin-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) calc(600ms + var(--elapsed, 0ms)) both; }
+.polaroid.just-pinned::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 0 rgb(var(--glow) / 0.7);
+  animation: pin-glow 1.2s ease-out calc(600ms + var(--elapsed, 0ms)) both;
+  pointer-events: none;
+}
+@keyframes pin-drop {
+  0% { opacity: 0; transform: translateY(-70px) rotate(calc(var(--tilt, 0deg) + 10deg)) scale(1.18); box-shadow: 0 30px 40px rgba(0, 0, 0, 0.35); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: rotate(var(--tilt, 0deg)); }
+}
+@keyframes pin-pop {
+  0% { transform: translateY(-14px) scale(0); }
+  100% { transform: none; }
+}
+@keyframes pin-glow {
+  0% { box-shadow: 0 0 0 0 rgb(var(--glow) / 0.7); }
+  100% { box-shadow: 0 0 0 16px rgb(var(--glow) / 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .polaroid.just-pinned, .polaroid.just-pinned .pin, .polaroid.just-pinned::after { animation: none; }
+}
