@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>酒棚ログ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+  <header class="masthead">
+    <p class="eyebrow">DRINK LOG</p>
+    <h1>酒棚ログ</h1>
+    <p class="summary" id="summary">読み込み中…</p>
+    <p class="notice" id="sample-notice" hidden>いま並んでいるのはサンプルです。<code>drinks.json</code> を書き換えると自分の棚になります。</p>
+  </header>
+
+  <main>
+    <section class="area" aria-labelledby="shelf-title">
+      <div class="area-head">
+        <h2 id="shelf-title">酒棚</h2>
+        <span class="count" id="bottle-count"></span>
+      </div>
+      <div class="cabinet">
+        <div class="cabinet-back" id="shelves"></div>
+      </div>
+    </section>
+
+    <section class="area" aria-labelledby="counter-title">
+      <div class="area-head">
+        <h2 id="counter-title">カウンター</h2>
+        <span class="count" id="cocktail-count"></span>
+      </div>
+      <div class="bar">
+        <div class="bar-back" id="counter"></div>
+        <div class="bar-rail" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <p class="load-error" id="load-error" hidden>
+      <strong>drinks.json を読み込めませんでした。</strong><br>
+      ファイルを直接ダブルクリックで開くと、ブラウザの制限で読み込めません。
+      フォルダで <code>python3 -m http.server</code> を実行して
+      <code>http://localhost:8000</code> を開くか、GitHub Pages などで公開して見てください。
+      JSON の書き方（カンマの抜けなど）が間違っている場合もこの表示になります。
+    </p>
+
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">種類の書き方</h2>
+      <p>drinks.json に1件足すと、棚かカウンターの右端に並びます。瓶は <code>"type"</code>、グラスは <code>"glass"</code> に次の英語を書きます。</p>
+      <div class="key-grid" id="bottle-keys"></div>
+      <div class="key-grid" id="glass-keys"></div>
+    </section>
+  </main>
+</div>
+
+<div class="sheet-backdrop" id="sheet-backdrop" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-name">
+    <button class="sheet-close" id="sheet-close" type="button" aria-label="閉じる">×</button>
+    <div class="sheet-head">
+      <div class="sheet-art" id="sheet-art" aria-hidden="true"></div>
+      <div class="sheet-title">
+        <p class="sheet-kind" id="sheet-kind"></p>
+        <h3 id="sheet-name"></h3>
+        <p class="sheet-stars" id="sheet-stars"></p>
+      </div>
+    </div>
+    <dl class="sheet-rows" id="sheet-rows"></dl>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

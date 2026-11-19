@@ -1,0 +1,57 @@
+{
+  "bottles": [
+    {
+      "name": "ペールエール",
+      "type": "beer",
+      "date": "2026-09-14",
+      "place": "近所のクラフトビールバー",
+      "rating": 4,
+      "memo": "柑橘っぽい香り。苦すぎなくて飲みやすい。",
+      "sample": true
+    },
+    {
+      "name": "純米吟醸",
+      "type": "sake",
+      "date": "2026-10-02",
+      "place": "居酒屋（友だちと）",
+      "rating": 5,
+      "memo": "冷やで。フルーティーで刺身によく合った。",
+      "sample": true
+    },
+    {
+      "name": "シングルモルト 12年",
+      "type": "whisky",
+      "date": "2026-10-25",
+      "place": "家",
+      "rating": 3,
+      "memo": "スモーキー。ストレートより少し水を足したほうが好み。",
+      "sample": true
+    }
+  ],
+  "cocktails": [
+    {
+      "name": "マティーニ",
+      "glass": "martini",
+      "base": "ジン",
+      "ingredients": ["ジン 45ml", "ドライベルモット 15ml", "オリーブ 1個"],
+      "date": "2026-11-01",
+      "place": "ホテルのバー",
+      "rating": 4,
+      "memo": "かなり強い。ゆっくり飲む用。",
+      "sample": true
+    },
+    {
+      "name": "モヒート",
+      "glass": "highball",
+      "base": "ラム",
+      "ingredients": ["ホワイトラム 45ml", "ミント 10枚", "ライム 1/2個", "砂糖 2tsp", "ソーダ 適量"],
+      "date": "2026-11-08",
+      "place": "海の近くのカフェバー",
+      "rating": 5,
+      "memo": "ミントたっぷりで夏っぽい。また飲みたい。",
+      "color": "#d4ebbd",
+      "garnish": "mint",
+      "sample": true
+    }
+  ]
+}
