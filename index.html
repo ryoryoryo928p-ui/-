@@ -20,6 +20,39 @@
     <circle cx="9" cy="19.2" r="0.6" fill="#a8743f"/><circle cx="12" cy="19.7" r="0.6" fill="#a8743f"/><circle cx="15" cy="19.2" r="0.6" fill="#a8743f"/>
   </symbol>
 </svg>
+<!-- 入店の演出：夜の路地 -->
+<div class="entrance" id="entrance" role="dialog" aria-modal="true" aria-label="BAR marron の入口">
+  <div class="alley" id="alley">
+    <div class="facade">
+      <div class="storefront">
+        <div class="sign-mount">
+          <span class="sign-bracket" aria-hidden="true"></span>
+          <div class="sign">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chestnut"></use></svg>
+            <span class="sign-bar">BAR</span>
+            <span class="sign-name">marron</span>
+          </div>
+        </div>
+        <div class="doorway" id="doorway">
+          <div class="door-inside" aria-hidden="true"></div>
+          <button class="door" id="door" type="button" aria-label="扉を開けて BAR marron に入る">
+            <span class="door-window"></span>
+            <span class="door-knob"></span>
+          </button>
+        </div>
+        <div class="lamp" aria-hidden="true"><span class="lamp-arm"></span><span class="lamp-glass"></span></div>
+      </div>
+    </div>
+    <div class="ground" aria-hidden="true"><span class="spill"></span></div>
+  </div>
+  <div class="flood" aria-hidden="true"></div>
+  <button class="skip-btn" id="skip-btn" type="button">スキップ</button>
+  <div class="entrance-foot">
+    <p class="door-hint">扉をタップして入る</p>
+    <label class="skip-pref-label"><input type="checkbox" class="skip-pref" id="skip-pref-entrance"> 次回から演出なしで入る</label>
+  </div>
+</div>
+
 <div class="page">
   <header class="masthead">
     <div class="plaque">
@@ -66,6 +99,10 @@
       <p>drinks.json に1件足すと、棚かカウンターの右端に並びます。瓶は <code>"type"</code>、グラスは <code>"glass"</code> に次の英語を書きます。</p>
       <div class="key-grid" id="bottle-keys"></div>
       <div class="key-grid" id="glass-keys"></div>
+      <div class="settings">
+        <label class="skip-pref-label"><input type="checkbox" class="skip-pref" id="skip-pref-store"> 次回から入店の演出を省略する</label>
+        <button class="text-btn" id="replay-entrance" type="button">入口に戻る</button>
+      </div>
     </section>
   </main>
 </div>
@@ -85,6 +122,7 @@
   </div>
 </div>
 
+<script src="entrance.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
