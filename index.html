@@ -7,7 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Shippori+Mincho:wght@500;700&family=Zen+Old+Mincho:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Klee+One:wght@400;600&family=Shippori+Mincho:wght@500;700&family=Zen+Old+Mincho:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -63,12 +63,76 @@
     <p class="summary" id="summary">読み込み中…</p>
     <div class="mast-actions">
       <button class="add-btn" id="add-btn" type="button" hidden><span aria-hidden="true">＋</span> 一杯を記録する</button>
+      <a class="text-btn stats-link" id="stats-btn" href="#stats">集計を見る</a>
       <span class="sync-note" id="sync-note" role="status"></span>
     </div>
     <p class="notice" id="sample-notice" hidden>いま並んでいるのは見本です。「一杯を記録する」で最初の一杯を登録すると、見本は片付いてあなたの棚になります。</p>
   </header>
 
   <main>
+    <!-- 集計（黒板メニュー）。#stats のときだけ表示 -->
+    <section class="stats-view" id="stats-view" aria-labelledby="stats-title" hidden>
+      <div class="stats-top">
+        <a class="text-btn" id="stats-back" href="#">‹ 店内に戻る</a>
+        <span class="stats-sample" id="stats-sample" hidden>見本の記録で集計しています</span>
+      </div>
+
+      <div class="board">
+        <div class="board-inner">
+          <header class="board-head">
+            <p class="board-eyebrow">Tally of the house</p>
+            <h2 id="stats-title">今宵の集計</h2>
+          </header>
+
+          <div class="tally" id="stats-tally"></div>
+
+          <div class="board-grid">
+            <section class="board-block rank-block" aria-labelledby="rank-title">
+              <h3 id="rank-title">よく飲むお酒</h3>
+              <p class="board-note">回数の多い順。同じ回数なら評価の高い順</p>
+              <ol class="rank-list" id="rank-list"></ol>
+            </section>
+            <section class="board-block" aria-labelledby="base-title">
+              <h3 id="base-title">よく飲むベース</h3>
+              <p class="board-note">カクテルのベース。回数ぶん数えています</p>
+              <ul class="tally-list" id="base-list"></ul>
+            </section>
+            <section class="board-block" aria-labelledby="type-title">
+              <h3 id="type-title">よく飲む種類</h3>
+              <p class="board-note">瓶・カクテル・缶をまとめて。回数ぶん数えています</p>
+              <ul class="tally-list" id="type-list"></ul>
+            </section>
+          </div>
+
+          <section class="board-block month-block" aria-labelledby="month-title">
+            <h3 id="month-title">月ごとの杯数</h3>
+            <p class="board-note">初めて飲んだ月に1杯として数えています</p>
+            <div class="month-wrap">
+              <div class="month-chart" id="month-chart"></div>
+              <div class="month-side" id="month-side"></div>
+            </div>
+            <details class="month-table-wrap">
+              <summary>表で見る</summary>
+              <div class="table-scroll"><table class="month-table" id="month-table"></table></div>
+            </details>
+          </section>
+        </div>
+        <div class="chalk-tray" aria-hidden="true"><span></span><span class="pink"></span></div>
+      </div>
+
+      <section class="hall" aria-labelledby="hall-title">
+        <div class="area-head">
+          <h2 id="hall-title">殿堂入り</h2>
+          <span class="count" id="hall-count"></span>
+          <span class="area-note">★5をつけた一杯</span>
+        </div>
+        <div class="cabinet hall-cabinet">
+          <div class="hall-plate" aria-hidden="true">HALL OF FAME</div>
+          <div class="cabinet-back" id="hall-shelf"></div>
+        </div>
+      </section>
+    </section>
+
     <section class="filters" aria-label="絞り込み">
       <div class="filter-top">
         <button class="text-btn filter-toggle" id="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-panel">絞り込み</button>

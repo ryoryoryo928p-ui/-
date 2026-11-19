@@ -722,6 +722,7 @@
     data = useSamples ? samples : splitByKind(dbDocs);
     renderSummary();
     render();
+    renderStats();
     // 開いている詳細が消えた・変わったときの後始末
     if (currentItem && currentItem._id && !$('sheet-backdrop').hidden) {
       const fresh = (dbDocs || []).find((d) => d._id === currentItem._id);
@@ -1085,6 +1086,318 @@
     }
   });
 
+  // ---------- 集計（黒板メニュー） ----------
+  const STATS_HASH = '#stats';
+  function statsOpen() { return location.hash === STATS_HASH; }
+
+  function allEntries() {
+    return [
+      ...data.bottles.map((item) => ({ item, kind: 'bottle' })),
+      ...data.cocktails.map((item) => ({ item, kind: 'cocktail' })),
+      ...data.cans.map((item) => ({ item, kind: 'can' }))
+    ];
+  }
+
+  // 「種類」の名前。瓶と缶の「その他」は分けて数える
+  function kindGroupOf(item, kind) {
+    if (kind === 'cocktail') return 'カクテル';
+    const label = typeLabelOf(item, kind);
+    if (label === 'その他') return kind === 'bottle' ? 'その他（瓶）' : 'その他（缶）';
+    return label;
+  }
+
+  function tallyBy(entries, keyOf) {
+    const m = new Map();
+    entries.forEach((e) => {
+      const k = keyOf(e);
+      if (!k) return;
+      m.set(k, (m.get(k) || 0) + countOf(e.item));
+    });
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+  }
+
+  function renderTallyList(host, rows, emptyText) {
+    host.replaceChildren();
+    if (!rows.length) { host.appendChild(el('li', 'board-empty', emptyText)); return; }
+    const top = rows.slice(0, 5);
+    const rest = rows.slice(5);
+    const max = top[0][1];
+    top.forEach(([name, n]) => {
+      const li = el('li', 'tally-line');
+      li.appendChild(el('span', 'tally-name', name));
+      const track = el('span', 'tally-track');
+      const fill = el('span', 'tally-fill');
+      fill.style.width = `${Math.max(4, (n / max) * 100)}%`;
+      track.appendChild(fill);
+      li.appendChild(track);
+      li.appendChild(el('span', 'tally-value', `${n}杯`));
+      host.appendChild(li);
+    });
+    if (rest.length) {
+      const sum = rest.reduce((s, r) => s + r[1], 0);
+      host.appendChild(el('li', 'tally-rest', `ほか ${rest.length}つ・${sum}杯`));
+    }
+  }
+
+  function renderRanking(entries) {
+    const host = $('rank-list');
+    host.replaceChildren();
+    if (!entries.length) { host.appendChild(el('li', 'board-empty', 'まだ記録がありません')); return; }
+    const top = entries.slice().sort((a, b) =>
+      countOf(b.item) - countOf(a.item) ||
+      clampRating(b.item.rating) - clampRating(a.item.rating) ||
+      dateKey(b.item.date).localeCompare(dateKey(a.item.date))
+    ).slice(0, 5);
+    top.forEach(({ item, kind }, i) => {
+      const li = el('li');
+      const b = el('button', 'rank-line');
+      b.type = 'button';
+      b.setAttribute('aria-label', `${i + 1}位 ${item.name || '名前なし'} ${countOf(item)}回。詳細を見る`);
+      b.appendChild(el('span', 'rank-no', String(i + 1)));
+      const art = el('span', `rank-art is-${kind}`);
+      art.innerHTML = ART[kind](item);
+      b.appendChild(art);
+      b.appendChild(el('span', 'rank-name', item.name || '名前なし'));
+      b.appendChild(el('span', 'leader'));
+      b.appendChild(el('span', 'rank-count', `${countOf(item)}回`));
+      b.addEventListener('click', () => openSheet(item, kind, b));
+      li.appendChild(b);
+      host.appendChild(li);
+    });
+  }
+
+  // 月ごとの杯数。日付が年だけ（または無し）の記録は「日にち不明」として別に数える
+  function monthData(entries) {
+    const byMonth = new Map();
+    const unknownByYear = new Map();
+    let unknown = 0, refills = 0;
+    entries.forEach(({ item }) => {
+      refills += countOf(item) - 1;
+      const d = String(item.date || '').trim();
+      const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(d);
+      if (m) {
+        const k = `${m[1]}-${m[2].padStart(2, '0')}`;
+        byMonth.set(k, (byMonth.get(k) || 0) + 1);
+      } else {
+        unknown += 1;
+        const y = /^\d{4}$/.test(d) ? `${d}年` : '年も不明';
+        unknownByYear.set(y, (unknownByYear.get(y) || 0) + 1);
+      }
+    });
+    const months = [];
+    if (byMonth.size) {
+      const keys = [...byMonth.keys()].sort();
+      let [y, mo] = keys[0].split('-').map(Number);
+      const [ey, em] = keys[keys.length - 1].split('-').map(Number);
+      while (y < ey || (y === ey && mo <= em)) {
+        const k = `${y}-${String(mo).padStart(2, '0')}`;
+        months.push({ y, m: mo, key: k, n: byMonth.get(k) || 0 });
+        mo += 1;
+        if (mo > 12) { mo = 1; y += 1; }
+      }
+    }
+    return { months, unknown, unknownByYear: [...unknownByYear.entries()].sort(), refills };
+  }
+
+  function niceTicks(max) {
+    const step = max <= 5 ? 1 : Math.ceil(max / 4);
+    const top = Math.max(step, Math.ceil(max / step) * step);
+    const ticks = [];
+    for (let v = 0; v <= top; v += step) ticks.push(v);
+    return { ticks, top };
+  }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs, text) {
+    const n = document.createElementNS(SVG_NS, tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => n.setAttribute(k, v));
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function renderMonthChart(md) {
+    const host = $('month-chart');
+    host.replaceChildren();
+    if (!md.months.length) {
+      host.appendChild(el('p', 'board-empty', '日付のある記録がまだありません'));
+      return;
+    }
+    const n = md.months.length;
+    const padL = 30, padR = 10, padT = 22, padB = 40, plotH = 150;
+    const avail = Math.max(240, host.clientWidth || 600);
+    const colW = Math.max(30, Math.min(96, (avail - padL - padR) / n));
+    const W = Math.round(padL + padR + colW * n);
+    const H = padT + plotH + padB;
+    const barW = Math.min(22, colW * 0.5);
+    const max = Math.max(...md.months.map((x) => x.n));
+    const { ticks, top } = niceTicks(max);
+    const yOf = (v) => padT + plotH - (v / top) * plotH;
+
+    const svg = svgEl('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img',
+      'aria-label': `月ごとの杯数。いちばん多いのは${max}杯` });
+
+    ticks.forEach((v) => {
+      const y = yOf(v);
+      svg.appendChild(svgEl('line', { x1: padL, x2: W - padR, y1: y, y2: y, class: v === 0 ? 'chart-base' : 'chart-grid' }));
+      svg.appendChild(svgEl('text', { x: padL - 8, y: y + 4, 'text-anchor': 'end', class: 'chart-tick' }, String(v)));
+    });
+
+    const tip = el('div', 'chart-tip');
+    tip.hidden = true;
+
+    md.months.forEach((mo, i) => {
+      const cx = padL + colW * i + colW / 2;
+      const y = yOf(mo.n), h = padT + plotH - y;
+      const g = svgEl('g', { class: 'chart-col', tabindex: '0', role: 'listitem',
+        'aria-label': `${mo.y}年${mo.m}月 ${mo.n}杯` });
+      g.appendChild(svgEl('rect', { x: cx - colW / 2, y: padT, width: colW, height: plotH, class: 'chart-hit' }));
+      if (mo.n > 0) {
+        const r = Math.min(4, h, barW / 2);
+        const x0 = cx - barW / 2, x1 = cx + barW / 2, yb = padT + plotH;
+        g.appendChild(svgEl('path', { class: 'chart-bar',
+          d: `M${x0} ${yb} V${y + r} Q${x0} ${y} ${x0 + r} ${y} H${x1 - r} Q${x1} ${y} ${x1} ${y + r} V${yb} Z` }));
+      }
+      if (mo.n === max) {
+        g.appendChild(svgEl('text', { x: cx, y: y - 7, 'text-anchor': 'middle', class: 'chart-value' }, `${mo.n}`));
+      }
+      g.appendChild(svgEl('text', { x: cx, y: padT + plotH + 17, 'text-anchor': 'middle', class: 'chart-month' }, `${mo.m}月`));
+      if (i === 0 || mo.m === 1) {
+        g.appendChild(svgEl('text', { x: cx, y: padT + plotH + 33, 'text-anchor': 'middle', class: 'chart-year' }, `${mo.y}`));
+      }
+      const show = () => {
+        tip.textContent = `${mo.y}年${mo.m}月　${mo.n}杯`;
+        tip.hidden = false;
+        tip.style.left = `${cx}px`;
+        tip.style.top = `${Math.max(0, y - 8)}px`;
+        svg.querySelectorAll('.chart-col.on').forEach((c) => c.classList.remove('on'));
+        g.classList.add('on');
+      };
+      const hide = () => { tip.hidden = true; g.classList.remove('on'); };
+      g.addEventListener('pointerenter', show);
+      g.addEventListener('pointerdown', show);
+      g.addEventListener('pointerleave', hide);
+      g.addEventListener('focus', show);
+      g.addEventListener('blur', hide);
+      svg.appendChild(g);
+    });
+    svg.setAttribute('role', 'list');
+
+    const scroller = el('div', 'chart-scroll');
+    const inner = el('div', 'chart-inner');
+    inner.style.width = `${W}px`;
+    inner.append(svg, tip);
+    scroller.appendChild(inner);
+    host.appendChild(scroller);
+    // いちばん新しい月が見えるように
+    scroller.scrollLeft = scroller.scrollWidth;
+  }
+
+  function renderMonthSide(md) {
+    const side = $('month-side');
+    side.replaceChildren();
+    const unk = el('div', 'side-stat');
+    unk.appendChild(el('span', 'side-label', '日にち不明'));
+    unk.appendChild(el('span', 'side-num', `${md.unknown}杯`));
+    if (md.unknownByYear.length) unk.appendChild(el('span', 'side-sub', md.unknownByYear.map(([y, n]) => `${y} ${n}杯`).join('・')));
+    side.appendChild(unk);
+    const ref = el('div', 'side-stat');
+    ref.appendChild(el('span', 'side-label', 'おかわり'));
+    ref.appendChild(el('span', 'side-num', `${md.refills}杯`));
+    ref.appendChild(el('span', 'side-sub', '2回目以降の分。飲んだ日は記録していないので月には入れていません'));
+    side.appendChild(ref);
+
+    const table = $('month-table');
+    table.replaceChildren();
+    const head = el('tr');
+    head.append(el('th', null, '月'), el('th', null, '杯数'));
+    const thead = el('thead'); thead.appendChild(head);
+    const tbody = el('tbody');
+    md.months.forEach((mo) => {
+      const tr = el('tr');
+      tr.append(el('td', null, `${mo.y}年${mo.m}月`), el('td', null, `${mo.n}杯`));
+      tbody.appendChild(tr);
+    });
+    md.unknownByYear.forEach(([y, n]) => {
+      const tr = el('tr', 'unknown-row');
+      tr.append(el('td', null, `${y}（日にち不明）`), el('td', null, `${n}杯`));
+      tbody.appendChild(tr);
+    });
+    table.append(thead, tbody);
+  }
+
+  function renderTally(entries) {
+    const host = $('stats-tally');
+    host.replaceChildren();
+    const total = entries.reduce((s, e) => s + countOf(e.item), 0);
+    const fives = entries.filter((e) => clampRating(e.item.rating) === 5).length;
+    [['これまで', `${total}`, '杯'], ['お酒の種類', `${entries.length}`, '種'], ['殿堂入り', `${fives}`, '杯']].forEach(([label, num, unit]) => {
+      const d = el('div', 'tally-stat');
+      d.appendChild(el('span', 'tally-label', label));
+      const v = el('span', 'tally-num', num);
+      v.appendChild(el('small', null, unit));
+      d.appendChild(v);
+      host.appendChild(d);
+    });
+  }
+
+  // 殿堂入りの棚。瓶・グラス・缶の幅が違うので、幅を足しながら段に分ける
+  function renderHall(entries) {
+    const host = $('hall-shelf');
+    const list = entries.filter((e) => clampRating(e.item.rating) === 5)
+      .sort((a, b) => dateKey(a.item.date).localeCompare(dateKey(b.item.date)) || (a.item.createdAt || 0) - (b.item.createdAt || 0));
+    $('hall-count').textContent = `${list.length}杯`;
+    const small = window.matchMedia('(max-width: 480px)').matches;
+    const pad = small ? 8 : 12;
+    const gap = cssPx('--gap');
+    const width = Math.max(120, host.clientWidth - pad * 2);
+    const slotOf = { bottle: cssPx('--slot'), cocktail: cssPx('--glass-slot'), can: cssPx('--can-slot') };
+    const rows = [];
+    let row = [], used = 0;
+    list.forEach((e) => {
+      const w = slotOf[e.kind];
+      if (row.length && used + gap + w > width) { rows.push(row); row = []; used = 0; }
+      used += (row.length ? gap : 0) + w;
+      row.push(e);
+    });
+    if (row.length) rows.push(row);
+    if (!rows.length) rows.push([]);
+    host.replaceChildren();
+    rows.forEach((r) => {
+      const shelf = el('div', 'shelf');
+      if (!r.length) shelf.appendChild(el('p', 'shelf-empty', '★5をつけた一杯がここに並びます'));
+      r.forEach(({ item, kind }) => shelf.appendChild(makeItem(item, kind)));
+      host.appendChild(shelf);
+    });
+  }
+
+  let hallWidth = 0;
+  function renderStats() {
+    if (!statsOpen()) return;
+    const entries = allEntries();
+    $('stats-sample').hidden = !entries.some((e) => e.item.sample);
+    renderTally(entries);
+    renderRanking(entries);
+    renderTallyList($('base-list'), tallyBy(entries.filter((e) => e.kind === 'cocktail'), (e) => String(e.item.base || '').trim()), 'カクテルの記録がまだありません');
+    renderTallyList($('type-list'), tallyBy(entries, (e) => kindGroupOf(e.item, e.kind)), 'まだ記録がありません');
+    const md = monthData(entries);
+    renderMonthChart(md);
+    renderMonthSide(md);
+    renderHall(entries);
+    hallWidth = $('hall-shelf').clientWidth;
+  }
+
+  function route() {
+    const on = statsOpen();
+    document.body.classList.toggle('view-stats', on);
+    $('stats-view').hidden = !on;
+    if (on) {
+      renderStats();
+    } else {
+      render();   // 隠れていた棚の幅を測り直す
+    }
+  }
+  window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
+
   // ---------- 読み込み ----------
   async function load() {
     renderGuide();
@@ -1108,8 +1421,12 @@
   let resizeTimer = 0;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (perRowsNow() !== lastLayout) render(); }, 120);
+    resizeTimer = setTimeout(() => {
+      if (statsOpen()) { if ($('hall-shelf').clientWidth !== hallWidth) renderStats(); return; }
+      if (perRowsNow() !== lastLayout) render();
+    }, 120);
   });
 
+  route();
   load();
 })();
