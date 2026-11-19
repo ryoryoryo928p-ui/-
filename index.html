@@ -7,7 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Klee+One:wght@400;600&family=Shippori+Mincho:wght@500;700&family=Zen+Old+Mincho:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Klee+One:wght@400;600&family=M+PLUS+1+Code:wght@400;700&family=Shippori+Mincho:wght@500;700&family=Zen+Old+Mincho:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -58,7 +58,7 @@
   <nav class="topnav" aria-label="店内の移動">
     <button class="text-btn nav-back" id="nav-back" type="button">‹ 店内</button>
     <span class="nav-title" id="nav-title" aria-live="polite"></span>
-    <button class="text-btn nav-jump" id="nav-jump" type="button" hidden></button>
+    <span class="nav-jumps" id="nav-jumps"></span>
   </nav>
 
   <!-- 店内：カウンター席と黒板メニュー -->
@@ -85,6 +85,29 @@
           <span class="lb-hint">タップで黒板を見る</span>
         </span>
         <span class="lb-hook" aria-hidden="true"></span>
+      </button>
+
+      <button class="lobby-register" id="lobby-register" type="button" aria-label="レジ（お店ごとの記録と使ったお金）">
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          <defs>
+            <linearGradient id="reg-brass" x1="0" x2="1"><stop offset="0" stop-color="#7d6024"/><stop offset="0.35" stop-color="#f0d48a"/><stop offset="0.6" stop-color="#c9a24a"/><stop offset="1" stop-color="#6b5020"/></linearGradient>
+          </defs>
+          <rect x="30" y="4" width="22" height="12" rx="2" fill="url(#reg-brass)"/>
+          <rect x="33" y="7" width="16" height="6" rx="1" fill="#1d1208"/>
+          <text x="41" y="12.4" text-anchor="middle" font-size="6" font-family="Georgia, serif" fill="#f2d98a">¥</text>
+          <path d="M14 22 Q14 16 20 16 H60 Q66 16 66 22 L70 58 H10 Z" fill="url(#reg-brass)"/>
+          <path d="M18 22 H62 L65 50 H15 Z" fill="#5a351c"/>
+          <g fill="#f3e7d4">
+            <circle cx="24" cy="28" r="2.6"/><circle cx="32" cy="28" r="2.6"/><circle cx="40" cy="28" r="2.6"/><circle cx="48" cy="28" r="2.6"/><circle cx="56" cy="28" r="2.6"/>
+            <circle cx="24" cy="36" r="2.6"/><circle cx="32" cy="36" r="2.6"/><circle cx="40" cy="36" r="2.6"/><circle cx="48" cy="36" r="2.6"/><circle cx="56" cy="36" r="2.6"/>
+            <circle cx="24" cy="44" r="2.6"/><circle cx="32" cy="44" r="2.6"/><circle cx="40" cy="44" r="2.6"/><circle cx="48" cy="44" r="2.6"/><circle cx="56" cy="44" r="2.6"/>
+          </g>
+          <rect x="66" y="26" width="10" height="4" rx="2" fill="url(#reg-brass)"/>
+          <circle cx="76" cy="24" r="3.4" fill="#b8312b"/>
+          <rect x="6" y="58" width="68" height="16" rx="2" fill="url(#reg-brass)"/>
+          <rect x="30" y="64" width="20" height="3" rx="1.5" fill="#5a351c"/>
+        </svg>
+        <span class="register-tag">レジ</span>
       </button>
 
       <button class="lobby-seats" id="lobby-seats" type="button" aria-label="カウンター席に座る（酒棚・カウンター・冷蔵庫へ）">
@@ -116,6 +139,45 @@
 
   <main>
     <!-- 集計（黒板メニュー）。#stats のときだけ表示 -->
+    <!-- レジ（レシート）。#register のときだけ表示 -->
+    <section class="register-view" id="register-view" aria-labelledby="register-title" hidden>
+      <p class="stats-sample" id="register-sample" hidden>見本の記録で計算しています</p>
+      <div class="receipt">
+        <header class="rc-head">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chestnut"></use></svg>
+          <p class="rc-brand">BAR marron</p>
+          <h2 class="rc-title" id="register-title">お会計の記録</h2>
+          <p class="rc-meta" id="rc-meta"></p>
+        </header>
+
+        <section class="rc-section" aria-labelledby="rc-total-title">
+          <h3 class="visually-hidden" id="rc-total-title">合計金額</h3>
+          <div class="rc-total">
+            <span class="rc-total-label">合計</span>
+            <span class="rc-total-num" id="rc-total"></span>
+          </div>
+          <p class="rc-note" id="rc-total-note"></p>
+        </section>
+
+        <section class="rc-section" aria-labelledby="rc-month-title">
+          <h3 class="rc-h" id="rc-month-title">月ごとの合計</h3>
+          <p class="rc-note">1杯目は初めて飲んだ月に入れています</p>
+          <ul class="rc-lines" id="rc-months"></ul>
+        </section>
+
+        <section class="rc-section" aria-labelledby="rc-shop-title">
+          <h3 class="rc-h" id="rc-shop-title">お店ごと</h3>
+          <p class="rc-note">金額の多い順。お店を選ぶと、そこで飲んだお酒が出ます</p>
+          <ul class="rc-shops" id="rc-shops"></ul>
+        </section>
+
+        <footer class="rc-foot">
+          <p>またのご来店をお待ちしております</p>
+          <span class="rc-barcode" aria-hidden="true"></span>
+        </footer>
+      </div>
+    </section>
+
     <section class="stats-view" id="stats-view" aria-labelledby="stats-title" hidden>
       <p class="stats-sample" id="stats-sample" hidden>見本の記録で集計しています</p>
 
@@ -318,9 +380,14 @@
       <label class="field"><span>場所</span><input type="text" name="place" maxlength="60" placeholder="家、お店の名前など" autocomplete="off"></label>
     </div>
 
-    <label class="field count-field"><span>飲んだ回数</span>
-      <span class="count-input"><input type="number" name="count" id="f-count" min="1" max="999" step="1" inputmode="numeric" value="1"><span aria-hidden="true">回</span></span>
-    </label>
+    <div class="field-row">
+      <label class="field count-field"><span>飲んだ回数</span>
+        <span class="count-input"><input type="number" name="count" id="f-count" min="1" max="999" step="1" inputmode="numeric" value="1"><span aria-hidden="true">回</span></span>
+      </label>
+      <label class="field price-field"><span>1杯の値段（円）</span>
+        <span class="count-input"><input type="number" name="price" id="f-price" min="0" max="1000000" step="1" inputmode="numeric" placeholder="空欄でもOK"><span aria-hidden="true">円</span></span>
+      </label>
+    </div>
 
     <fieldset class="field star-pick" id="star-pick">
       <legend>評価</legend>

@@ -233,6 +233,15 @@
     return Number.isFinite(n) ? `${n}%` : String(v);
   }
 
+  // 1杯の値段（円）。空欄・おかしな値は「値段なし」（null）
+  function priceOf(item) {
+    const v = item && item.price;
+    if (v == null || v === '') return null;
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n >= 0 && n <= 1000000 ? n : null;
+  }
+  function yen(n) { return `¥${Math.round(n).toLocaleString('ja-JP')}`; }
+
   // 飲んだ回数。書いていない記録は1回として扱う
   function countOf(item) {
     const n = Math.floor(Number(item && item.count));
@@ -603,6 +612,11 @@
     }
     addRow(dl, '初めて飲んだ日', formatDate(item.date));
     addRow(dl, '飲んだ回数', `${countOf(item)}回`, item._id && item._id === bumpedId ? 'count-value bumped' : 'count-value');
+    const p = priceOf(item);
+    if (p != null) {
+      addRow(dl, '1杯の値段', yen(p), 'money');
+      if (countOf(item) > 1) addRow(dl, '合計', `${yen(p * countOf(item))}（${yen(p)} × ${countOf(item)}回）`, 'money');
+    }
     bumpedId = null;
     addRow(dl, '場所', item.place);
     if (kind === 'cocktail') {
@@ -683,6 +697,7 @@
       rating: clampRating(raw.rating),
       count: countOf(raw),
       memo: str(raw.memo, 1000),
+      ...(priceOf(raw) != null ? { price: priceOf(raw) } : {}),
       createdAt: Number(raw.createdAt) || 0
     };
     if (kind === 'bottle') {
@@ -724,6 +739,7 @@
     if (currentView() === 'shelf') render();
     renderStats();
     if (currentView() === 'lobby') renderLobby();
+    if (currentView() === 'register') renderRegister();
     // 開いている詳細が消えた・変わったときの後始末
     if (currentItem && currentItem._id && !$('sheet-backdrop').hidden) {
       const fresh = (dbDocs || []).find((d) => d._id === currentItem._id);
@@ -877,6 +893,7 @@
       count: countOf({ count: f.count.value }),
       memo: f.memo.value.trim()
     };
+    if (priceOf({ price: f.price.value }) != null) d.price = priceOf({ price: f.price.value });
     if (kind === 'bottle') d.type = f.type.value;
     if (kind === 'cocktail') {
       d.glass = f.type.value;
@@ -922,6 +939,7 @@
     f.place.value = editing ? editing.place : '';
     f.memo.value = editing ? editing.memo : '';
     f.count.value = String(editing ? countOf(editing) : 1);
+    f.price.value = editing && priceOf(editing) != null ? String(priceOf(editing)) : '';
     f.base.value = editing && editing.base ? editing.base : '';
     f.ingredients.value = editing && editing.ingredients ? editing.ingredients.join('\n') : '';
     f.flavor.value = editing && editing.flavor ? editing.flavor : '';
@@ -1389,14 +1407,15 @@
 
   // ---------- 画面の切り替え：店内（#lobby）・棚（#shelf）・集計（#stats） ----------
   const VIEWS = {
-    lobby: { title: '店内', back: { label: '‹ 入口', to: 'entrance' }, jump: null },
-    shelf: { title: '酒棚・カウンター・冷蔵庫', back: { label: '‹ 店内', to: 'lobby' }, jump: { label: '黒板メニューへ ›', to: 'stats' } },
-    stats: { title: '黒板メニュー', back: { label: '‹ 店内', to: 'lobby' }, jump: { label: 'カウンター席へ ›', to: 'shelf' } }
+    lobby:    { title: '店内', back: { label: '‹ 入口', to: 'entrance' }, jumps: [] },
+    shelf:    { title: '酒棚・カウンター・冷蔵庫', back: { label: '‹ 店内', to: 'lobby' }, jumps: [{ label: '黒板メニュー', to: 'stats' }, { label: 'レジ', to: 'register' }] },
+    stats:    { title: '黒板メニュー', back: { label: '‹ 店内', to: 'lobby' }, jumps: [{ label: 'カウンター席', to: 'shelf' }, { label: 'レジ', to: 'register' }] },
+    register: { title: 'レジ', back: { label: '‹ 店内', to: 'lobby' }, jumps: [{ label: 'カウンター席', to: 'shelf' }, { label: '黒板メニュー', to: 'stats' }] }
   };
 
   function currentView() {
     const h = location.hash.replace('#', '');
-    return h === 'shelf' || h === 'stats' ? h : 'lobby';
+    return h === 'shelf' || h === 'stats' || h === 'register' ? h : 'lobby';
   }
 
   function go(view) {
@@ -1412,12 +1431,21 @@
     document.body.dataset.view = view;
     $('lobby-view').hidden = view !== 'lobby';
     $('stats-view').hidden = view !== 'stats';
+    $('register-view').hidden = view !== 'register';
     $('nav-back').textContent = v.back.label;
     $('nav-back').setAttribute('aria-label', v.back.to === 'entrance' ? '入口に戻る' : '店内に戻る');
     $('nav-title').textContent = v.title;
-    $('nav-jump').hidden = !v.jump;
-    if (v.jump) $('nav-jump').textContent = v.jump.label;
+    const jumps = $('nav-jumps');
+    jumps.replaceChildren();
+    v.jumps.forEach((j) => {
+      const b = el('button', 'text-btn nav-jump', `${j.label} ›`);
+      b.type = 'button';
+      b.setAttribute('aria-label', `${j.label}へ`);
+      b.addEventListener('click', () => go(j.to));
+      jumps.appendChild(b);
+    });
     if (view === 'stats') renderStats();
+    else if (view === 'register') renderRegister();
     else if (view === 'shelf') render();   // 隠れていた棚の幅を測り直す
     else renderLobby();
     if (navMoved) { navMoved = false; $('nav-back').focus({ preventScroll: true }); }
@@ -1425,7 +1453,7 @@
   window.addEventListener('hashchange', () => { navMoved = true; route(); window.scrollTo(0, 0); });
 
   $('nav-back').addEventListener('click', () => go(VIEWS[currentView()].back.to));
-  $('nav-jump').addEventListener('click', () => { const j = VIEWS[currentView()].jump; if (j) go(j.to); });
+  $('lobby-register').addEventListener('click', () => go('register'));
   $('lobby-board').addEventListener('click', () => go('stats'));
   $('lobby-seats').addEventListener('click', () => go('shelf'));
   // 入口から入ったら店内へ
@@ -1471,6 +1499,126 @@
       const s = el('span', 'mini-glass');
       s.innerHTML = glassSVG(item);
       glasses.appendChild(s);
+    });
+  }
+
+  // ---------- レジ：お店ごとの記録と使ったお金 ----------
+  const NO_PLACE = '場所なし';
+  let openShop = null;   // 開いているお店の名前
+
+  function lineItem(label, value, cls) {
+    const li = el('li', `rc-line${cls ? ` ${cls}` : ''}`);
+    li.appendChild(el('span', 'rc-label', label));
+    li.appendChild(el('span', 'leader'));
+    li.appendChild(el('span', 'rc-value', value));
+    return li;
+  }
+
+  function renderRegister() {
+    if (currentView() !== 'register') return;
+    const entries = allEntries();
+    $('register-sample').hidden = !entries.some((e) => e.item.sample);
+
+    const priced = entries.filter((e) => priceOf(e.item) != null);
+    const unpriced = entries.length - priced.length;
+    const total = priced.reduce((s, e) => s + priceOf(e.item) * countOf(e.item), 0);
+    const cups = priced.reduce((s, e) => s + countOf(e.item), 0);
+
+    const d = new Date();
+    $('rc-meta').textContent = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}　記録 ${entries.length}件`;
+    $('rc-total').textContent = yen(total);
+    $('rc-total-note').textContent = priced.length
+      ? `値段が入っている ${priced.length}件・${cups}杯ぶん${unpriced ? `。値段が空欄の ${unpriced}件は入れていません` : ''}`
+      : (entries.length ? '値段が入っている記録がまだありません。記録の「1杯の値段」を入れると計算します' : 'まだ記録がありません');
+
+    // 月ごと（1杯目だけ。おかわり分と日にち不明は別の行）
+    const months = new Map();
+    let unknown = 0, refills = 0;
+    priced.forEach(({ item }) => {
+      const p = priceOf(item);
+      refills += p * (countOf(item) - 1);
+      const m = /^(\d{4})-(\d{1,2})-\d{1,2}$/.exec(String(item.date || ''));
+      if (m) {
+        const k = `${m[1]}-${m[2].padStart(2, '0')}`;
+        months.set(k, (months.get(k) || 0) + p);
+      } else unknown += p;
+    });
+    const ml = $('rc-months');
+    ml.replaceChildren();
+    [...months.keys()].sort().forEach((k) => {
+      const [y, mo] = k.split('-');
+      ml.appendChild(lineItem(`${y}年${Number(mo)}月`, yen(months.get(k))));
+    });
+    if (unknown) ml.appendChild(lineItem('日にち不明', yen(unknown), 'sub'));
+    if (refills) ml.appendChild(lineItem('おかわり分（2回目以降）', yen(refills), 'sub'));
+    if (!ml.children.length) ml.appendChild(el('li', 'rc-empty', '—'));
+
+    // お店ごと
+    const shops = new Map();
+    entries.forEach((e) => {
+      const name = String(e.item.place || '').trim() || NO_PLACE;
+      if (!shops.has(name)) shops.set(name, { name, cups: 0, amount: 0, priced: 0, list: [] });
+      const s = shops.get(name);
+      const n = countOf(e.item), p = priceOf(e.item);
+      s.cups += n;
+      if (p != null) { s.amount += p * n; s.priced += 1; }
+      s.list.push(e);
+    });
+    const list = [...shops.values()].sort((a, b) =>
+      b.amount - a.amount || b.cups - a.cups ||
+      (a.name === NO_PLACE) - (b.name === NO_PLACE) || a.name.localeCompare(b.name, 'ja'));
+    if (openShop && !shops.has(openShop)) openShop = null;
+
+    const host = $('rc-shops');
+    host.replaceChildren();
+    if (!list.length) host.appendChild(el('li', 'rc-empty', 'まだ記録がありません'));
+    list.forEach((s, i) => {
+      const li = el('li', 'rc-shop');
+      const btn = el('button', 'rc-shop-btn');
+      btn.type = 'button';
+      const open = s.name === openShop;
+      btn.setAttribute('aria-expanded', String(open));
+      const panelId = `rc-shop-panel-${i}`;
+      btn.setAttribute('aria-controls', panelId);
+      btn.appendChild(el('span', 'rc-shop-name', s.name));
+      btn.appendChild(el('span', 'rc-shop-cups', `${s.cups}杯`));
+      btn.appendChild(el('span', 'rc-shop-amount', s.priced ? yen(s.amount) : '—'));
+      btn.appendChild(el('span', 'rc-chevron'));
+      btn.addEventListener('click', () => {
+        openShop = open ? null : s.name;
+        renderRegister();
+        const again = $('rc-shops').querySelector(`[aria-controls="${panelId}"]`);
+        if (again) again.focus({ preventScroll: true });
+      });
+      li.appendChild(btn);
+
+      const panel = el('ul', 'rc-drinks');
+      panel.id = panelId;
+      panel.hidden = !open;
+      if (open) {
+        s.list.slice().sort((a, b) => dateKey(a.item.date).localeCompare(dateKey(b.item.date)))
+          .forEach(({ item, kind }) => {
+            const row = el('li');
+            const b = el('button', 'rc-drink');
+            b.type = 'button';
+            const art = el('span', `rank-art is-${kind}`);
+            art.innerHTML = ART[kind](item);
+            b.appendChild(art);
+            const mid = el('span', 'rc-drink-mid');
+            mid.appendChild(el('span', 'rc-drink-name', item.name || '名前なし'));
+            const p = priceOf(item), n = countOf(item);
+            mid.appendChild(el('span', 'rc-drink-sub', p != null ? `${yen(p)} × ${n}回` : `${n}回・値段なし`));
+            b.appendChild(mid);
+            b.appendChild(el('span', 'rc-drink-amount', p != null ? yen(p * n) : '—'));
+            b.setAttribute('aria-label', `${item.name || '名前なし'}、${n}回、${p != null ? yen(p * n) : '値段なし'}。詳細を見る`);
+            b.addEventListener('click', () => openSheet(item, kind, b));
+            row.appendChild(b);
+            panel.appendChild(row);
+          });
+        if (s.priced < s.list.length) panel.appendChild(el('li', 'rc-note rc-unpriced', `値段が空欄の ${s.list.length - s.priced}件は金額に入れていません`));
+      }
+      li.appendChild(panel);
+      host.appendChild(li);
     });
   }
 
