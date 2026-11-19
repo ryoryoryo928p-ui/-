@@ -7,7 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Klee+One:wght@400;600&family=M+PLUS+1+Code:wght@400;700&family=Shippori+Mincho:wght@500;700&family=Zen+Old+Mincho:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Klee+One:wght@400;600&family=Yomogi&family=M+PLUS+1+Code:wght@400;700&family=Shippori+Mincho:wght@500;700&family=Zen+Old+Mincho:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -87,6 +87,12 @@
         <span class="lb-hook" aria-hidden="true"></span>
       </button>
 
+      <button class="lobby-cork" id="lobby-cork" type="button" aria-label="コルク板（お酒の写真の一覧）">
+        <span class="cork-light" aria-hidden="true"></span>
+        <span class="cork-face" id="lobby-cork-face" aria-hidden="true"></span>
+        <span class="cork-tag" aria-hidden="true">写真</span>
+      </button>
+
       <button class="lobby-register" id="lobby-register" type="button" aria-label="レジ（お店ごとの記録と使ったお金）">
         <svg viewBox="0 0 80 80" aria-hidden="true">
           <defs>
@@ -139,6 +145,18 @@
 
   <main>
     <!-- 集計（黒板メニュー）。#stats のときだけ表示 -->
+    <!-- コルク板（写真の一覧）。#photos のときだけ表示 -->
+    <section class="photos-view" id="photos-view" aria-labelledby="photos-title" hidden>
+      <div class="area-head">
+        <h2 id="photos-title">コルク板</h2>
+        <span class="count" id="photos-count"></span>
+        <span class="area-note">写真をタップすると、そのお酒の詳細が開きます</span>
+      </div>
+      <div class="cork-board">
+        <ul class="photo-wall" id="photo-wall"></ul>
+      </div>
+    </section>
+
     <!-- レジ（レシート）。#register のときだけ表示 -->
     <section class="register-view" id="register-view" aria-labelledby="register-title" hidden>
       <p class="stats-sample" id="register-sample" hidden>見本の記録で計算しています</p>
@@ -317,6 +335,10 @@
 <div class="sheet-backdrop" id="sheet-backdrop" hidden>
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-name">
     <button class="sheet-close" id="sheet-close" type="button" aria-label="閉じる">×</button>
+    <figure class="sheet-photo" id="sheet-photo" hidden>
+      <img id="sheet-photo-img" alt="" decoding="async">
+      <figcaption class="sheet-photo-missing" id="sheet-photo-missing" hidden>写真を読み込めませんでした</figcaption>
+    </figure>
     <div class="sheet-head">
       <div class="sheet-art" id="sheet-art" aria-hidden="true"></div>
       <div class="sheet-title">
@@ -395,6 +417,18 @@
     </fieldset>
 
     <label class="field"><span>メモ</span><textarea name="memo" rows="3" maxlength="1000"></textarea></label>
+
+    <div class="field photo-field" id="photo-field">
+      <span class="photo-label" id="f-photo-title">写真</span>
+      <div class="photo-pick">
+        <div class="photo-thumb" id="f-photo-thumb" hidden><img id="f-photo-img" alt="選んだ写真"></div>
+        <div class="photo-actions" id="f-photo-actions">
+          <label class="text-btn photo-btn"><input type="file" id="f-photo" accept="image/*" class="visually-hidden" aria-labelledby="f-photo-title f-photo-btn-text"><span id="f-photo-btn-text">写真を選ぶ</span></label>
+          <button class="text-btn" id="f-photo-remove" type="button" hidden>写真を外す</button>
+        </div>
+      </div>
+      <p class="photo-note" id="f-photo-note">1枚まで。iPhoneでは、その場で撮るかカメラロールから選べます。撮影場所などの情報は消して保存します</p>
+    </div>
 
     <p class="form-error" id="form-error" role="alert" hidden></p>
     <div class="form-actions">

@@ -592,6 +592,17 @@
     if (item.sample) kindEl.appendChild(el('span', 'sample-chip', 'サンプル'));
 
     $('sheet-name').textContent = item.name || '名前なし';
+    const fig = $('sheet-photo'), img = $('sheet-photo-img');
+    fig.hidden = !item.photo;
+    $('sheet-photo-missing').hidden = true;
+    if (item.photo) {
+      img.hidden = false;
+      img.alt = `${item.name || 'お酒'}の写真`;
+      img.onerror = () => { img.hidden = true; $('sheet-photo-missing').hidden = false; };
+      if (img.getAttribute('src') !== photoSrc(item.photo)) img.src = photoSrc(item.photo);
+    } else {
+      img.removeAttribute('src');
+    }
 
     const rating = clampRating(item.rating);
     const stars = $('sheet-stars');
@@ -681,6 +692,9 @@
   let dbDocs = null;            // null = まだ届いていない
 
   const HEX = /^#[0-9a-f]{6}$/i;
+  const PHOTO_ID = /^[A-Za-z0-9_-]{16,64}$/;
+  const photoSrc = (id) => `/_blob/${id}`;
+  let assets = null;   // 写真の置き場（持ち主など、編集できる人だけ使える）
   const DATE_RE = /^\d{4}-\d{1,2}-\d{1,2}$/;
   const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
@@ -698,6 +712,7 @@
       count: countOf(raw),
       memo: str(raw.memo, 1000),
       ...(priceOf(raw) != null ? { price: priceOf(raw) } : {}),
+      ...(PHOTO_ID.test(String(raw.photo || '')) ? { photo: raw.photo } : {}),
       createdAt: Number(raw.createdAt) || 0
     };
     if (kind === 'bottle') {
@@ -740,6 +755,7 @@
     renderStats();
     if (currentView() === 'lobby') renderLobby();
     if (currentView() === 'register') renderRegister();
+    if (currentView() === 'photos') renderPhotos();
     // 開いている詳細が消えた・変わったときの後始末
     if (currentItem && currentItem._id && !$('sheet-backdrop').hidden) {
       const fresh = (dbDocs || []).find((d) => d._id === currentItem._id);
@@ -783,6 +799,7 @@
     } catch (e) { writable = null; }
     canWrite = writable !== false;
     $('add-btn').hidden = !canWrite;
+    try { assets = await host.use('assets'); } catch (e) { assets = null; }
 
     setNote('記録を読み込み中…');
     let timer = setTimeout(() => {
@@ -916,6 +933,73 @@
     box.innerHTML = ART[d.kind](cleanDoc(d, 'preview') || {});
   }
 
+  // 写真の選択状態
+  const photo = { file: null, removed: false, url: '' };
+
+  function setPhotoPreview(src) {
+    $('f-photo-thumb').hidden = !src;
+    if (src) $('f-photo-img').src = src; else $('f-photo-img').removeAttribute('src');
+    $('f-photo-remove').hidden = !src;
+    $('f-photo-btn-text').textContent = src ? '写真を変える' : '写真を選ぶ';
+  }
+
+  function resetPhoto(current) {
+    if (photo.url) URL.revokeObjectURL(photo.url);
+    photo.file = null; photo.removed = false; photo.url = '';
+    $('f-photo').value = '';
+    setPhotoPreview(current ? photoSrc(current) : '');
+    const ok = !!assets;
+    $('f-photo-actions').hidden = !ok;
+    $('f-photo-note').textContent = ok
+      ? '1枚まで。iPhoneでは、その場で撮るかカメラロールから選べます。撮影場所などの情報は消して保存します'
+      : (current ? 'この画面では写真を変えられません' : 'この画面では写真を追加できません');
+  }
+
+  $('f-photo').addEventListener('change', () => {
+    const f = $('f-photo').files && $('f-photo').files[0];
+    if (!f) return;
+    if (photo.url) URL.revokeObjectURL(photo.url);
+    photo.file = f; photo.removed = false; photo.url = URL.createObjectURL(f);
+    setPhotoPreview(photo.url);
+  });
+  $('f-photo-remove').addEventListener('click', () => {
+    if (photo.url) URL.revokeObjectURL(photo.url);
+    photo.file = null; photo.url = ''; photo.removed = true;
+    $('f-photo').value = '';
+    setPhotoPreview('');
+    $('f-photo-btn-text').focus && $('f-photo').focus();
+  });
+
+  // 長い辺を1600pxまでに縮めてJPEGにする（描き直すので撮影場所などの情報は残らない）
+  function shrinkPhoto(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const max = 1600;
+        const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        c.toBlob((blob) => (blob ? resolve(blob) : reject({ code: 'decode' })), 'image/jpeg', 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject({ code: 'decode' }); };
+      img.src = url;
+    });
+  }
+
+  function photoErrorText(err) {
+    const code = err && err.code;
+    if (code === 'decode') return 'この写真は読み込めませんでした。別の写真を選んでください。';
+    if (code === 'too_large') return '写真が大きすぎます。別の写真を選んでください。';
+    if (code === 'quota_or_state') return '写真の置き場がいっぱいです。いらない写真を外してから試してください。';
+    if (code === 'rate_limited') return '続けて保存しすぎました。少し待ってからもう一度押してください。';
+    return '写真を保存できませんでした。電波を確認してもう一度押してください。';
+  }
+
   function openForm(item) {
     editing = item || null;
     formTrigger = document.activeElement;
@@ -950,6 +1034,7 @@
     $('f-color').disabled = !hasColor;
     $('f-color').value = hasColor ? editing.color : defaultColor(kind, $('f-type').value);
     formRating = editing ? editing.rating : 0;
+    resetPhoto(editing && editing.photo);
     renderStars();
     updatePreview();
 
@@ -1004,11 +1089,40 @@
     const btn = $('form-submit');
     btn.disabled = true;
     $('form-error').hidden = true;
+    const oldPhoto = editing && editing.photo ? editing.photo : null;
+    let newPhoto = null;
     try {
+      if (photo.file && assets) {
+        btn.textContent = '写真を保存中…';
+        let blob;
+        try {
+          blob = await shrinkPhoto(photo.file);
+          let r;
+          try { r = await assets.upload(blob, { type: 'image/jpeg' }); } catch (err) {
+            if (err && err.code === 'store_unavailable') { await new Promise((ok) => setTimeout(ok, 800)); r = await assets.upload(blob, { type: 'image/jpeg' }); } else throw err;
+          }
+          newPhoto = r.id;
+        } catch (err) {
+          err = err || {};
+          err.photo = true;
+          throw err;
+        }
+      }
+      const keepPhoto = newPhoto || (photo.removed ? null : oldPhoto);
+      if (keepPhoto) d.photo = keepPhoto;
+      btn.textContent = '保存中…';
       const now = Date.now();
       const body = { ...d, createdAt: editing ? (editing.createdAt || now) : now, updatedAt: now };
       const ref = editing ? db.collection(COLL).doc(editing._id) : db.collection(COLL).doc();
-      await withRetry(() => ref.set(body));
+      try {
+        await withRetry(() => ref.set(body));
+      } catch (err) {
+        if (newPhoto && assets) assets.delete(newPhoto).catch(() => {});   // 記録に結べなかった写真は残さない
+        throw err;
+      }
+      // 差し替えた・外した古い写真を片付ける
+      if (oldPhoto && oldPhoto !== keepPhoto && assets) assets.delete(oldPhoto).catch((e) => console.warn('古い写真を消せませんでした', e));
+      resetPhoto(null);
       const wasEditing = !!editing;
       if (!wasEditing) pageOf[d.kind] = null;
       editing = null;
@@ -1019,12 +1133,13 @@
       $('add-btn').focus();
     } catch (err) {
       console.error('保存エラー:', err);
-      $('form-error').textContent = errorText(err);
+      $('form-error').textContent = err && err.photo ? photoErrorText(err) : errorText(err);
       $('form-error').hidden = false;
       if (err && err.code === 'invalid_argument') { canWrite = false; $('add-btn').hidden = true; }
     } finally {
       saving = false;
       btn.disabled = false;
+      btn.textContent = editing ? '保存する' : '並べる';
     }
   });
 
@@ -1090,8 +1205,10 @@
     clearTimeout(deleteTimer);
     b.disabled = true;
     const name = currentItem.name;
+    const photoId = currentItem.photo;
     try {
       await withRetry(() => db.collection(COLL).doc(currentItem._id).delete());
+      if (photoId && assets) assets.delete(photoId).catch((e) => console.warn('写真を消せませんでした', e));
       closeSheet(false);
       setNote(`「${name || '名前なし'}」を片付けました`);
       setTimeout(() => setNote(''), 3000);
@@ -1410,12 +1527,13 @@
     lobby:    { title: '店内', back: { label: '‹ 入口', to: 'entrance' }, jumps: [] },
     shelf:    { title: '酒棚・カウンター・冷蔵庫', back: { label: '‹ 店内', to: 'lobby' }, jumps: [{ label: '黒板メニュー', to: 'stats' }, { label: 'レジ', to: 'register' }] },
     stats:    { title: '黒板メニュー', back: { label: '‹ 店内', to: 'lobby' }, jumps: [{ label: 'カウンター席', to: 'shelf' }, { label: 'レジ', to: 'register' }] },
-    register: { title: 'レジ', back: { label: '‹ 店内', to: 'lobby' }, jumps: [{ label: 'カウンター席', to: 'shelf' }, { label: '黒板メニュー', to: 'stats' }] }
+    register: { title: 'レジ', back: { label: '‹ 店内', to: 'lobby' }, jumps: [{ label: 'カウンター席', to: 'shelf' }, { label: '黒板メニュー', to: 'stats' }] },
+    photos:   { title: 'コルク板', back: { label: '‹ 店内', to: 'lobby' }, jumps: [{ label: 'カウンター席', to: 'shelf' }] }
   };
 
   function currentView() {
     const h = location.hash.replace('#', '');
-    return h === 'shelf' || h === 'stats' || h === 'register' ? h : 'lobby';
+    return h === 'shelf' || h === 'stats' || h === 'register' || h === 'photos' ? h : 'lobby';
   }
 
   function go(view) {
@@ -1432,6 +1550,7 @@
     $('lobby-view').hidden = view !== 'lobby';
     $('stats-view').hidden = view !== 'stats';
     $('register-view').hidden = view !== 'register';
+    $('photos-view').hidden = view !== 'photos';
     $('nav-back').textContent = v.back.label;
     $('nav-back').setAttribute('aria-label', v.back.to === 'entrance' ? '入口に戻る' : '店内に戻る');
     $('nav-title').textContent = v.title;
@@ -1446,6 +1565,7 @@
     });
     if (view === 'stats') renderStats();
     else if (view === 'register') renderRegister();
+    else if (view === 'photos') renderPhotos();
     else if (view === 'shelf') render();   // 隠れていた棚の幅を測り直す
     else renderLobby();
     if (navMoved) { navMoved = false; $('nav-back').focus({ preventScroll: true }); }
@@ -1454,6 +1574,7 @@
 
   $('nav-back').addEventListener('click', () => go(VIEWS[currentView()].back.to));
   $('lobby-register').addEventListener('click', () => go('register'));
+  $('lobby-cork').addEventListener('click', () => go('photos'));
   $('lobby-board').addEventListener('click', () => go('stats'));
   $('lobby-seats').addEventListener('click', () => go('shelf'));
   // 入口から入ったら店内へ
@@ -1484,21 +1605,89 @@
       body.appendChild(ol);
     }
 
-    const recent = (list) => list.slice(-8);
-    const bottles = recent(data.bottles);
+    const bottles = data.bottles.slice(-4);
     const left = $('lobby-bottles-left'), right = $('lobby-bottles-right');
     left.replaceChildren(); right.replaceChildren();
     bottles.forEach((item, i) => {
       const s = el('span', 'mini-bottle');
       s.innerHTML = bottleSVG(item);
-      (i % 2 ? right : left).appendChild(s);
+      left.appendChild(s);
     });
+    // コルク板には最近の写真を3枚まで
+    const face = $('lobby-cork-face');
+    face.replaceChildren();
+    const withPhoto = photoEntries().slice(0, 3);
+    if (!withPhoto.length) {
+      face.appendChild(el('span', 'cork-memo', 'PHOTOS'));
+    }
+    withPhoto.forEach(({ item }, i) => {
+      const card = el('span', `mini-polaroid p${i}`);
+      const im = document.createElement('img');
+      im.src = photoSrc(item.photo);
+      im.alt = '';
+      im.loading = 'lazy';
+      im.decoding = 'async';
+      card.appendChild(im);
+      face.appendChild(card);
+    });
+
     const glasses = $('lobby-glasses');
     glasses.replaceChildren();
     data.cocktails.slice(-3).forEach((item) => {
       const s = el('span', 'mini-glass');
       s.innerHTML = glassSVG(item);
       glasses.appendChild(s);
+    });
+  }
+
+  // ---------- コルク板：写真の一覧 ----------
+  function photoEntries() {
+    return allEntries().filter((e) => e.item.photo)
+      .sort((a, b) => dateKey(b.item.date).localeCompare(dateKey(a.item.date)) || (b.item.createdAt || 0) - (a.item.createdAt || 0));
+  }
+
+  // 写真ごとに決まった傾き（並べ直しても同じ角度になるように）
+  function tiltOf(id) {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+    return ((Math.abs(h) % 9) - 4) * 0.9;
+  }
+
+  function renderPhotos() {
+    if (currentView() !== 'photos') return;
+    const list = photoEntries();
+    $('photos-count').textContent = `${list.length}枚`;
+    const wall = $('photo-wall');
+    wall.replaceChildren();
+    if (!list.length) {
+      const li = el('li', 'cork-note');
+      li.appendChild(el('span', 'pin'));
+      li.appendChild(el('strong', null, 'まだ写真がありません'));
+      li.appendChild(el('span', null, canWrite ? '記録の「写真」から1枚選ぶと、ここに貼られます' : '写真のある記録がここに貼られます'));
+      wall.appendChild(li);
+      return;
+    }
+    list.forEach(({ item, kind }) => {
+      const li = el('li', 'photo-item');
+      const b = el('button', 'polaroid');
+      b.type = 'button';
+      b.style.setProperty('--tilt', `${tiltOf(item._id || item.photo)}deg`);
+      b.setAttribute('aria-label', `${item.name || '名前なし'}の写真。詳細を見る`);
+      b.appendChild(el('span', 'pin'));
+      const frame = el('span', 'polaroid-img');
+      const im = document.createElement('img');
+      im.src = photoSrc(item.photo);
+      im.alt = '';
+      im.loading = 'lazy';
+      im.decoding = 'async';
+      im.onerror = () => { frame.classList.add('missing'); };
+      frame.appendChild(im);
+      b.appendChild(frame);
+      b.appendChild(el('span', 'polaroid-name', item.name || '名前なし'));
+      if (item.date) b.appendChild(el('span', 'polaroid-date', shortDate(item.date)));
+      b.addEventListener('click', () => openSheet(item, kind, b));
+      li.appendChild(b);
+      wall.appendChild(li);
     });
   }
 
