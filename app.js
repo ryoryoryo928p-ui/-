@@ -721,8 +721,9 @@
     const useSamples = !dbDocs || dbDocs.length === 0;
     data = useSamples ? samples : splitByKind(dbDocs);
     renderSummary();
-    render();
+    if (currentView() === 'shelf') render();
     renderStats();
+    if (currentView() === 'lobby') renderLobby();
     // 開いている詳細が消えた・変わったときの後始末
     if (currentItem && currentItem._id && !$('sheet-backdrop').hidden) {
       const fresh = (dbDocs || []).find((d) => d._id === currentItem._id);
@@ -1386,17 +1387,92 @@
     hallWidth = $('hall-shelf').clientWidth;
   }
 
-  function route() {
-    const on = statsOpen();
-    document.body.classList.toggle('view-stats', on);
-    $('stats-view').hidden = !on;
-    if (on) {
-      renderStats();
-    } else {
-      render();   // 隠れていた棚の幅を測り直す
-    }
+  // ---------- 画面の切り替え：店内（#lobby）・棚（#shelf）・集計（#stats） ----------
+  const VIEWS = {
+    lobby: { title: '店内', back: { label: '‹ 入口', to: 'entrance' }, jump: null },
+    shelf: { title: '酒棚・カウンター・冷蔵庫', back: { label: '‹ 店内', to: 'lobby' }, jump: { label: '黒板メニューへ ›', to: 'stats' } },
+    stats: { title: '黒板メニュー', back: { label: '‹ 店内', to: 'lobby' }, jump: { label: 'カウンター席へ ›', to: 'shelf' } }
+  };
+
+  function currentView() {
+    const h = location.hash.replace('#', '');
+    return h === 'shelf' || h === 'stats' ? h : 'lobby';
   }
-  window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
+
+  function go(view) {
+    if (view === 'entrance') { document.dispatchEvent(new CustomEvent('marron:show-entrance')); return; }
+    if (currentView() === view && location.hash === `#${view}`) return;
+    location.hash = view;
+  }
+
+  let navMoved = false;
+  function route() {
+    const view = currentView();
+    const v = VIEWS[view];
+    document.body.dataset.view = view;
+    $('lobby-view').hidden = view !== 'lobby';
+    $('stats-view').hidden = view !== 'stats';
+    $('nav-back').textContent = v.back.label;
+    $('nav-back').setAttribute('aria-label', v.back.to === 'entrance' ? '入口に戻る' : '店内に戻る');
+    $('nav-title').textContent = v.title;
+    $('nav-jump').hidden = !v.jump;
+    if (v.jump) $('nav-jump').textContent = v.jump.label;
+    if (view === 'stats') renderStats();
+    else if (view === 'shelf') render();   // 隠れていた棚の幅を測り直す
+    else renderLobby();
+    if (navMoved) { navMoved = false; $('nav-back').focus({ preventScroll: true }); }
+  }
+  window.addEventListener('hashchange', () => { navMoved = true; route(); window.scrollTo(0, 0); });
+
+  $('nav-back').addEventListener('click', () => go(VIEWS[currentView()].back.to));
+  $('nav-jump').addEventListener('click', () => { const j = VIEWS[currentView()].jump; if (j) go(j.to); });
+  $('lobby-board').addEventListener('click', () => go('stats'));
+  $('lobby-seats').addEventListener('click', () => go('shelf'));
+  // 入口から入ったら店内へ
+  document.addEventListener('marron:entered', () => { if (currentView() !== 'lobby' || location.hash) go('lobby'); });
+
+  // 店内：黒板にはランキングの上位3つ（自分の記録がまだなければ「準備中」）、棚とカウンターには最近の瓶とグラス
+  function renderLobby() {
+    const entries = allEntries().filter((e) => !e.item.sample);
+    const body = $('lobby-board-body');
+    body.replaceChildren();
+    if (!entries.length) {
+      body.appendChild(el('span', 'lb-prep', '準備中'));
+      body.appendChild(el('span', 'lb-sub', '最初の一杯を記録すると、ここにランキングが出ます'));
+    } else {
+      const top = entries.slice().sort((a, b) =>
+        countOf(b.item) - countOf(a.item) ||
+        clampRating(b.item.rating) - clampRating(a.item.rating) ||
+        dateKey(b.item.date).localeCompare(dateKey(a.item.date))
+      ).slice(0, 3);
+      const ol = el('span', 'lb-rank');
+      top.forEach(({ item }, i) => {
+        const line = el('span', 'lb-line');
+        line.appendChild(el('span', 'lb-no', String(i + 1)));
+        line.appendChild(el('span', 'lb-name', item.name || '名前なし'));
+        line.appendChild(el('span', 'lb-count', `×${countOf(item)}`));
+        ol.appendChild(line);
+      });
+      body.appendChild(ol);
+    }
+
+    const recent = (list) => list.slice(-8);
+    const bottles = recent(data.bottles);
+    const left = $('lobby-bottles-left'), right = $('lobby-bottles-right');
+    left.replaceChildren(); right.replaceChildren();
+    bottles.forEach((item, i) => {
+      const s = el('span', 'mini-bottle');
+      s.innerHTML = bottleSVG(item);
+      (i % 2 ? right : left).appendChild(s);
+    });
+    const glasses = $('lobby-glasses');
+    glasses.replaceChildren();
+    data.cocktails.slice(-3).forEach((item) => {
+      const s = el('span', 'mini-glass');
+      s.innerHTML = glassSVG(item);
+      glasses.appendChild(s);
+    });
+  }
 
   // ---------- 読み込み ----------
   async function load() {
@@ -1423,7 +1499,7 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       if (statsOpen()) { if ($('hall-shelf').clientWidth !== hallWidth) renderStats(); return; }
-      if (perRowsNow() !== lastLayout) render();
+      if (currentView() === 'shelf' && perRowsNow() !== lastLayout) render();
     }, 120);
   });
 

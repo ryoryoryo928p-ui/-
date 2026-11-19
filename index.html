@@ -54,6 +54,52 @@
 </div>
 
 <div class="page">
+  <!-- どの画面でも左上に同じ戻るボタン -->
+  <nav class="topnav" aria-label="店内の移動">
+    <button class="text-btn nav-back" id="nav-back" type="button">‹ 店内</button>
+    <span class="nav-title" id="nav-title" aria-live="polite"></span>
+    <button class="text-btn nav-jump" id="nav-jump" type="button" hidden></button>
+  </nav>
+
+  <!-- 店内：カウンター席と黒板メニュー -->
+  <section class="lobby-view" id="lobby-view" aria-labelledby="lobby-title" hidden>
+    <h2 class="visually-hidden" id="lobby-title">店内</h2>
+    <div class="lobby">
+      <div class="lobby-wall" aria-hidden="true">
+        <span class="cove"></span>
+        <span class="sconce left"></span>
+        <span class="sconce right"></span>
+      </div>
+      <div class="lobby-sign" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><use href="#chestnut"></use></svg>
+        <span class="bar-word">BAR</span> <em>marron</em>
+      </div>
+      <div class="backbar-shelf left" id="lobby-bottles-left" aria-hidden="true"></div>
+      <div class="backbar-shelf right" id="lobby-bottles-right" aria-hidden="true"></div>
+
+      <button class="lobby-board" id="lobby-board" type="button" aria-describedby="lobby-board-body">
+        <span class="lb-frame">
+          <span class="lb-eyebrow">MENU</span>
+          <span class="lb-title">今宵の集計</span>
+          <span class="lb-body" id="lobby-board-body"></span>
+          <span class="lb-hint">タップで黒板を見る</span>
+        </span>
+        <span class="lb-hook" aria-hidden="true"></span>
+      </button>
+
+      <button class="lobby-seats" id="lobby-seats" type="button" aria-label="カウンター席に座る（酒棚・カウンター・冷蔵庫へ）">
+        <span class="counter-glasses" id="lobby-glasses" aria-hidden="true"></span>
+        <span class="counter-top" aria-hidden="true"></span>
+        <span class="counter-front" aria-hidden="true"></span>
+        <span class="stools" aria-hidden="true">
+          <span class="stool"></span><span class="stool"></span><span class="stool"></span><span class="stool"></span><span class="stool"></span>
+        </span>
+        <span class="seats-hint">カウンター席に座る</span>
+      </button>
+      <div class="lobby-floor" aria-hidden="true"></div>
+    </div>
+  </section>
+
   <header class="masthead">
     <div class="plaque">
       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#chestnut"></use></svg>
@@ -63,7 +109,6 @@
     <p class="summary" id="summary">読み込み中…</p>
     <div class="mast-actions">
       <button class="add-btn" id="add-btn" type="button" hidden><span aria-hidden="true">＋</span> 一杯を記録する</button>
-      <a class="text-btn stats-link" id="stats-btn" href="#stats">集計を見る</a>
       <span class="sync-note" id="sync-note" role="status"></span>
     </div>
     <p class="notice" id="sample-notice" hidden>いま並んでいるのは見本です。「一杯を記録する」で最初の一杯を登録すると、見本は片付いてあなたの棚になります。</p>
@@ -72,10 +117,7 @@
   <main>
     <!-- 集計（黒板メニュー）。#stats のときだけ表示 -->
     <section class="stats-view" id="stats-view" aria-labelledby="stats-title" hidden>
-      <div class="stats-top">
-        <a class="text-btn" id="stats-back" href="#">‹ 店内に戻る</a>
-        <span class="stats-sample" id="stats-sample" hidden>見本の記録で集計しています</span>
-      </div>
+      <p class="stats-sample" id="stats-sample" hidden>見本の記録で集計しています</p>
 
       <div class="board">
         <div class="board-inner">

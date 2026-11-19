@@ -49,11 +49,17 @@
     document.body.style.overflow = '';
   }
 
+  // 入口を通ったら店内の画面へ（app.js が受け取る）
+  function entered() {
+    finish();
+    document.dispatchEvent(new CustomEvent('marron:entered'));
+  }
+
   function skip() {
     if (entrance.hidden) return;
     clearTimers();
     entrance.classList.add('leaving', 'quick');
-    later(finish, 260);
+    later(entered, 260);
   }
 
   function enter() {
@@ -72,18 +78,19 @@
     entrance.classList.add('opening');
     if (reduceMotion) {
       later(() => entrance.classList.add('leaving'), 500);
-      later(finish, 1100);
+      later(entered, 1100);
       return;
     }
     later(() => entrance.classList.add('entering'), 700);   // 0.7秒: 扉が開ききる頃に前へ進む
     later(() => entrance.classList.add('leaving'), 1900);   // 1.9秒: 光が満ちたら店内へ
-    later(finish, 2500);                                    // 2.5秒: 終わり
+    later(entered, 2500);                                   // 2.5秒: 終わり → 店内
   }
 
   door.addEventListener('click', enter);
   document.getElementById('skip-btn').addEventListener('click', skip);
   const replay = document.getElementById('replay-entrance');
   if (replay) replay.addEventListener('click', show);
+  document.addEventListener('marron:show-entrance', show);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !entrance.hidden) skip();
   });
