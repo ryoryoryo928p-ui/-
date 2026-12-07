@@ -914,6 +914,26 @@ const CUSTOMERS = {
   // 普通のお客さん
   kaishain: { kind: 'normal', patience: 5, snap: { hp: 1 }, name: '会社員', emoji: '🧑‍💼', need: 4, left: { hp: 1 }, say: '昼休み終わっちゃう…' },
   shufu: { kind: 'normal', patience: 6, snap: { hp: 1 }, name: 'カゴいっぱいの主婦', emoji: '🛒', need: 8, left: { hp: 1 }, say: '今日は特売日なのよ' },
+  // 酔っぱらい（バイトLv3〜）：お会計しても酔っているので、手間半分でもう一度列の最後に並び直す（2回目は帰る）
+  yopparai: { kind: 'normal', lv: 3, again: true, patience: 5, snap: { mental: 2 }, name: '酔っぱらい', emoji: '🍺', need: 5, left: { hp: 1 },
+    say: 'ういっく…まだ帰らないぞ〜', againSay: 'あれ〜？もう一回並んじゃった〜' },
+  // ふつう寄りの新しいお客さん
+  komochi: { kind: 'normal', lv: 1, snack: true, patience: 6, snap: { mental: 1 }, name: '子連れママ', emoji: '👩‍👧', need: 5, left: { hp: 1 },
+    say: 'ほら、帰るよ〜', snackSay: '「ママこれも〜！」お菓子が追加された' },
+  olbento: { kind: 'normal', lv: 1, warm: true, patience: 6, snap: { mental: 1 }, name: 'お弁当だけのOL', emoji: '🧑‍🍳', need: 2, left: { mental: 1 },
+    say: '昼休み終わっちゃう…' },
+  sumaho: { kind: 'normal', lv: 2, shortPay: true, patience: 5, snap: { hp: 1 }, name: 'スマホ決済の若者', emoji: '📱', need: 3, left: { hp: 1 },
+    say: '電波わるくない？' },
+  fukuro: { kind: 'normal', lv: 3, patience: 6, snap: { hp: 1 }, name: 'レジ袋いらない派のおじさん', emoji: '🧓', need: 4, left: { hp: 1 }, done: { next: 1 },
+    say: '袋はいらんよ、マイバッグあるから', doneSay: '手際いいねぇ' },
+  chugaku: { kind: 'normal', lv: 4, group: 3, patience: 4, snap: { mental: 1 }, name: '部活帰りの中学生集団', emoji: '🎒', need: 2, left: { mental: 1 },
+    say: 'からあげ棒ください！' },
+  // 買い忘れおっちゃん（バイトLv2〜）：手間1だけど、残すと買い忘れを取りに行ってレジが止まる（次の2ターン、最初の接客カードが空振り）
+  kaiwasure: { kind: 'normal', lv: 2, stall: 2, patience: 4, snap: { mental: 1 }, name: '買い忘れおっちゃん', emoji: '🧔', need: 1, left: {},
+    say: 'あっ、牛乳忘れた！ちょっと取ってくるわ' },
+  // BBQに向かう集団ヤリラ（バイトLv4〜）：手間12。列に来るだけでうるさくてメンタル-2
+  bbq: { kind: 'normal', lv: 4, arrive: { mental: 2 }, patience: 6, snap: { mental: 3 }, name: 'BBQに向かう集団ヤリラ', emoji: '🍖', need: 12, left: { hp: 1, mental: 2 },
+    say: 'ウェーイ！肉まだ〜！？', arriveSay: 'ウェーイ！！炭どこ〜！？' },
   ojiisan: { kind: 'normal', patience: 7, snap: { mental: 3 }, name: '小銭で払うおじいさん', emoji: '👴', need: 6, left: { mental: 2 }, say: 'えーと、1円玉が…' },
   // クレーマー
   pointwasure: { kind: 'claim', patience: 4, snap: { hp: 1, mental: 3 }, name: 'ポイントカード忘れた人', emoji: '💳', need: 6, left: { hp: 1, mental: 3 }, say: '後から付けてよ！' },
@@ -997,13 +1017,13 @@ const isClaim = (c) => c && CUSTOMERS[c.id].kind === 'claim';
 // ----- 1シフトの流れ（8ターン） -----
 // rest: 休憩ターン / pool: このターンに来やすいお客さん（数字が大きいほど来やすい）
 const SHIFT = [
-  { count: 4, pool: { obaachan: 3, gakusei: 2, kaishain: 4, shufu: 1, ojiisan: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 4, shufu: 2, ojiisan: 2, pointwasure: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 1, warikomi: 1, tenchouyobe: 1 } },
+  { count: 4, pool: { obaachan: 3, gakusei: 2, kaishain: 4, shufu: 1, ojiisan: 1, komochi: 1, olbento: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 4, shufu: 2, ojiisan: 2, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 1, warikomi: 1, tenchouyobe: 1 } },
   { rest: true },
-  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 2, warikomi: 1, tenchouyobe: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
-  { count: 6, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 1, tenchouyobe: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
+  { count: 6, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 2, bbq: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
   { count: 4, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 1, pointwasure: 1 }, boss: 'boss' },
 ];
 
@@ -1079,6 +1099,8 @@ const LV_DIFF = {
   wageLate: 0.05,      // Lv16〜50は1レベルごとに+5%
   maxLv: 50,
 };
+// 深夜シフト：たまに来る。お客さんは少ないけどクセが強い人ばかり。乗り切ると給料・経験値が多め
+const NIGHT = { chance: 0.15, countMinus: 1, weight: { good: 0.3, normal: 0.6, claim: 2 }, yopparai: 4, wage: 0.5, xp: 1.3 };
 // 道中のきつさ（バイトLv5〜）：後半ターンに最低これだけクレーマー系が並ぶ。[ターン番号(0始まり)]: 人数
 // Lv4以下はなし。Lv5〜は6・7ターン目に1人ずつ、Lv12〜は5ターン目にも1人・7ターン目は2人
 function midClaimMin(lv, turnIdx) {
@@ -1194,6 +1216,49 @@ const EVENTS = {
         run: (g) => { g.gainMental(g.player.maxMental); g.addCustomer(weighted(SHIFT[g.turnIdx].pool)); } },
       { label: '気づかないふりで接客', desc: 'プロ意識！このターン、カードの接客+1',
         run: (g) => { g.turnBonus += 1; } },
+    ],
+  },
+  rejikoshou: {
+    emoji: '🧾', name: 'レジ故障', text: 'ピーーー…レジの調子がおかしい！',
+    choices: [
+      { label: 'その場で直す', desc: '体力-1。レジは元どおり', run: (g) => g.takeHit({ hp: 1 }) },
+      { label: 'だましだまし使う', desc: 'このターン、カードのコスト+1', run: (g) => { g.turnCostUp = 1; } },
+    ],
+  },
+  timesale: {
+    emoji: '⏰', name: 'タイムセール開始！', text: '「ただいまよりタイムセールでーす！」お客さんが押し寄せてくる！',
+    choices: [
+      { label: '受けて立つ', desc: 'お客さん+2。このターン全員お会計できたら給料+2,000円',
+        run: (g) => { for (let i = 0; i < 2; i++) g.addCustomer(weighted(SHIFT[g.turnIdx].pool)); g.challenge = { money: 2000, fail: 0, label: '⏰タイムセール中', ok: 'タイムセールを乗り切った！', ng: 'タイムセール、さばききれなかった…' }; } },
+      { label: '隣のレジに応援を頼む', desc: 'お客さん+1だけ。ボーナスはなし', run: (g) => g.addCustomer(weighted(SHIFT[g.turnIdx].pool)) },
+    ],
+  },
+  makanai: {
+    emoji: '🍛', name: '先輩のまかない', text: '「休憩中に食べな〜」先輩がまかないを作ってくれた。',
+    choices: [
+      { label: 'いただきます！', desc: 'メンタル全回復', run: (g) => g.gainMental(g.player.maxMental) },
+      { label: 'コツを教えてもらう', desc: 'レアカードを1枚もらう（デッキに入る）', run: (g) => g.giveRandomRare() },
+    ],
+  },
+  saifu: {
+    emoji: '👛', name: '落とし物の財布', text: 'レジの前に財布が落ちている…',
+    choices: [
+      { label: 'サービスカウンターに届ける', desc: '店長に褒められる。お会計率+5%', run: (g) => { g.stats.ratePenalty = (g.stats.ratePenalty || 0) - 5; } },
+      { label: '交番まで走って届ける', desc: '体力-1。持ち主からお礼で給料+1,500円', run: (g) => { g.takeHit({ hp: 1 }); g.stats.bonus += 1500; } },
+    ],
+  },
+  teiden: {
+    emoji: '🔦', name: '停電', text: 'バチン！店内が真っ暗に…！',
+    choices: [
+      { label: '手さぐりで接客', desc: 'このターン、列のお客さんのタイプが全部見えない', run: (g) => { g.blackout = true; } },
+      { label: '非常用レジを使う', desc: 'お客さんは見えるけど、このターンのカードのコスト+1', run: (g) => { g.turnCostUp = 1; } },
+    ],
+  },
+  kigen: {
+    emoji: '😊', name: '店長の機嫌がいい日', text: '「今日は気分がいいなぁ！みんな頑張ってるねぇ」',
+    choices: [
+      { label: '張り切って見せる', desc: 'このシフトの給料+20%。そのかわり評価きびしめ（お会計率-10%）', run: (g) => { g.stats.wageUp = 0.2; g.stats.ratePenalty = (g.stats.ratePenalty || 0) + 10; } },
+      { label: 'いつも通りやる', desc: 'メンタル+3', run: (g) => g.gainMental(3) },
     ],
   },
   tenchou: {
@@ -1443,4 +1508,44 @@ const CHAR_LINES = {
   shimokuni: ['本日もよろしくお願いいたします', '段取りが八分、です', 'レジの流れ、すこし改善しておきました', 'メガネ、新調しました', 'クレーム対応は、論理と誠意です', '数字は、うそをつきませんから', '部下の成長が、なによりの喜びです', '店長候補…いえ、まだまだです', 'すべてのお客様に、最適な一手を', '完ぺきな接客、それが次長の仕事です'],
   inari: ['はいはい〜、今日もよろしくね〜！', 'レジ、ちゃんと回ってる〜？', 'みんな休憩とった？えらいえらい', 'インカムの電池、満タンよ〜', 'クレーマー？任せときなさい！', '新人さん、困ったらすぐ呼んでね〜', 'このレジ全部、わたしの庭みたいなもんよ', 'あら、今日はみんな動きがいいわね〜', 'チーフ歴15年、まだまだいけるわよ〜', 'みんなで回すレジが、いちばん強いのよ〜！'],
   yokoyama: ['……横山だ', '……悪くない店だ', '……指が、覚えている', '……レジは、心で打つ', '……客の顔を見れば、次の一手がわかる', '……若いの、いい目をしているな', '……この店の空気、気に入った', '……伝説なんて、ただの積み重ねだ', '……まだ、上がある', '……これが、伝説のレジ打ちだ'],
+};
+
+// ----- 🏆 実績 -----
+// check(r) の r は Save.data.rec（成績）。coin はもらえるお金、title は称号（タイトル画面に飾れる）
+// s はそのシフトの結果（ノーダメなど、そのシフトだけの条件に使う）
+const ACHIEVEMENTS = [
+  { id: 'first',     icon: '🔰', name: 'はじめての出勤',   desc: 'シフトを1回終える',                    coin: 500,   check: (r) => r.shifts >= 1 },
+  { id: 'nodmg',     icon: '🛡️', name: '無傷の接客',       desc: '体力を一度も減らさずにシフトを最後まで', coin: 3000,  title: '鉄壁レジ',       check: (r, s) => s && !s.fainted && !s.hpLost },
+  { id: 'rankS',     icon: '🌟', name: '伝説の店員',       desc: 'ランクSを取る',                         coin: 2000,  title: 'Sランク店員',    check: (r) => r.bestRank === 'S' },
+  { id: 'yopparai',  icon: '🍺', name: '酔っぱらい担当',   desc: '酔っぱらいを10回お会計',                coin: 2000,  title: '夜の番人',       check: (r) => (r.cust.yopparai || 0) >= 10 },
+  { id: 'bbq',       icon: '🍖', name: 'パリピさばき',     desc: 'BBQに向かう集団を10回お会計',           coin: 2000,  check: (r) => (r.cust.bbq || 0) >= 10 },
+  { id: 'claim50',   icon: '😤', name: 'クレーム処理班',   desc: 'クレーマー系を合計50人お会計',          coin: 3000,  title: 'クレーム処理班', check: (r) => r.claims >= 50 },
+  { id: 'boss1',     icon: '👹', name: '伝説に勝った',     desc: 'ボスをはじめて撃退',                    coin: 2000,  check: (r) => Object.keys(r.boss).length >= 1 },
+  { id: 'bossAll',   icon: '🏅', name: 'ボスハンター',     desc: '6種類のボスをぜんぶ撃退',               coin: 10000, title: 'ボスハンター',   check: (r) => FINAL_BOSSES.every(b => r.boss[b.ids[0]]) },
+  { id: 'night',     icon: '🌙', name: '夜勤デビュー',     desc: '深夜シフトを最後まで',                  coin: 1500,  check: (r) => r.nights >= 1 },
+  { id: 'week',      icon: '📅', name: '1週間おつかれ',    desc: '1週間シフトを金曜まで',                 coin: 3000,  check: (r) => r.weeks >= 1 },
+  { id: 'serve500',  icon: '🛒', name: '500人のお客さん',  desc: '累計500人お会計',                       coin: 5000,  title: 'ベテランレジ',   check: (r) => r.served >= 500 },
+  { id: 'serve2000', icon: '🏪', name: '2000人のお客さん', desc: '累計2000人お会計',                      coin: 15000, title: 'レジの鬼',       check: (r) => r.served >= 2000 },
+  { id: 'allChars',  icon: '👥', name: 'みんなで出勤',     desc: '10人ぜんいんで出勤する',                coin: 5000,  check: (r) => Object.keys(CHARS).every(k => r.chars[k] && r.chars[k].shifts) },
+  { id: 'charLv10',  icon: '🎖️', name: '極めた店員',       desc: 'どれかのキャラをLv10にする',            coin: 5000,  title: 'レジ職人',       check: (r, s, lvMax) => lvMax >= 10 },
+  { id: 'zukan',     icon: '📖', name: 'お客さん博士',     desc: 'お客さん図鑑（ボス以外）をコンプリート', coin: 5000,  title: 'お客さん博士',   check: (r, s, lvMax, z) => Object.keys(CUSTOMERS).filter(k => CUSTOMERS[k].kind !== 'boss').every(k => z.cust[k]) },
+  { id: 'daily1',    icon: '✅', name: 'お題デビュー',     desc: '今日のお題をクリア',                    coin: 1000,  check: (r) => r.dailyClears >= 1 },
+  { id: 'daily7',    icon: '🗓️', name: 'お題マスター',     desc: '今日のお題を7回クリア',                 coin: 5000,  title: 'お題マスター',   check: (r) => r.dailyClears >= 7 },
+  { id: 'rich',      icon: '💰', name: '小金持ち',         desc: '所持金5万円をこえる',                   coin: 2000,  title: '小金持ち',       check: (r, s, lvMax, z, coins) => coins >= 50000 },
+];
+
+// ----- 📅 今日のお題 -----
+// 日付で毎日1つ決まる（キャラ指定＋しばり1つ）。クリアでボーナス（1日1回）
+// ok(g, res) でクリア判定。res は endShift の結果（rank・fainted）
+const DAILY = {
+  reward: 3000,   // 基本ボーナス
+  rules: [
+    { id: 'night',     icon: '🌙', name: '深夜シフト確定',   desc: '必ず深夜シフト。ランクB以上でクリア',               night: true },
+    { id: 'noToilet',  icon: '🚻', name: 'トイレ禁止',       desc: 'トイレに行けない。ランクB以上でクリア',             noToilet: true },
+    { id: 'noCaution', icon: '🤐', name: '注意しちゃダメ',   desc: '「注意する」が使えない。ランクB以上でクリア',       noCaution: true },
+    { id: 'boss',      icon: '👹', name: 'ボスから逃げない', desc: '最後のボスを自分で撃退できたらクリア',             mustBoss: true },
+    { id: 'rankA',     icon: '🌟', name: '高評価をねらえ',   desc: 'ランクA以上でクリア',                               minRank: 'A' },
+    { id: 'lowHp',     icon: '🤒', name: '寝不足の日',       desc: '体力-3でスタート。最後まで働ければクリア',         hpMinus: 3, minRank: 'D' },
+    { id: 'noItem',    icon: '🎒', name: '手ぶら出勤',       desc: '持ち込みアイテムなし。ランクB以上でクリア',         noBring: true },
+  ],
 };
