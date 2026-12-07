@@ -367,6 +367,8 @@ const G = {
     // シフトの最初に、キャラLvで増えたセリフを1つ
     if (this.turnIdx === 0 && CHAR_LINES[this.charId]) this.addLog(`${CHARS[this.charId].name}「${pick(CHAR_LINES[this.charId].slice(0, charLv(this.charId)))}」`);
     if (this.pendingCuts.length) Hint.show('cut');
+    // 来ただけでメンタルが削られるお客さん（BBQに向かう集団）
+    this.queue.forEach(c => this.arriveEffect(c));
     this.extraOffer = (this.player.powers.offer || 0) + (this.turnIdx === 0 && this.charm() === 'helpmemo' ? 1 : 0);
     this.dealOffer();
     this.busy = false;
@@ -858,6 +860,12 @@ const G = {
     return IRR_EVERY * left - odd;
   },
   charm() { const c = this.charId && charmDef(this.charId); return c ? c.id : null; },
+  arriveEffect(c) {
+    const def = CUSTOMERS[c.id];
+    if (!def.arrive) return;
+    this.addLog(`${def.emoji}${def.name}「${def.arriveSay}」 うるさくてメンタル-${def.arrive.mental}`);
+    this.takeHit({ mental: def.arrive.mental });
+  },
   // 割り込み客の登場（カードを決まった枚数使ったら、先頭に割り込む）
   checkCutIns() {
     if (!this.pendingCuts || !this.pendingCuts.length) return;
@@ -1423,6 +1431,7 @@ function effectText(def, c) {
     parts.push(`<span class="bad">残すと ${l.join(' ')}</span>`);
   }
   if (def.cut) parts.push('<span class="bad">列に割り込む</span>');
+  if (def.arrive) parts.push(`<span class="bad">来ただけで💗-${def.arrive.mental}</span>`);
   if (def.again) parts.push(`<span class="bad">${c && c.again ? '2回目（今度こそ帰る）' : '会計しても並び直す'}</span>`);
   if (c && c.abil) c.abil.forEach(a => parts.push(`<span class="bad">${esc(BOSS_ABIL[a])}</span>`));
   if (def.done) {
