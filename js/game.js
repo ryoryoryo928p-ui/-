@@ -1199,7 +1199,11 @@ const G = {
     const p = this.player;
     const before = p.hp;
     p.hp = Math.min(p.maxHp, p.hp + REST.baseHp + (this.bring === 'suitou' ? BRING_SUITOU_HP : 0) + ((this.ff && this.ff.restHp) || 0));
-    this.restInfo = { healed: p.hp - before, removed: null };
+    this.restInfo = { healed: p.hp - before, removed: null, item: null };
+    // 休憩の差し入れ：アイテムを1つ必ずもらえる（いっぱいなら入れかえを選ぶ）
+    const gift = pick(itemPool(curLevel()));
+    this.restInfo.item = gift;
+    if (!this.giveItem(gift)) this.pendingItem = gift;
     this.screen = 'rest';
     render();
   },
@@ -1592,7 +1596,7 @@ function renderScreen() {
              🎒 使い切りの<b>アイテムは最大${itemSlots(curLevel())}つ</b>まで（バイトレベルで増える）。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる<br>
              🏅 <b>キャラLv</b>（最大10）：その店員で出勤するほど上がる。Lv2〜4でメンタル+1ずつ、Lv5で体力+1、Lv6〜9でスキルカードが強化、Lv10で体力・メンタル+3。上がるたびにセリフも増える<br>
              🧴 <b>持ち込みアイテム</b>（水筒・ハンドクリーム・メモ帳など）は、シフトごとにランダムで1つ自動で持っていく。買わなくてもOK</p>
-          <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！</p>
+          <p>1シフトは8ターン。4ターン目は休憩（店長の差し入れでアイテムが1つもらえる）。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！</p>
           <p>💴 給料は<b>所持金</b>として貯まる。🏪お店で家具や店員アイテムを買って、🏠部屋に置くと店員が強くなるよ。</p>
         </div>
         <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button>
@@ -1849,6 +1853,8 @@ function renderScreen() {
       ${shiftTrack()}
       <h2>☕ 休憩ターン</h2>
       <p>ひと息ついて 体力が ${ri.healed} 回復した</p>
+      ${ri.item ? `<p class="restgift">🎁 店長の差し入れで <b>${ITEMS[ri.item].icon}${esc(ITEMS[ri.item].name)}</b> をもらった！<small>（${esc(ITEMS[ri.item].text)}）</small></p>` : ''}
+      ${G.pendingItem ? swapModal() : ''}
       <h3>休憩中になにする？</h3>
       <div class="restopts">${acts}</div>
       <h3>🗂️ デッキ整理（1枚だけ外せる・しなくてもOK）</h3>
