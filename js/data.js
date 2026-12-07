@@ -54,6 +54,15 @@ const CARDS = {
     text: 'ガード+2\nお客さんの文句を\n1回ふせぐ',
     play: (g) => { g.gainGuard(2); g.addShield(1); },
   },
+  nareta: {
+    name: '慣れてきた手つき', cost: 1, type: 'serve', rarity: 'common', lv: 6, dest: 'deck',
+    text: '接客2\n使うたびこのシフト中\nこのカードの接客+1\n（最大+5）',
+    play: (g, t) => {
+      const n = g.stats.nare || 0;
+      g.serve(t, 2 + n);
+      if (n < 5) { g.stats.nare = n + 1; g.addLog(`手が慣れてきた！ 次の「慣れてきた手つき」は接客${3 + n}`); }
+    },
+  },
   waribiki: {
     name: '見切り品の割引シール', cost: 2, type: 'serve', rarity: 'common', lv: 7,
     text: '接客5\n並んでいる全員の\nイライラ-1',
@@ -363,13 +372,13 @@ const CARDS = {
   // ===== 石町（ドジっ子新人・運まかせ） =====
   awawa: { char: 'ishimachi',
     name: 'あわあわ袋詰め', cost: 1, type: 'serve', rarity: 'basic',
-    text: '接客4',
-    play: (g, t) => g.serve(t, 4),
+    text: '接客5',
+    play: (g, t) => g.serve(t, 5),
   },
   ganbarimasu: { char: 'ishimachi',
     name: '「がんばります！」', cost: 2, type: 'serve', rarity: 'basic',
-    text: '接客5',
-    play: (g, t) => g.serve(t, 5),
+    text: '接客7',
+    play: (g, t) => g.serve(t, 7),
   },
   sumimasen: { char: 'ishimachi',
     name: '「すみませんっ！」', cost: 1, type: 'guard', rarity: 'basic', dest: 'stay',
@@ -719,8 +728,22 @@ const SKILL_CARDS = {
   },
   nantoka: {
     name: 'なんとかなれ〜！', cost: 2, type: 'skill', rarity: 'skill',
-    text: 'ランダムで1つ起きる\n・全員に接客4\n・メンタル全回復\n・ずっこけて全員の\nイライラ0\n1ターンに1回',
+    text: 'ランダムで1つ起きる\n・全員に接客4\n・メンタル全回復\n・ずっこけて全員の\nイライラ0\n大成功なら3つ全部！\n1ターンに1回',
     play: (g) => {
+      // 大成功（石町の大成功率）なら3つ全部、全員に接客6
+      const dj = CHARS.ishimachi.dojiko;
+      const ff = g.ff || {};
+      const critRate = dj.crit + dj.super + (ff.crit || 0) + (g.player.powers.luck || 0) + (g.charm() === 'clover' ? 0.1 : 0);
+      if (Math.random() < critRate) {
+        floatText('player', '大成功！', 'heal');
+        FX.superFlash();
+        g.addLog('🌟 大成功！ なんとかなりすぎた！（全員に接客6・メンタル全回復・イライラ全員0）');
+        g.waiting().forEach(c => g.serve(c, 6 + g.skillUp(), false));
+        g.gainMental(g.player.maxMental);
+        g.waiting().forEach(c => { c.irr = 0; });
+        if (g.skillUp()) g.gainGuard(g.skillUp());
+        return;
+      }
       const r = Math.floor(Math.random() * 3);
       if (r === 0) { g.addLog('なんとかなった！ 全員まとめてさばいた'); g.waiting().forEach(c => g.serve(c, 4 + g.skillUp(), false)); }
       else if (r === 1) { g.addLog('なんとかなった！ 気持ちがスッキリ（メンタル全回復）'); g.gainMental(g.player.maxMental); }
@@ -796,10 +819,10 @@ const CHARS = {
   },
   ishimachi: {
     name: '石町', emoji: '🙇‍♀️', icon: 'img/ishimachi.svg', role: 'ドジっ子新人バイト', style: 'ギャンブルタイプ',
-    hp: 10, mental: 20,
+    hp: 11, mental: 20,
     unlockLv: 3,
-    dojiko: { crit: 0.25, doji: 0.1 },
-    passive: 'ドジ：カードを使うたびに25%で大成功（効果2倍）、10%でドジ（効果なし＋全員のイライラ+1）',
+    dojiko: { crit: 0.35, doji: 0.15, super: 0.05 },
+    passive: 'ドジ：カードを使うたびに5%で超大成功（効果3倍）、35%で大成功（効果2倍）、15%でドジ（効果なし＋全員のイライラ+1）',
     desc: 'まだ入ったばかりの新人。運が良ければ大活躍、悪ければ大ピンチの運まかせ型！',
     skillCard: 'nantoka',
     charm: { id: 'bansoukou', icon: '🩹', name: 'ばんそうこう', desc: 'ドジったときメンタル+2' },

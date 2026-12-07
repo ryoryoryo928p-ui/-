@@ -723,8 +723,9 @@ const G = {
       const ff = this.ff || {};
       const crit = dj.crit + (ff.crit || 0) + (p.powers.luck || 0) + (this.charm() === 'clover' ? 0.1 : 0);
       const doji = Math.max(0, dj.doji - (ff.dojiDown || 0));
+      const sup = dj.super || 0;
       const r = Math.random();
-      luck = r < doji ? 'doji' : r < doji + crit ? 'crit' : null;
+      luck = r < doji ? 'doji' : r < doji + sup ? 'super' : r < doji + sup + crit ? 'crit' : null;
     }
     if (luck === 'doji') {
       floatText('player', 'ドジ…！', 'dmg');
@@ -737,6 +738,13 @@ const G = {
       if (luck === 'crit') {
         floatText('player', '大成功！', 'heal');
         this.addLog(`✨ 大成功！「${d.name}」が2回分！`);
+        d.play(this, this.currentTarget());
+      }
+      if (luck === 'super') {
+        floatText('player', '超大成功！！', 'heal');
+        FX.superFlash();
+        this.addLog(`🌟 超大成功！！「${d.name}」が3回分！`);
+        d.play(this, this.currentTarget());
         d.play(this, this.currentTarget());
       }
     }

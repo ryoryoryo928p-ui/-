@@ -513,3 +513,6 @@ h1.gold { color: #d49a00; text-shadow: 0 2px 0 #fff3b0, 0 4px 0 #a87400; }
 @keyframes hintIn { from { opacity: 0; transform: translate(-50%, -8px); } }
 .restgift { background: #fff8d6; border-radius: 10px; padding: 6px 10px; display: inline-block; }
 .restgift small { display: block; font-size: 11px; color: #8a6d3b; }
+.fx-super { position: absolute; inset: 0; background: radial-gradient(circle, #fff 0%, #fff6b0cc 40%, transparent 75%); animation: superFlash .9s ease-out both; display: flex; align-items: center; justify-content: center; }
+.sf-text { font-size: 2.2em; font-weight: bold; color: #ff8a00; text-shadow: 0 3px 0 #fff, 0 0 16px #ffd84d; animation: ciEmoji .9s both; }
+@keyframes superFlash { 0% { opacity: 0; } 12% { opacity: 1; } 60% { opacity: .9; } 100% { opacity: 0; } }
