@@ -4,6 +4,9 @@
 // =========================================================
 
 // ----- カード -----
+// 毎回 OFFER_SIZE 枚の選択肢から1枚選んで使う。使ったら選択肢は入れ替わる
+// dest: 使ったカードの行き先（書いてなければ捨て札）
+//   stay = 次の選択肢にも残る / deck = 山札に戻る / gone = このシフト中は消える
 // cost: 使うのに必要なメンタル
 // type: serve(接客) / guard(守り) / support(サポート) / power(心得：そのシフト中ずっと効く)
 // char: そのキャラ専用（無ければ全員共通）
@@ -11,13 +14,13 @@
 const CARDS = {
   // ===== 共通 =====
   fukuro: {
-    name: '袋詰めヘルプ', cost: 1, type: 'serve', rarity: 'common', lv: 1,
+    name: '袋詰めヘルプ', cost: 1, type: 'serve', rarity: 'common', dest: 'deck', lv: 1,
     text: '前から2人に接客2',
     play: (g) => g.front(2).forEach(c => g.serve(c, 2, false)),
   },
   shinkokyu: {
-    name: '深呼吸', cost: 1, type: 'support', rarity: 'common', lv: 2, exhaust: true,
-    text: 'メンタル+5\n(1回使うと消える)',
+    name: '深呼吸', cost: 1, type: 'support', rarity: 'common', lv: 2, dest: 'gone',
+    text: 'メンタル+5',
     play: (g) => g.gainMental(5),
   },
   tenchou: {
@@ -26,8 +29,8 @@ const CARDS = {
     play: (g, t) => g.serve(t, 8),
   },
   makanai: {
-    name: 'まかないパン', cost: 1, type: 'support', rarity: 'common', lv: 1, exhaust: true,
-    text: '体力+3\n(1回使うと消える)',
+    name: 'まかないパン', cost: 1, type: 'support', rarity: 'common', lv: 1, dest: 'gone',
+    text: '体力+3',
     play: (g) => g.healHp(3),
   },
   ouen: {
@@ -49,7 +52,7 @@ const CARDS = {
   },
   // ===== ひなた（元気な女子大生・アグロ） =====
   speed: { char: 'hinata',
-    name: 'スピード袋詰め', cost: 1, type: 'serve', rarity: 'basic',
+    name: 'スピード袋詰め', cost: 1, type: 'serve', rarity: 'basic', dest: 'stay',
     text: '接客2\n次に使う接客カード+2',
     play: (g, t) => { g.serve(t, 2); g.player.nextBonus += 2; },
   },
@@ -59,7 +62,7 @@ const CARDS = {
     play: (g) => g.addShield(1),
   },
   genkismile: { char: 'hinata',
-    name: '元気いっぱいスマイル', cost: 2, type: 'serve', rarity: 'basic',
+    name: '元気いっぱいスマイル', cost: 2, type: 'serve', rarity: 'basic', dest: 'deck',
     text: '前から3人に接客2',
     play: (g) => g.front(3).forEach(c => g.serve(c, 2, false)),
   },
@@ -94,9 +97,9 @@ const CARDS = {
     play: (g) => { g.player.powers.plus = (g.player.powers.plus || 0) + 1; },
   },
   enedori: { char: 'hinata',
-    name: 'エナドリ一気', cost: 1, type: 'support', rarity: 'rare', lv: 2, exhaust: true,
-    text: 'メンタル+6\nカードを2枚引く\n(1回使うと消える)',
-    play: (g) => { g.gainMental(6); g.draw(2); },
+    name: 'エナドリ一気', cost: 1, type: 'support', rarity: 'rare', lv: 2, dest: 'gone',
+    text: 'メンタル+6\n次の選択肢+2',
+    play: (g) => { g.gainMental(6); g.moreOptions(2); },
   },
   tatsujin: { char: 'hinata',
     name: 'レジ打ちの達人', cost: 2, type: 'power', rarity: 'rare', lv: 4,
@@ -121,17 +124,17 @@ const CARDS = {
 
   // ===== 大元さん（ベテランパート・安定型） =====
   ochitsuki: { char: 'oomoto',
-    name: '落ち着いて対応', cost: 1, type: 'guard', rarity: 'basic',
+    name: '落ち着いて対応', cost: 1, type: 'guard', rarity: 'basic', dest: 'stay',
     text: 'ガード+3',
     play: (g) => g.gainGuard(3),
   },
   aizuchi: { char: 'oomoto',
-    name: '世間話に相づち', cost: 1, type: 'serve', rarity: 'basic',
-    text: '接客3\nメンタル+2',
-    play: (g, t) => { g.serve(t, 3); g.gainMental(2); },
+    name: '世間話に相づち', cost: 2, type: 'serve', rarity: 'basic',
+    text: '接客4\nメンタル+1',
+    play: (g, t) => { g.serve(t, 4); g.gainMental(1); },
   },
   bagging: { char: 'oomoto',
-    name: '袋詰め名人', cost: 2, type: 'serve', rarity: 'basic',
+    name: '袋詰め名人', cost: 2, type: 'serve', rarity: 'basic', dest: 'deck',
     text: '前から3人に接客3',
     play: (g) => g.front(3).forEach(c => g.serve(c, 3, false)),
   },
@@ -141,7 +144,7 @@ const CARDS = {
     play: (g) => { g.serve(g.front(1)[0], 2); g.serve(g.front(1)[0], 2); },
   },
   ocha: { char: 'oomoto',
-    name: '休憩室のお茶', cost: 1, type: 'support', rarity: 'common', lv: 1,
+    name: '休憩室のお茶', cost: 1, type: 'support', rarity: 'common', lv: 1, dest: 'gone',
     text: 'メンタル+3\nガード+2',
     play: (g) => { g.gainMental(3); g.gainGuard(2); },
   },
@@ -168,24 +171,24 @@ const CARDS = {
 
   // ===== 岩田舎（ぶっきらぼうな男子高校生・コンボ型） =====
   unazuku: { char: 'iwataya',
-    name: '黙ってうなずく', cost: 1, type: 'guard', rarity: 'basic',
-    text: 'ガード+2\nカードを1枚引く',
-    play: (g) => { g.gainGuard(2); g.draw(1); },
+    name: '黙ってうなずく', cost: 1, type: 'guard', rarity: 'basic', dest: 'stay',
+    text: 'ガード+2\n次の選択肢+1',
+    play: (g) => { g.gainGuard(2); g.moreOptions(1); },
   },
   tebayaku: { char: 'iwataya',
     name: '手早くスキャン', cost: 1, type: 'serve', rarity: 'basic',
-    text: '接客3\nカードを1枚引く',
-    play: (g, t) => { g.serve(t, 3); g.draw(1); },
+    text: '接客3\n次の選択肢+1',
+    play: (g, t) => { g.serve(t, 3); g.moreOptions(1); },
   },
   mendou: { char: 'iwataya',
-    name: 'めんどくさそうに袋詰め', cost: 1, type: 'serve', rarity: 'basic',
+    name: 'めんどくさそうに袋詰め', cost: 1, type: 'serve', rarity: 'basic', dest: 'deck',
     text: '前から2人に接客2',
     play: (g) => g.front(2).forEach(c => g.serve(c, 2, false)),
   },
   katate: { char: 'iwataya',
     name: '片手スキャン', cost: 1, type: 'serve', rarity: 'common', lv: 1,
-    text: '前のお客さんから\n接客1を手札の枚数回',
-    play: (g) => { const n = g.hand.length; for (let i = 0; i < n; i++) g.serve(g.front(1)[0], 1); },
+    text: '前のお客さんから\n接客1を5回',
+    play: (g) => { for (let i = 0; i < 5; i++) g.serve(g.front(1)[0], 1); },
   },
   arigatou: { char: 'iwataya',
     name: '「…あざっす」', cost: 1, type: 'serve', rarity: 'common', lv: 1,
@@ -194,23 +197,23 @@ const CARDS = {
   },
   hojuu: { char: 'iwataya',
     name: '走って補充', cost: 2, type: 'serve', rarity: 'common', lv: 2,
-    text: '接客3\nカードを2枚引く',
-    play: (g, t) => { g.serve(t, 3); g.draw(2); },
+    text: '接客3\n次の選択肢+2',
+    play: (g, t) => { g.serve(t, 3); g.moreOptions(2); },
   },
   smartphone: { char: 'iwataya',
     name: 'スマホでシフト確認', cost: 1, type: 'support', rarity: 'common', lv: 2,
-    text: 'カードを3枚引く',
-    play: (g) => g.draw(3),
+    text: '次の選択肢+3',
+    play: (g) => g.moreOptions(3),
   },
   zone: { char: 'iwataya',
     name: 'ゾーン突入', cost: 2, type: 'power', rarity: 'rare', lv: 3,
-    text: 'このシフト中ずっと\nカードを引くたび\n前のお客さんに接客1',
+    text: 'このシフト中ずっと\nカードを使うたび\n前のお客さんに接客1',
     play: (g) => { g.player.powers.drawServe = (g.player.powers.drawServe || 0) + 1; },
   },
   honki: { char: 'iwataya',
     name: '給料日前の本気', cost: 2, type: 'serve', rarity: 'rare', lv: 4,
-    text: '接客(手札の枚数×2)',
-    play: (g, t) => g.serve(t, g.hand.length * 2),
+    text: '接客(このターン使った\nカードの枚数×3)',
+    play: (g, t) => g.serve(t, g.playedThisTurn * 3),
   },
 };
 
@@ -224,13 +227,13 @@ const SKILL_CARDS = {
   },
   kousoku: {
     name: '無言の高速レジ', cost: 1, type: 'skill', rarity: 'skill',
-    text: '手札を全部捨てて\n接客(捨てた枚数×3)\n1ターンに1回',
+    text: '選択肢を全部捨てて\n接客(捨てた枚数×3)\n1ターンに1回',
     canUse: (g) => g.hand.length > 0,
     play: (g) => {
       const n = g.hand.length;
       g.discard.push(...g.hand);
       g.hand = [];
-      g.addLog(`手札${n}枚を一気にさばく！`);
+      g.addLog(`${n}枚まとめて一気にさばく！`);
       g.cardBonus = 0;
       g.serve(g.front(1)[0], n * 3);
     },
@@ -271,9 +274,9 @@ const CHARS = {
   iwataya: {
     name: '岩田舎', emoji: '🧑', icon: 'img/iwataya.svg', role: 'ぶっきらぼうな男子高校生バイト',
     hp: 12, mental: 15,
-    extraDraw: 1,
+    ownCardDraw: 1,
     iiHalf: true,
-    passive: '手際がいい：毎ターン1枚多く引く。でも愛想がないので、いいお客さんからのメンタル回復は半分',
+    passive: '手際がいい：岩田舎専用のカードを使うと、次の選択肢が1枚増える。でも愛想がないので、いいお客さんからのメンタル回復は半分',
     desc: '無口だけど手は速い。カードをどんどん引いて一気にさばくコンボ型！',
     skillCard: 'kousoku',
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'tebayaku', 'tebayaku', 'unazuku', 'mendou'],
@@ -327,7 +330,7 @@ const SHIFT = [
 ];
 
 const MENTAL_REGEN = 5; // 毎ターン終了時に回復するメンタル
-const HAND_SIZE = 5;    // 毎ターン引くカードの枚数
+const OFFER_SIZE = 3;   // 毎回出てくる選択肢（カード）の枚数
 
 // ----- 休憩ターン -----
 // 入ると体力 baseHp 回復＋デッキ整理（任意）。そのあと行動を1つ選ぶ
@@ -347,7 +350,9 @@ const MODES = {
 };
 const DAY_NAMES = ['月', '火', '水', '木', '金'];
 // 日がたつほどお客さんの手間が増える（1日目=1.0）
-const DAY_NEED_SCALE = [1.0, 1.15, 1.3, 1.45, 1.6];
+const DAY_NEED_SCALE = [1.0, 1.08, 1.16, 1.24, 1.32];
+// お客さん全体の手間の倍率（3択ルールで何枚でも使えるので高め）
+const NEED_SCALE = 1.8;
 
 // ----- 本日の評価と給料 -----
 const WAGE = {
@@ -391,7 +396,7 @@ const ITEMS = {
   candy:   { name: 'のど飴',       icon: '🍬', price: 600,  text: 'ガード+3',                use: (g) => g.gainGuard(3) },
   drink:   { name: '栄養ドリンク', icon: '🧃', price: 1200, text: '体力+2',                  use: (g) => g.healHp(2) },
   coupon:  { name: '割引クーポン', icon: '🎟️', price: 1000, text: '接客中のお客さんの手間-4', use: (g) => g.serve(g.currentTarget(), 4) },
-  memo:    { name: '接客メモ',     icon: '📝', price: 800,  text: 'カードを2枚引く',         use: (g) => g.draw(2) },
+  memo:    { name: '接客メモ',     icon: '📝', price: 800,  text: '今の選択肢を引き直す',    use: (g) => g.rerollOffer() },
   kairo:   { name: 'カイロ',       icon: '🧤', price: 1000, text: 'お客さんの文句を1回ふせぐ', use: (g) => g.addShield(1) },
 };
 
