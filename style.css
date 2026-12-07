@@ -403,3 +403,45 @@ img.cemoji { width: 60px; height: 60px; }
 .screen.turn .itembar .islot { flex: 0 1 140px; flex-direction: row; gap: 4px; justify-content: center; }
 .screen.turn .log { min-height: 0; max-height: 2.6em; }
 .screen.turn .log:empty, .screen.turn .log.blank { display: none; }
+
+/* ===== タイトル・部屋・お店 ===== */
+.titlehead { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-weight: bold; font-size: .9em; }
+.titlehead .mute { margin-right: auto; background: #0001; color: inherit; }
+.tcoins, .tlv { background: #fff; border-radius: 999px; padding: 3px 10px; box-shadow: 0 2px 6px #0001; }
+.titlebtns { display: flex; flex-direction: column; gap: 12px; max-width: 320px; margin: 26px auto 14px; }
+.titlebtns .modebtn { padding: 16px; }
+.titlebtns .modebtn b { font-size: 1.3em; }
+.modebtn.room { background: #e39b23; box-shadow: 0 3px 0 #a86f12; }
+.modebtn.store { background: var(--blue); box-shadow: 0 3px 0 #2a5fb3; }
+.howtobtn { background: transparent; color: inherit; opacity: .7; }
+.rtabs { display: flex; justify-content: center; gap: 6px; margin: 6px 0 10px; }
+.rtab { font: inherit; font-size: .85em; border: 2px solid #ddd; background: #fff; border-radius: 999px; padding: 3px 10px 3px 4px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.rtab.on { border-color: var(--accent); background: #ffe3dc; font-weight: bold; }
+.rticon { width: 24px; height: 24px; font-size: 20px; border-radius: 50%; vertical-align: middle; }
+.roombox { position: relative; height: 190px; max-width: 440px; margin: 0 auto; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(var(--wall) 0 58%, var(--floor) 58% 100%); box-shadow: inset 0 0 0 3px #0001, 0 2px 8px #0002; }
+.roombox.complete { box-shadow: inset 0 0 0 3px #f0c27a, 0 0 16px #ffd76a; }
+.fpiece { position: absolute; transform: translate(-50%, -50%); font-size: 40px; line-height: 1; }
+.fpiece.ghost { font-size: 22px; width: 40px; height: 40px; line-height: 36px; border: 2px dashed #0003; border-radius: 10px; color: #0004; }
+.rchar { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); }
+.rcicon { width: 56px; height: 56px; font-size: 44px; }
+.rdone, .rcount { position: absolute; top: 6px; right: 8px; font-size: .8em; font-weight: bold; background: #fffc; border-radius: 8px; padding: 1px 8px; }
+.rdone { color: #c47d00; }
+.flist { display: flex; flex-direction: column; gap: 6px; max-width: 440px; margin: 0 auto; text-align: left; }
+.flist h4 { margin: 8px 0 0; display: flex; align-items: center; gap: 4px; }
+.fitem, .charmpick { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 10px; box-shadow: 0 2px 6px #0001; border: 2px solid transparent; font: inherit; text-align: left; }
+.fitem > div, .charmpick > div { flex: 1; display: flex; flex-direction: column; }
+.fitem small, .charmpick small { opacity: .7; font-size: .78em; }
+.fitem.owned { opacity: .6; }
+.fitem.locked { background: #f1ece4; }
+.ficon { font-size: 28px; width: 36px; text-align: center; }
+.fstate { font-size: .72em; white-space: nowrap; opacity: .8; }
+.fstate.lock { opacity: .6; }
+.charmpick { cursor: pointer; }
+.charmpick.on { border-color: var(--accent); }
+.buybtn { white-space: nowrap; }
+.buybtn:disabled { opacity: .45; }
+.rowbtns { display: flex; justify-content: center; gap: 10px; margin: 16px 0; }
+.cost.down { background: #c9f0d8; border-color: var(--green); }
+.coinline { font-weight: bold; margin: 6px 0; } .coinline small { font-weight: normal; opacity: .7; }
+html, body { overflow-x: hidden; }
