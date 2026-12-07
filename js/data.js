@@ -487,3 +487,6 @@ const BRING = {
 };
 const BRING_SUITOU_HP = 2;
 const BRING_CREAM_MENTAL = 5;
+
+// イライラはカードを何枚使うごとにたまるか
+const IRR_EVERY = 2;

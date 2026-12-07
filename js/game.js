@@ -410,7 +410,8 @@ const G = {
       p.mental = Math.min(p.maxMental, p.mental + 1);
       floatText('player', '+1💗 推し！', 'heal');
     }
-    this.tickIrritation();
+    // カード2枚ごとに並んでいる全員のイライラ+1
+    if (this.playedThisTurn % IRR_EVERY === 0) this.tickIrritation();
     if (p.hp <= 0) {
       this.busy = true;
       render();
@@ -973,7 +974,7 @@ function renderScreen() {
              💗 カードは<b>メンタル</b>を払って使う（ターン終了時に回復）<br>
              🧾 お客さんの<b>手間</b>を0にするとお会計完了<br>
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
-             😤 カードを使うたびに並んでいる人の<b>イライラ</b>がたまる。満タンになるとその場で文句を言われる<br>
+             😤 カードを2枚使うたびに並んでいる人の<b>イライラ</b>がたまる。満タンになるとその場で文句を言われる<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる</p>
           <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！シフトが終わると評価と給料が出るよ。</p>
         </div>
@@ -1070,7 +1071,7 @@ function renderScreen() {
         </div>
       </div>
       ${itemBar(true)}
-      <div class="piles">山札 ${G.drawPile.length} ・ 捨て札 ${G.discard.length} ・ このターン ${G.playedThisTurn}枚</div>
+      <div class="piles">山札 ${G.drawPile.length} ・ 捨て札 ${G.discard.length} ・ このターン ${G.playedThisTurn}枚${G.waiting().length ? `・${G.playedThisTurn % IRR_EVERY === IRR_EVERY - 1 ? '<b class="irrwarn">次の1枚でイライラ+1</b>' : 'あと2枚でイライラ+1'}` : ''}</div>
       <div class="hint">${G.hand.length ? '選択肢から1枚えらんで使おう' : ''}</div>
       <div class="hand">${hand}</div>
       ${G.event && !G.eventHidden ? eventModal() : ''}

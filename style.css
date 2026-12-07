@@ -346,3 +346,4 @@ img.cemoji { width: 60px; height: 60px; }
 /* メンタルが足りず体力で払うカード */
 .card.hppay { box-shadow: 0 0 0 2px #e0533d inset, 0 3px 0 rgba(0,0,0,.12); }
 .card .hptag { position: absolute; top: -8px; right: -6px; background: #e0533d; color: #fff; font-size: .7rem; font-weight: bold; padding: 1px 6px; border-radius: 10px; z-index: 2; }
+.irrwarn { color: #e0533d; }
