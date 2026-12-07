@@ -54,6 +54,15 @@ const CARDS = {
     text: 'ガード+2\nお客さんの文句を\n1回ふせぐ',
     play: (g) => { g.gainGuard(2); g.addShield(1); },
   },
+  nareta: {
+    name: '慣れてきた手つき', cost: 1, type: 'serve', rarity: 'common', lv: 6, dest: 'deck',
+    text: '接客2\n使うたびこのシフト中\nこのカードの接客+1\n（最大+5）',
+    play: (g, t) => {
+      const n = g.stats.nare || 0;
+      g.serve(t, 2 + n);
+      if (n < 5) { g.stats.nare = n + 1; g.addLog(`手が慣れてきた！ 次の「慣れてきた手つき」は接客${3 + n}`); }
+    },
+  },
   waribiki: {
     name: '見切り品の割引シール', cost: 2, type: 'serve', rarity: 'common', lv: 7,
     text: '接客5\n並んでいる全員の\nイライラ-1',
