@@ -5,7 +5,7 @@
 
 // ----- BGM（通常とトラブル時の2曲をループ。🔊でオンオフ） -----
 const BGM = {
-  tracks: { normal: 'audio/perfectly_stocked.mp3', trouble: 'audio/pantry_panic.mp3', shop: 'audio/sunday_market_stroll.mp3', result: 'audio/stage_clear_bonus.mp3' },
+  tracks: { normal: 'audio/perfectly_stocked.mp3', trouble: 'audio/pantry_panic.mp3', shop: 'audio/sunday_market_stroll.mp3', result: 'audio/stage_clear_bonus.mp3', menu: 'audio/sunlight_through_the_blinds.mp3' },
   vol: 0.35,
   els: {},
   current: null,     // いま鳴らしたい曲
@@ -24,6 +24,7 @@ const BGM = {
     if (G.event) return 'trouble';
     if (G.screen === 'store' || G.screen === 'shop') return 'shop';
     if (G.screen === 'result' || G.screen === 'weekend') return 'result';
+    if (['title', 'modes', 'char', 'room', 'howto'].includes(G.screen)) return 'menu';
     if (G.screen === 'turn') {
       const w = G.waiting();
       if (w.some(c => CUSTOMERS[c.id].kind === 'boss')) return 'trouble';
@@ -40,7 +41,7 @@ const BGM = {
     }
     if (name) {
       const a = this.el(name);
-      if (name !== this.current && name !== 'normal') a.currentTime = 0; // トラブル曲・お店の曲は毎回頭から
+      if (name !== this.current && !['normal', 'menu'].includes(name)) a.currentTime = 0; // トラブル・お店・結果の曲は毎回頭から
       if (a.paused) { const p = a.play(); if (p) p.catch(() => {}); }
     }
     this.current = name;
