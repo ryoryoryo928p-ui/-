@@ -116,7 +116,7 @@ const G = {
     const ids = [];
     for (let i = 0; i < t.count; i++) ids.push(weighted(t.pool));
     if (t.boss) ids.push(t.boss);
-    const scale = DAY_NEED_SCALE[this.day] || 1;
+    const scale = (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE;
     this.queue = ids.map((id, i) => {
       const need = Math.round(CUSTOMERS[id].need * scale);
       return { key: i, id, need, rest: need, done: false };
@@ -138,7 +138,8 @@ const G = {
     this.target = null;
     this.log = [];
     if (this.cutLog) { this.addLog('割り込み客「急いでるんで先いい？」 列の先頭に割り込んだ！'); this.cutLog = false; }
-    this.draw(HAND_SIZE + (CHARS[this.charId].extraDraw || 0));
+    this.extraOffer = 0;
+    this.dealOffer();
     this.busy = false;
     this.screen = 'turn';
     // 接客イベント
@@ -164,9 +165,23 @@ const G = {
     render();
   },
 
+  // 選択肢（手札）を OFFER_SIZE 枚になるまで山札から出す
+  dealOffer() {
+    const size = OFFER_SIZE + (this.extraOffer || 0);
+    this.extraOffer = 0;
+    this.draw(Math.max(0, size - this.hand.length));
+  },
+  // 次の選択肢を増やす（カード効果）
+  moreOptions(n) { this.extraOffer = (this.extraOffer || 0) + n; },
+  // 今の選択肢を全部捨てて引き直す（アイテム）
+  rerollOffer() {
+    this.discard.push(...this.hand);
+    this.hand = [];
+    this.dealOffer();
+  },
+
   draw(n) {
     for (let i = 0; i < n; i++) {
-      if (this.hand.length >= 10) break;
       if (this.drawPile.length === 0) {
         if (this.discard.length === 0) break;
         this.drawPile = shuffle(this.discard);
@@ -176,13 +191,6 @@ const G = {
       const c = this.drawPile.pop();
       this.justDrawn.add(c.uid);
       this.hand.push(c);
-      // ゾーン突入：引くたびに接客
-      if (this.player && this.player.powers.drawServe && this.front(1)[0]) {
-        const keep = this.cardBonus;
-        this.cardBonus = 0;
-        this.serve(this.front(1)[0], this.player.powers.drawServe);
-        this.cardBonus = keep;
-      }
     }
     if (n > 0) Sound.play('draw');
   },
@@ -205,9 +213,19 @@ const G = {
     FX.flyCard(el && el.getBoundingClientRect(), cardHTML(c.id));
     Sound.play('play');
     this.hand.splice(i, 1);
-    if (d.exhaust) this.exhausted.push(c);
-    else if (d.type !== 'power') this.discard.push(c);
-    this.resolveCard(d);
+    this.resolveCard(d, c);
+    // 使ったカードの行き先
+    const dest = d.type === 'power' ? 'power' : (d.dest || 'discard');
+    const keep = [];
+    if (dest === 'gone') this.exhausted.push(c);
+    else if (dest === 'stay') keep.push(c);
+    else if (dest === 'deck') this.drawPile.splice(Math.floor(Math.random() * (this.drawPile.length + 1)), 0, c);
+    else if (dest === 'discard') this.discard.push(c);
+    // 選ばなかったカードは全部捨て札へ。次の選択肢が出てくる
+    this.discard.push(...this.hand);
+    this.hand = keep;
+    if (this.screen === 'turn' && !this.busy) this.dealOffer();
+    render();
   },
 
   // ---------- 接客イベント ----------
@@ -231,7 +249,7 @@ const G = {
     this.addLog('店長「ここは私が対応するよ」');
   },
   addCustomer(id) {
-    const need = Math.round(CUSTOMERS[id].need * (DAY_NEED_SCALE[this.day] || 1));
+    const need = Math.round(CUSTOMERS[id].need * (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE);
     const key = this.queue.length;
     this.queue.push({ key, id, need, rest: need, done: false });
     this.stats.came++;
@@ -295,10 +313,15 @@ const G = {
     render();
     const ch = CHARS[this.charId];
     FX.cutin(ch.icon ? `<img src="${ch.icon}" alt="">` : ch.emoji, d.name);
-    wait(950).then(() => { this.busy = false; this.resolveCard(d); });
+    wait(950).then(() => {
+      this.busy = false;
+      this.resolveCard(d);
+      // 選択肢がなくなっていたら次の選択肢を出す（無言の高速レジなど）
+      if (this.hand.length === 0 && !this.busy) { this.dealOffer(); render(); }
+    });
   },
 
-  resolveCard(d) {
+  resolveCard(d, card = null) {
     const p = this.player;
     this.cardBonus = (p.powers.plus || 0) + (this.turnBonus || 0);
     const isServe = d.type === 'serve' || d.type === 'skill';
@@ -312,6 +335,14 @@ const G = {
     d.play(this, this.currentTarget());
     if (isServe && pending) p.nextBonus -= pending;
     this.playedThisTurn++;
+    // ゾーン突入：カードを使うたびに接客
+    if (p.powers.drawServe && this.front(1)[0]) {
+      this.cardBonus = 0;
+      this.serve(this.front(1)[0], p.powers.drawServe);
+    }
+    // 岩田舎：専用カードを使うと次の選択肢+1
+    const ch = CHARS[this.charId];
+    if (card && ch.ownCardDraw && d.char === this.charId) this.moreOptions(ch.ownCardDraw);
     render();
     if (this.waiting().length === 0) {
       this.busy = true;
@@ -666,6 +697,7 @@ function toast(msg) {
 }
 
 // ===== 描画 =====
+const DEST_LABEL = { stay: '↩ 使っても残る', deck: '🔁 山札に戻る', gone: '✖ 使うと消える' };
 const TYPE_NAME = { serve: '接客', guard: '守り', support: 'サポート', power: '心得', skill: 'スキルカード' };
 
 function cardHTML(id, attrs = '', extraCls = '') {
@@ -675,6 +707,7 @@ function cardHTML(id, attrs = '', extraCls = '') {
     <div class="cname">${esc(d.name)}</div>
     <div class="ctype">${TYPE_NAME[d.type]}</div>
     <div class="ctext">${esc(d.text).replace(/\n/g, '<br>')}</div>
+    ${DEST_LABEL[d.dest] ? `<div class="dest dest-${d.dest}">${DEST_LABEL[d.dest]}</div>` : ''}
   </div>`;
 }
 
@@ -770,7 +803,8 @@ function render() {
         <p class="sub">スーパーのレジ店員ローグライク・カードゲーム</p>
         <div class="rules">
           <p>レジに次々並ぶお客さんを、カードで<b>接客</b>してお会計しよう！</p>
-          <p>💗 カードは<b>メンタル</b>を払って使う（毎ターン少し回復）<br>
+          <p>🃏 毎回<b>3枚の選択肢</b>から1枚選んで使う。使うと次の3枚が出てくる<br>
+             💗 カードは<b>メンタル</b>を払って使う（ターン終了時に回復）<br>
              🧾 お客さんの<b>手間</b>を0にするとお会計完了<br>
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる</p>
@@ -865,6 +899,7 @@ function render() {
       </div>
       ${itemBar(true)}
       <div class="piles">山札 ${G.drawPile.length} ・ 捨て札 ${G.discard.length} ・ このターン ${G.playedThisTurn}枚</div>
+      <div class="hint">${G.hand.length ? '選択肢から1枚えらんで使おう' : ''}</div>
       <div class="hand">${hand}</div>
       ${G.event && !G.eventHidden ? eventModal() : ''}
       <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls)}</div>
