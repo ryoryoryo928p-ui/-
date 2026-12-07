@@ -221,6 +221,7 @@ const G = {
     // カーナくん：覚えたボーナス
     this.learned = { good: 0, normal: 0, claim: 0 };
     if (charmDef(this.charId).id === 'tangocho') this.learned[pick(['good', 'normal', 'claim'])] = 1;
+    if (charmDef(this.charId).id === 'tsue') { this.player.maxHp += 2; this.player.hp = this.player.maxHp; }
     if (charmDef(this.charId).id === 'tegami') { this.player.maxMental += 4; this.player.mental = this.player.maxMental; }
     if (this.bring === 'cream') { this.player.maxMental += BRING_CREAM_MENTAL; this.player.mental = this.player.maxMental; }
     this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
@@ -580,7 +581,7 @@ const G = {
     const isServe = d.type === 'serve' || d.type === 'skill';
     const pending = p.nextBonus;
     if (isServe && pending) { this.cardBonus += pending; }
-    if (isServe && CHARS[this.charId].servePlus && d.type === 'serve') this.cardBonus += CHARS[this.charId].servePlus;
+    if (isServe && CHARS[this.charId].servePlus && d.type === 'serve' && !(CHARS[this.charId].servePlus < 0 && d.char === this.charId)) this.cardBonus += CHARS[this.charId].servePlus;   // 横浜さんの-1は自分専用カードには付かない
     if (d.type === 'serve' && CHARS[this.charId].learner && this.front(1)[0]) this.cardBonus += this.learned[this.kindGroup(this.front(1)[0])] || 0;
     if (isServe && !this.firstServeDone) {
       this.firstServeDone = true;
@@ -793,7 +794,10 @@ const G = {
       FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
     } else if (def.done && def.done.mental) {
       // 岩田舎は愛想がないので回復が半分
-      const m = (CHARS[this.charId].iiHalf ? Math.ceil(def.done.mental / 2) : def.done.mental) + (this.charm() === 'lip' ? 2 : 0);
+      // 横浜さんは好かれるので回復が2倍
+      const ch = CHARS[this.charId];
+      const m = (ch.iiHalf ? Math.ceil(def.done.mental / 2) : ch.iiDouble ? def.done.mental * 2 : def.done.mental) + (this.charm() === 'lip' ? 2 : 0);
+      if (def.kind === 'good' && this.charm() === 'sensu') { this.waiting().forEach(x => { x.irr = Math.max(0, (x.irr || 0) - 1); }); this.addLog('🪭 扇子でひとあおぎ。みんな少し落ち着いた（イライラ-1）'); }
       this.gainMental(m);
       if (def.done.next) this.player.nextBonus += def.done.next;
       this.addLog(`${def.name}「${def.doneSay}」 メンタル+${m}${def.done.next ? `・次の接客+${def.done.next}` : ''}`);
@@ -876,7 +880,7 @@ const G = {
       }
     }
     // ターン終了時にメンタル回復
-    const regen = MENTAL_REGEN + ((this.ff && this.ff.regen) || 0) + (this.charm() === 'enedori' ? 2 : 0);
+    const regen = MENTAL_REGEN + ((this.ff && this.ff.regen) || 0) + (this.charm() === 'enedori' ? 2 : 0) + (CHARS[this.charId].regenPlus || 0);
     p.mental = Math.min(p.maxMental, p.mental + regen);
     floatText('player', `+${regen}💗`, 'mental');
     render();
@@ -1141,7 +1145,7 @@ function effectText(def, c) {
   if (def.cut) parts.push('<span class="bad">列に割り込む</span>');
   if (def.done) {
     const d = [];
-    if (def.done.mental) d.push(`💗+${def.done.mental}`);
+    if (def.done.mental) { const ch = CHARS[G.charId] || {}; d.push(`💗+${ch.iiHalf ? Math.ceil(def.done.mental / 2) : ch.iiDouble ? def.done.mental * 2 : def.done.mental}`); }
     if (def.done.next) d.push(`次の接客+${def.done.next}`);
     if (def.done.money) d.push(`給料+${def.done.money}円`);
     parts.push(`<span class="good">会計で ${d.join(' ')}</span>`);
@@ -1441,7 +1445,7 @@ function renderScreen() {
     const p = G.player;
     const tgt = G.currentTarget();
     const next = G.front(1)[0];
-    const next2 = G.bring === 'memo2' ? G.front(2)[1] : null;
+    const next2 = (G.bring === 'memo2' || G.charm() === 'rougankyo') ? G.front(2)[1] : null;
     const queue = G.queue.map(c => {
       const def = CUSTOMERS[c.id];
       // 次のお客さんだけタイプが分かる。後ろの人は伏せておく
