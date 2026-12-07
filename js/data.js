@@ -1509,3 +1509,43 @@ const CHAR_LINES = {
   inari: ['はいはい〜、今日もよろしくね〜！', 'レジ、ちゃんと回ってる〜？', 'みんな休憩とった？えらいえらい', 'インカムの電池、満タンよ〜', 'クレーマー？任せときなさい！', '新人さん、困ったらすぐ呼んでね〜', 'このレジ全部、わたしの庭みたいなもんよ', 'あら、今日はみんな動きがいいわね〜', 'チーフ歴15年、まだまだいけるわよ〜', 'みんなで回すレジが、いちばん強いのよ〜！'],
   yokoyama: ['……横山だ', '……悪くない店だ', '……指が、覚えている', '……レジは、心で打つ', '……客の顔を見れば、次の一手がわかる', '……若いの、いい目をしているな', '……この店の空気、気に入った', '……伝説なんて、ただの積み重ねだ', '……まだ、上がある', '……これが、伝説のレジ打ちだ'],
 };
+
+// ----- 🏆 実績 -----
+// check(r) の r は Save.data.rec（成績）。coin はもらえるお金、title は称号（タイトル画面に飾れる）
+// s はそのシフトの結果（ノーダメなど、そのシフトだけの条件に使う）
+const ACHIEVEMENTS = [
+  { id: 'first',     icon: '🔰', name: 'はじめての出勤',   desc: 'シフトを1回終える',                    coin: 500,   check: (r) => r.shifts >= 1 },
+  { id: 'nodmg',     icon: '🛡️', name: '無傷の接客',       desc: '体力を一度も減らさずにシフトを最後まで', coin: 3000,  title: '鉄壁レジ',       check: (r, s) => s && !s.fainted && !s.hpLost },
+  { id: 'rankS',     icon: '🌟', name: '伝説の店員',       desc: 'ランクSを取る',                         coin: 2000,  title: 'Sランク店員',    check: (r) => r.bestRank === 'S' },
+  { id: 'yopparai',  icon: '🍺', name: '酔っぱらい担当',   desc: '酔っぱらいを10回お会計',                coin: 2000,  title: '夜の番人',       check: (r) => (r.cust.yopparai || 0) >= 10 },
+  { id: 'bbq',       icon: '🍖', name: 'パリピさばき',     desc: 'BBQに向かう集団を10回お会計',           coin: 2000,  check: (r) => (r.cust.bbq || 0) >= 10 },
+  { id: 'claim50',   icon: '😤', name: 'クレーム処理班',   desc: 'クレーマー系を合計50人お会計',          coin: 3000,  title: 'クレーム処理班', check: (r) => r.claims >= 50 },
+  { id: 'boss1',     icon: '👹', name: '伝説に勝った',     desc: 'ボスをはじめて撃退',                    coin: 2000,  check: (r) => Object.keys(r.boss).length >= 1 },
+  { id: 'bossAll',   icon: '🏅', name: 'ボスハンター',     desc: '6種類のボスをぜんぶ撃退',               coin: 10000, title: 'ボスハンター',   check: (r) => FINAL_BOSSES.every(b => r.boss[b.ids[0]]) },
+  { id: 'night',     icon: '🌙', name: '夜勤デビュー',     desc: '深夜シフトを最後まで',                  coin: 1500,  check: (r) => r.nights >= 1 },
+  { id: 'week',      icon: '📅', name: '1週間おつかれ',    desc: '1週間シフトを金曜まで',                 coin: 3000,  check: (r) => r.weeks >= 1 },
+  { id: 'serve500',  icon: '🛒', name: '500人のお客さん',  desc: '累計500人お会計',                       coin: 5000,  title: 'ベテランレジ',   check: (r) => r.served >= 500 },
+  { id: 'serve2000', icon: '🏪', name: '2000人のお客さん', desc: '累計2000人お会計',                      coin: 15000, title: 'レジの鬼',       check: (r) => r.served >= 2000 },
+  { id: 'allChars',  icon: '👥', name: 'みんなで出勤',     desc: '10人ぜんいんで出勤する',                coin: 5000,  check: (r) => Object.keys(CHARS).every(k => r.chars[k] && r.chars[k].shifts) },
+  { id: 'charLv10',  icon: '🎖️', name: '極めた店員',       desc: 'どれかのキャラをLv10にする',            coin: 5000,  title: 'レジ職人',       check: (r, s, lvMax) => lvMax >= 10 },
+  { id: 'zukan',     icon: '📖', name: 'お客さん博士',     desc: 'お客さん図鑑（ボス以外）をコンプリート', coin: 5000,  title: 'お客さん博士',   check: (r, s, lvMax, z) => Object.keys(CUSTOMERS).filter(k => CUSTOMERS[k].kind !== 'boss').every(k => z.cust[k]) },
+  { id: 'daily1',    icon: '✅', name: 'お題デビュー',     desc: '今日のお題をクリア',                    coin: 1000,  check: (r) => r.dailyClears >= 1 },
+  { id: 'daily7',    icon: '🗓️', name: 'お題マスター',     desc: '今日のお題を7回クリア',                 coin: 5000,  title: 'お題マスター',   check: (r) => r.dailyClears >= 7 },
+  { id: 'rich',      icon: '💰', name: '小金持ち',         desc: '所持金5万円をこえる',                   coin: 2000,  title: '小金持ち',       check: (r, s, lvMax, z, coins) => coins >= 50000 },
+];
+
+// ----- 📅 今日のお題 -----
+// 日付で毎日1つ決まる（キャラ指定＋しばり1つ）。クリアでボーナス（1日1回）
+// ok(g, res) でクリア判定。res は endShift の結果（rank・fainted）
+const DAILY = {
+  reward: 3000,   // 基本ボーナス
+  rules: [
+    { id: 'night',     icon: '🌙', name: '深夜シフト確定',   desc: '必ず深夜シフト。ランクB以上でクリア',               night: true },
+    { id: 'noToilet',  icon: '🚻', name: 'トイレ禁止',       desc: 'トイレに行けない。ランクB以上でクリア',             noToilet: true },
+    { id: 'noCaution', icon: '🤐', name: '注意しちゃダメ',   desc: '「注意する」が使えない。ランクB以上でクリア',       noCaution: true },
+    { id: 'boss',      icon: '👹', name: 'ボスから逃げない', desc: '最後のボスを自分で撃退できたらクリア',             mustBoss: true },
+    { id: 'rankA',     icon: '🌟', name: '高評価をねらえ',   desc: 'ランクA以上でクリア',                               minRank: 'A' },
+    { id: 'lowHp',     icon: '🤒', name: '寝不足の日',       desc: '体力-3でスタート。最後まで働ければクリア',         hpMinus: 3, minRank: 'D' },
+    { id: 'noItem',    icon: '🎒', name: '手ぶら出勤',       desc: '持ち込みアイテムなし。ランクB以上でクリア',         noBring: true },
+  ],
+};

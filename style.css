@@ -528,3 +528,19 @@ body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.n
 .ztile small { display: block; font-size: 10px; line-height: 1.35; }
 .ztile .zsub { color: #8a6d3b; font-weight: bold; }
 .zicon { font-size: 24px; line-height: 1; }
+
+/* ===== 実績・今日のお題・成績 ===== */
+.mytitle { display: inline-block; margin: -4px auto 6px; padding: 2px 12px; border-radius: 999px; background: linear-gradient(90deg, #fff3c4, #ffe08a); color: #8a5a00; font-weight: bold; font-size: .9em; }
+.modebtn.daily { background: #8a5cd6; box-shadow: 0 3px 0 #5d3a9e; }
+.modebtn.daily small { display: block; font-size: .75em; opacity: .9; }
+.dailycard { background: #fff; border: 3px solid #7ab8ff; border-radius: 16px; padding: 12px; margin: 8px auto; max-width: 360px; text-align: left; display: flex; flex-direction: column; gap: 10px; }
+.dchar, .drule { display: flex; align-items: center; gap: 10px; }
+.dchar small, .drule small { display: block; color: #666; font-size: .8em; }
+.dicon { font-size: 36px; width: 48px; text-align: center; }
+.dreward { text-align: center; font-weight: bold; color: #c25a00; }
+.achpop { margin: 6px auto; max-width: 380px; padding: 8px 12px; border-radius: 12px; background: linear-gradient(90deg, #fff6d6, #ffe7a0); border: 2px solid #f0c040; animation: hintIn .4s ease; }
+.achpop small { display: block; color: #775; font-size: .8em; }
+.dailyres { background: #e9f4ff; }
+.ztile.ach.tap { cursor: pointer; }
+.ztile.ach.sel { border-color: #f0c040; background: #fff8dc; }
+.screen .dchar { justify-content: center; margin: 4px 0; }

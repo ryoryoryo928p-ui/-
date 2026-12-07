@@ -35,6 +35,12 @@ const Save = {
     if (!d.hints || typeof d.hints !== 'object') d.hints = {};
     if (!d.zukan || typeof d.zukan !== 'object') d.zukan = {};
     for (const k of ['cust', 'card', 'item']) if (!d.zukan[k] || typeof d.zukan[k] !== 'object') d.zukan[k] = {};
+    // 成績（実績・成績ページ用）
+    if (!d.rec || typeof d.rec !== 'object') d.rec = {};
+    const r = d.rec;
+    for (const k of ['shifts', 'served', 'claims', 'nights', 'weeks', 'dailyClears', 'faints']) if (typeof r[k] !== 'number') r[k] = 0;
+    for (const k of ['cust', 'boss', 'chars']) if (!r[k] || typeof r[k] !== 'object') r[k] = {};
+    if (!d.ach || typeof d.ach !== 'object') d.ach = {};
     return d;
   },
   store() {
@@ -209,7 +215,15 @@ const G = {
   reward: null,
 
   // ---------- モード・キャラ選択 ----------
-  chooseMode(mode) { this.mode = mode; this.screen = 'char'; render(); },
+  chooseMode(mode) { this.mode = mode; this.daily = null; this.screen = 'char'; render(); },
+  // ---------- 📅 今日のお題 ----------
+  dailyRule() { return this.daily ? DAILY.rules.find(r => r.id === this.daily.rule) : null; },
+  startDaily() {
+    const d = dailySpec();
+    this.mode = 'single';
+    this.daily = d;
+    this.chooseChar(d.char);
+  },
   toTitle() { this.screen = 'title'; render(); },
 
   chooseChar(id) {
@@ -236,6 +250,9 @@ const G = {
     this.player.maxMental += ff.maxMental; this.player.mental = this.player.maxMental;
     this.bring = pick(bringUnlocked());
     this.bringUsed = false;
+    const dr = this.dailyRule();
+    if (dr && dr.noBring) this.bring = null;
+    if (dr && dr.hpMinus) { this.player.maxHp = Math.max(1, this.player.maxHp - dr.hpMinus); this.player.hp = this.player.maxHp; }
     this.pendingItem = null;
     this.pickLeft = 0; this.pendingPick = 0; this.doubleNext = 0;
     // カーナくん：覚えたボーナス
@@ -254,21 +271,21 @@ const G = {
     if (charmDef(this.charId).id === 'tegami') { this.player.maxMental += 4; this.player.mental = this.player.maxMental; }
     // Lv25からは持ち込みアイテムを2つから選べる
     this.bringChoice = null;
-    if (curLevel() >= PERK_LV.bringChoice && bringUnlocked().length > 1) {
+    if (this.bring && curLevel() >= PERK_LV.bringChoice && bringUnlocked().length > 1) {
       this.bringChoice = shuffle(bringUnlocked()).slice(0, 2);
       this.bring = this.bringChoice[0];
     }
     if (this.bring === 'cream') { this.player.maxMental += BRING_CREAM_MENTAL; this.player.mental = this.player.maxMental; }
     this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
     this.hand = []; this.discard = []; this.exhausted = [];
-    this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0 };
+    this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0, hpLost: 0, byCust: {}, claimServed: 0 };
     this.eventsSeen = [];
     this.stall = 0;
     // 今日の最終ボス（バイトレベルで候補が増える）
     this.bossIdx = FINAL_BOSSES.indexOf(pick(FINAL_BOSSES.filter(b => b.lv <= curLevel())));
     // たまに深夜シフト
-    this.night = Math.random() < NIGHT.chance;
-    FX.banner(this.night ? `${this.dayLabel()}（深夜）` : this.dayLabel(), this.night ? '深夜シフト！ 客は少ないけどクセが強い…' : this.bringChoice ? 'シフトスタート！ 持ち込みアイテムを選ぼう' : `シフトスタート！ 持ち込み：${BRING[this.bring].icon}${BRING[this.bring].name}`);
+    this.night = (dr && dr.night) || Math.random() < NIGHT.chance;
+    FX.banner(this.night ? `${this.dayLabel()}（深夜）` : this.dayLabel(), this.night ? '深夜シフト！ 客は少ないけどクセが強い…' : this.bringChoice ? 'シフトスタート！ 持ち込みアイテムを選ぼう' : this.bring ? `シフトスタート！ 持ち込み：${BRING[this.bring].icon}${BRING[this.bring].name}` : (dr ? `📅 今日のお題：${dr.name}` : 'シフトスタート！'));
     this.turnIdx = 0;
     this.lastToilet = -99;
     this.log = [];
@@ -626,6 +643,7 @@ const G = {
     };
   },
   cautionTarget() {
+    { const dr = this.dailyRule(); if (dr && dr.noCaution) return null; }
     const c = this.front(1)[0];
     return c && CUSTOMERS[c.id].kind === 'claim' ? c : null;
   },
@@ -659,9 +677,10 @@ const G = {
 
   // ---------- トイレ休憩 ----------
   toiletCd() { return Math.max(1, TOILET.cooldown - ((this.ff && this.ff.toiletCd) || 0)); },
-  toiletReady() { return this.turnIdx - this.lastToilet >= this.toiletCd(); },
+  toiletReady() { const dr = this.dailyRule(); if (dr && dr.noToilet) return false; return this.turnIdx - this.lastToilet >= this.toiletCd(); },
   goToilet() {
     if (this.busy) return;
+    if (this.dailyRule() && this.dailyRule().noToilet) { toast('今日のお題でトイレ禁止…がまん！'); return; }
     if (!this.toiletReady()) { toast(`トイレはターン${this.lastToilet + this.toiletCd() + 1}から行けるよ`); return; }
     this.lastToilet = this.turnIdx;
     this.addLog('ちょっとトイレへ…ふぅ、すっきり！');
@@ -830,6 +849,7 @@ const G = {
       const blocked = Math.min(p.guard, left.hp);
       p.guard -= blocked;
       const dmg = left.hp - blocked;
+      if (dmg > 0 && p.hp > 0) this.stats.hpLost = (this.stats.hpLost || 0) + Math.min(dmg, p.hp);
       p.hp = Math.max(0, p.hp - dmg);
       // お守り：1回だけ体力1で踏みとどまる
       if (p.hp === 0 && this.bring === 'omamori' && !this.bringUsed) {
@@ -1036,6 +1056,9 @@ const G = {
     FX.burst(`cust-${c.key}`);
     this.stats.served++;
     const def = CUSTOMERS[c.id];
+    if (!this.stats.byCust) this.stats.byCust = {};
+    this.stats.byCust[c.id] = (this.stats.byCust[c.id] || 0) + 1;
+    if (def.kind === 'claim' || def.kind === 'boss') this.stats.claimServed = (this.stats.claimServed || 0) + 1;
     // お弁当だけのOL：「温めますか？」で次のカードのコスト+1
     if (def.warm) { this.nextCostUp = 1; this.addLog(`${def.emoji}「温めてください」 次のカードのコスト+1`); }
     // 部活帰りの中学生集団：全員さばくとメンタル+2
@@ -1239,6 +1262,15 @@ const G = {
       const sub = lines.reduce((s, [, v]) => s + v, 0);
       lines.push(['🌙 深夜手当', Math.round(sub * NIGHT.wage)]);
     }
+    // 📅 今日のお題
+    let dailyRes = null;
+    const dr = this.dailyRule();
+    if (dr) {
+      const ok = !fainted && RANK_ORDER.indexOf(rank) <= RANK_ORDER.indexOf(dr.minRank || 'B') && (!dr.mustBoss || st.boss);
+      const first = ok && Save.data.dailyDone !== this.daily.date;
+      dailyRes = { ok, first, rule: dr };
+      if (first) lines.push([`📅 今日のお題クリア（${dr.name}）`, DAILY.reward]);
+    }
     const lvNow = curLevel();
     if (lvNow > 1) {
       const sub = lines.reduce((s, [, v]) => s + v, 0);
@@ -1256,6 +1288,29 @@ const G = {
     Save.data.charXp[this.charId] = charXp(this.charId) + xp;
     const charAfter = charLv(this.charId);
     Save.data.plays++;
+    // 成績の記録
+    const rec = Save.data.rec;
+    const cr = rec.chars[this.charId] = rec.chars[this.charId] || { shifts: 0, served: 0, faints: 0, boss: {}, best: null, ranks: {} };
+    rec.shifts++; cr.shifts++;
+    rec.served += st.served; cr.served += st.served;
+    rec.claims += st.claimServed || 0;
+    if (fainted) { rec.faints++; cr.faints++; }
+    else {
+      cr.ranks[rank] = (cr.ranks[rank] || 0) + 1;
+      if (!cr.best || RANK_ORDER.indexOf(rank) < RANK_ORDER.indexOf(cr.best)) cr.best = rank;
+      if (!rec.bestRank || RANK_ORDER.indexOf(rank) < RANK_ORDER.indexOf(rec.bestRank)) rec.bestRank = rank;
+      if (this.night) rec.nights++;
+    }
+    for (const [k, n] of Object.entries(st.byCust || {})) rec.cust[k] = (rec.cust[k] || 0) + n;
+    if (st.boss) {
+      const bk = this.finalBossDef().ids[0];
+      rec.boss[bk] = (rec.boss[bk] || 0) + 1;
+      cr.boss[bk] = (cr.boss[bk] || 0) + 1;
+    }
+    const days0 = MODES[this.mode].days;
+    if (days0 > 1 && !fainted && this.day >= days0 - 1) rec.weeks++;
+    if (dailyRes && dailyRes.first) { rec.dailyClears++; Save.data.dailyDone = this.daily.date; }
+    const achNew = checkAchievements({ fainted, hpLost: st.hpLost || 0 }, wage);
     if (!Save.data.best || RANK_ORDER.indexOf(rank) < RANK_ORDER.indexOf(Save.data.best)) Save.data.best = rank;
     Save.store();
     const afterLv = curLevel();
@@ -1271,6 +1326,7 @@ const G = {
       bossNote: [st.bossMid ? '下見のボスを撃退！評価1段階アップ' : '', st.boss ? `${this.finalBossDef().name}を撃退！評価1段階アップ` : '',
         st.inspect ? `覆面調査員のチェックでお会計率-${st.inspect}%` : '',
         st.bossSkips ? `店長に${st.bossSkips}回任せたので評価${st.bossSkips}段階ダウン` : ''].filter(Boolean).join('・'),
+      achNew, daily: dailyRes,
       weekOver: fainted || this.day >= days - 1, comment: fainted ? '体力の限界…早退しました' : RANKS.find(r => r.rank === rank).comment };
     this.screen = 'result';
     render();
@@ -1729,6 +1785,42 @@ const Run = {
   },
 };
 
+// ===== 🏆 実績 =====
+// 新しく達成した実績を返す（お金はここで所持金に足す）
+function checkAchievements(shiftInfo) {
+  const d = Save.fix();
+  const lvMax = Math.max(0, ...Object.keys(CHARS).map(k => charLv(k)));
+  const got = [];
+  for (const a of ACHIEVEMENTS) {
+    if (d.ach[a.id]) continue;
+    let ok = false;
+    try { ok = a.check(d.rec, shiftInfo, lvMax, d.zukan, d.coins || 0); } catch (e) { ok = false; }
+    if (!ok) continue;
+    d.ach[a.id] = todayStr();
+    d.coins = (d.coins || 0) + a.coin;
+    got.push(a.id);
+  }
+  return got;
+}
+const achTitle = () => { const a = ACHIEVEMENTS.find(x => x.id === Save.data.title); return a && Save.data.ach[a.id] ? a : null; };
+
+// ===== 📅 今日のお題 =====
+function todayStr() {
+  const t = new Date();
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+// 日付から毎日1つ決まる（キャラは今使える店員から）
+function dailySpec() {
+  const date = todayStr();
+  let h = 2166136261;
+  for (const ch of date) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const rnd = () => { h = (Math.imul(h ^ (h >>> 15), 2246822519) + 0x9e3779b9) >>> 0; return h / 4294967296; };
+  const chars = Object.keys(CHARS).filter(k => !charLocked(CHARS[k]));
+  const char = chars[Math.floor(rnd() * chars.length)];
+  const rule = DAILY.rules[Math.floor(rnd() * DAILY.rules.length)].id;
+  return { date, char, rule };
+}
+
 // ===== 図鑑（出会ったお客さん・手に入れたカードやアイテムを記録） =====
 const Zukan = {
   dirty: false,
@@ -1771,14 +1863,16 @@ function renderScreen() {
         <div class="logo">🛒</div>
         ${curLevel() >= PERK_LV.legend ? '<div class="legend">👑 伝説のレジ係</div>' : ''}
         <h1 class="${curLevel() >= PERK_LV.legend ? 'gold' : ''}">接客無双</h1>
+        ${achTitle() ? `<div class="mytitle">${achTitle().icon} 称号「${esc(achTitle().title)}」</div>` : ''}
         <p class="sub">スーパーのレジ店員ローグライク・カードゲーム</p>
         <div class="titlebtns">
           ${Run.peek() ? `<button class="modebtn resume" onclick="Run.resume()"><b>▶ 続きから</b><small>${esc(Run.label())}</small></button>` : ''}
           <button class="modebtn go" onclick="G.screen='modes'; render()"><b>🏃 出勤する</b></button>
           <button class="modebtn room" onclick="G.roomChar = G.roomChar || 'hinata'; G.screen='room'; render()"><b>🏠 部屋</b></button>
           <button class="modebtn store" onclick="G.screen='store'; render()"><b>🏪 お店</b></button>
+          <button class="modebtn daily" onclick="G.screen='daily'; render()"><b>📅 今日のお題</b><small>${Save.data.dailyDone === todayStr() ? '✅ 今日はクリア済み' : `クリアで +${DAILY.reward.toLocaleString()}円`}</small></button>
         </div>
-        <div class="titlesub"><button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button><button class="btn ghost small howtobtn" onclick="G.saveModal = true; render()">💾 セーブコード</button><button class="btn ghost small howtobtn" onclick="G.screen='zukan'; render()">📖 図鑑</button></div>
+        <div class="titlesub"><button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button><button class="btn ghost small howtobtn" onclick="G.saveModal = true; render()">💾 セーブコード</button><button class="btn ghost small howtobtn" onclick="G.screen='zukan'; render()">📖 図鑑</button><button class="btn ghost small howtobtn" onclick="G.screen='records'; render()">🏆 実績・成績</button></div>
       </div>${SaveCode.modal()}`;
     return;
   }
@@ -1793,6 +1887,72 @@ function renderScreen() {
           <button class="modebtn" onclick="G.chooseMode('${k}')"><b>${m.name}</b><small>${m.desc}</small></button>`).join('')}
         </div>
         <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button>
+      </div>`;
+    return;
+  }
+
+  if (s === 'daily') {
+    const d = dailySpec();
+    const c = CHARS[d.char];
+    const r = DAILY.rules.find(x => x.id === d.rule);
+    const done = Save.data.dailyDone === d.date;
+    root.innerHTML = `
+      <div class="screen title">
+        <h2>📅 今日のお題</h2>
+        <p class="hint">${d.date.replace(/-/g, '/')} のお題（毎日0時に変わるよ）</p>
+        <div class="dailycard">
+          <div class="dchar">${charIcon(c, 'jicon')}<div><small>今日の担当</small><b>${esc(c.name)}</b></div></div>
+          <div class="drule"><span class="dicon">${r.icon}</span><div><b>${esc(r.name)}</b><small>${esc(r.desc)}</small></div></div>
+          <div class="dreward">${done ? '✅ 今日はクリア済み！（もう一度あそべるけどボーナスはなし）' : `🎁 クリアボーナス +${DAILY.reward.toLocaleString()}円`}</div>
+        </div>
+        <p class="hint">単発シフト1回で挑戦。今日のクリア回数 合計${Save.data.rec.dailyClears}回</p>
+        <div class="rowbtns"><button class="btn big" onclick="G.startDaily()">挑戦する</button></div>
+        <div class="rowbtns"><button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
+      </div>`;
+    return;
+  }
+
+  if (s === 'records') {
+    const d = Save.fix();
+    const rec = d.rec;
+    const tab = G.recTab || 'ach';
+    const nAch = ACHIEVEMENTS.filter(a => d.ach[a.id]).length;
+    const tabs = `<div class="rtabs"><button class="rtab ${tab === 'ach' ? 'on' : ''}" onclick="G.recTab='ach'; render()">🏆 実績 ${nAch}/${ACHIEVEMENTS.length}</button><button class="rtab ${tab === 'stat' ? 'on' : ''}" onclick="G.recTab='stat'; render()">📊 成績</button></div>`;
+    let body = '';
+    if (tab === 'ach') {
+      body = `<p class="hint">称号つきの実績をタップするとタイトル画面に飾れるよ</p><div class="zlist">${ACHIEVEMENTS.map(a => {
+        const got = d.ach[a.id];
+        const sel = d.title === a.id;
+        const click = got && a.title ? `onclick="Save.data.title = Save.data.title === '${a.id}' ? null : '${a.id}'; Save.store(); render()"` : '';
+        return `<div class="ztile ach ${got ? '' : 'unknown'} ${sel ? 'sel' : ''} ${click ? 'tap' : ''}" ${click}><span class="zicon">${got ? a.icon : '🔒'}</span><div><b>${esc(a.name)}</b><small>${esc(a.desc)}</small><small class="zsub">💴 ${a.coin.toLocaleString()}円${a.title ? `・称号「${esc(a.title)}」` : ''}${got ? `・${got.replace(/-/g, '/')} 達成` : ''}${sel ? '・👑 飾り中' : ''}</small></div></div>`;
+      }).join('')}</div>`;
+    } else {
+      const cid = G.recChar && CHARS[G.recChar] ? G.recChar : null;
+      const charTabs = `<div class="rtabs"><button class="rtab ${!cid ? 'on' : ''}" onclick="G.recChar=null; render()" style="padding:3px 10px">ぜんぶ</button>${charsInOrder().filter(([, c]) => !charLocked(c)).map(([k, c]) => `<button class="rtab ${cid === k ? 'on' : ''}" onclick="G.recChar='${k}'; render()">${charIcon(c, 'rticon')}</button>`).join('')}</div>`;
+      const row = (k, v) => `<div class="wl"><span>${k}</span><span>${v}</span></div>`;
+      const bossRows = (b) => FINAL_BOSSES.map(fb => row(`${fb.emoji} ${esc(fb.name)}`, b[fb.ids[0]] ? `${b[fb.ids[0]]}回撃退` : (fb.lv > curLevel() ? `🔒 Lv${fb.lv}〜` : '—'))).join('');
+      if (!cid) {
+        const top = Object.entries(rec.cust).filter(([k]) => CUSTOMERS[k]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        body = `${charTabs}<div class="wage">
+          ${row('出勤回数', `${rec.shifts}回`)}${row('お会計した人数', `${rec.served.toLocaleString()}人`)}${row('クレーマー系をさばいた', `${rec.claims}人`)}
+          ${row('最高ランク', rec.bestRank || '—')}${row('深夜シフト完走', `${rec.nights}回`)}${row('1週間シフト完走', `${rec.weeks}回`)}
+          ${row('早退（体力切れ）', `${rec.faints}回`)}${row('今日のお題クリア', `${rec.dailyClears}回`)}${row('実績', `${nAch} / ${ACHIEVEMENTS.length}`)}</div>
+          <h3>👹 ボス撃退</h3><div class="wage">${bossRows(rec.boss)}</div>
+          <h3>🧑 よくさばいたお客さん</h3><div class="wage">${top.length ? top.map(([k, n]) => row(`${CUSTOMERS[k].emoji} ${esc(CUSTOMERS[k].name)}`, `${n}人`)).join('') : row('まだ記録なし', '')}</div>`;
+      } else {
+        const c = CHARS[cid];
+        const cr = rec.chars[cid] || { shifts: 0, served: 0, faints: 0, boss: {}, best: null, ranks: {} };
+        body = `${charTabs}<div class="dchar">${charIcon(c, 'jicon')}<div><b>${esc(c.name)}</b><small>キャラLv${charLv(cid)}</small></div></div><div class="wage">
+          ${row('出勤回数', `${cr.shifts}回`)}${row('お会計した人数', `${cr.served.toLocaleString()}人`)}${row('最高ランク', cr.best || '—')}
+          ${row('ランクの内訳', RANK_ORDER.map(r => `${r}:${cr.ranks[r] || 0}`).join(' '))}${row('早退（体力切れ）', `${cr.faints}回`)}</div>
+          <h3>👹 ボス撃退</h3><div class="wage">${bossRows(cr.boss)}</div>`;
+      }
+    }
+    root.innerHTML = `
+      <div class="screen title zukanscreen">
+        <h2>🏆 実績・成績</h2>
+        ${tabs}${body}
+        <div class="rowbtns"><button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
       </div>`;
     return;
   }
@@ -2075,7 +2235,7 @@ function renderScreen() {
         ${G.cautionTarget() && !G.cautionUsed ? (() => { const ci = G.cautionInfo(); return `<button class="btn caution" onclick="G.caution()" ${G.busy ? 'disabled' : ''}>🗣️ 注意する<small>${ci.hp ? `💪-${ci.hp} ` : ''}💗-${ci.mental}${ci.success < 1 ? `・成功${Math.round(ci.success * 100)}%` : ''}</small></button>`; })() : ''}
         ${G.front(1)[0] ? `<button class="btn redraw" onclick="G.redraw()" ${G.canRedraw() ? '' : 'disabled'}>🔄 引き直し<small>${(G.front(1)[0].redrawn || 0) >= G.redrawMax() ? 'このお客さんには使った' : `3枚入れかえ・無料・${G.redrawMax() > 1 ? `のこり${G.redrawMax() - (G.front(1)[0].redrawn || 0)}回` : '1人1回'}`}</small></button>` : ''}
         ${G.bring === 'fue' && !G.bringUsed ? `<button class="btn fue" onclick="G.useFue()" ${G.busy ? 'disabled' : ''}>📯 笛<small>イライラ全員0</small></button>` : ''}
-        <button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.toiletReady() ? `💗+${TOILET.mental}` : `ターン${G.lastToilet + G.toiletCd() + 1}から`}</small></button>
+        <button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.dailyRule() && G.dailyRule().noToilet ? 'お題で禁止' : G.toiletReady() ? `💗+${TOILET.mental}` : `ターン${G.lastToilet + G.toiletCd() + 1}から`}</small></button>
         <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ターン終了</button>
       </div></div>
     </div>`;
@@ -2134,13 +2294,15 @@ function renderScreen() {
       ${r.bossReward ? `<div class="levelup">🎁 ごほうびのレアカード${G.mode === 'week' ? '（デッキに入った）' : ''}<div class="choices">${cardHTML(r.bossReward, '', 'mini')}</div></div>` : ''}
       <div class="score">お会計：<b>${G.stats.served}</b> / ${G.stats.came} 人（${r.rate}%）</div>
       <div class="wage">${lines}<div class="wl total"><span>本日の給料</span><span>${r.wage.toLocaleString()}円</span></div></div>
+      ${r.daily ? `<div class="levelup dailyres">${r.daily.ok ? (r.daily.first ? `📅 今日のお題「${esc(r.daily.rule.name)}」クリア！ +${DAILY.reward.toLocaleString()}円` : `📅 お題「${esc(r.daily.rule.name)}」クリア！（ボーナスは今日はもらい済み）`) : `📅 お題「${esc(r.daily.rule.name)}」は失敗…（${esc(r.daily.rule.desc)}）`}</div>` : ''}
+      ${(r.achNew || []).map(id => { const a = ACHIEVEMENTS.find(x => x.id === id); return `<div class="achpop">🏆 実績解除！ <b>${a.icon} ${esc(a.name)}</b><small>${esc(a.desc)}・+${a.coin.toLocaleString()}円${a.title ? `・称号「${esc(a.title)}」` : ''}</small></div>`; }).join('')}
       <p class="coinline">💴 所持金 ${(Save.data.coins || 0).toLocaleString()}円 <small>（タイトルのお店で使える）</small></p>
       <p>バイト経験値 +${r.xp}</p>
       ${levelBox()}
       ${lvUp}
       ${charLvBox(r)}
       <button class="btn big" onclick="G.afterResult()">${nextLabel}</button>
-      ${r.weekOver && days === 1 ? `<button class="btn" onclick="G.chooseMode('single')">もう一度</button>` : ''}
+      ${r.weekOver && days === 1 ? (G.daily ? `<button class="btn" onclick="G.startDaily()">もう一度お題</button>` : `<button class="btn" onclick="G.chooseMode('single')">もう一度</button>`) : ''}
     </div>`;
     return;
   }

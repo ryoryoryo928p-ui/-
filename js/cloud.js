@@ -52,7 +52,7 @@ const CloudSave = {
       this.ready = true;
       // ローカルの方が新しければクラウドに上げる
       if (!changed || (cloud && (cloud.at || 0) < localAt)) this.saveNow();
-      if (changed && ['title', 'modes', 'char', 'room', 'store', 'howto'].includes(G.screen)) render();
+      if (changed && ['title', 'modes', 'char', 'room', 'store', 'howto', 'zukan', 'daily', 'records'].includes(G.screen)) render();
     } catch (e) { /* 使えなければ localStorage だけ */ }
   },
 
