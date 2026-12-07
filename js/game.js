@@ -209,12 +209,27 @@ const G = {
     return this.front(1)[0] || null;
   },
 
+  // コストはまずメンタルから。足りない分は体力で払う（体力が0になる使い方はできない）
+  hpCost(cost) { return Math.max(0, cost - this.player.mental); },
+  canPay(cost) { return this.hpCost(cost) < this.player.hp; },
+  pay(cost) {
+    const p = this.player;
+    const fromHp = this.hpCost(cost);
+    p.mental -= cost - fromHp;
+    if (fromHp > 0) {
+      p.hp -= fromHp;
+      floatText('player', `無理して -${fromHp}💪`, 'dmg');
+      shake('player');
+      Sound.play('hurt');
+    }
+  },
+
   tapCard(i) {
     if (this.busy) return;
     const c = this.hand[i];
     const d = CARDS[c.id];
-    if (d.cost > this.player.mental) { toast('メンタルが足りない…'); return; }
-    this.player.mental -= d.cost;
+    if (!this.canPay(d.cost)) { toast('メンタルも体力も足りない…'); return; }
+    this.pay(d.cost);
     const el = document.querySelectorAll('.hand .card')[i];
     FX.flyCard(el && el.getBoundingClientRect(), cardHTML(c.id));
     Sound.play('play');
@@ -352,9 +367,9 @@ const G = {
     if (this.busy) return;
     if (this.skillUsed) { toast('このターンはもう使った！'); return; }
     const d = SKILL_CARDS[CHARS[this.charId].skillCard];
-    if (d.cost > this.player.mental) { toast('メンタルが足りない…'); return; }
+    if (!this.canPay(d.cost)) { toast('メンタルも体力も足りない…'); return; }
     if (d.canUse && !d.canUse(this)) { toast('今は使えない（クレーマーがいない）'); return; }
-    this.player.mental -= d.cost;
+    this.pay(d.cost);
     this.skillUsed = true;
     this.busy = true;
     render();
@@ -834,10 +849,11 @@ function toast(msg) {
 const DEST_LABEL = { stay: '↩ 使っても残る', deck: '🔁 山札に戻る', gone: '✖ 使うと消える' };
 const TYPE_NAME = { serve: '接客', guard: '守り', support: 'サポート', power: '心得', skill: 'スキルカード' };
 
-function cardHTML(id, attrs = '', extraCls = '') {
+function cardHTML(id, attrs = '', extraCls = '', hpPay = 0) {
   const d = CARDS[id] || SKILL_CARDS[id];
   return `<div class="card ${d.type} ${d.rarity} ${extraCls}" ${attrs}>
     <div class="cost">${d.cost}</div>
+    ${hpPay ? `<div class="hptag">💪-${hpPay}</div>` : ''}
     <div class="cname">${esc(d.name)}</div>
     <div class="ctype">${TYPE_NAME[d.type]}</div>
     <div class="ctext">${esc(d.text).replace(/\n/g, '<br>')}</div>
@@ -1024,13 +1040,14 @@ function renderScreen() {
       const d = CARDS[c.id];
       const drawn = G.justDrawn.has(c.uid);
       const attrs = `onclick="G.tapCard(${i})"${drawn ? ` style="--d:${drawnIdx++}"` : ''}`;
-      return cardHTML(c.id, attrs, (d.cost > p.mental ? 'unplayable' : '') + (drawn ? ' drawn' : ''));
+      const hc = G.hpCost(d.cost);
+      return cardHTML(c.id, attrs, (!G.canPay(d.cost) ? 'unplayable' : hc ? 'hppay' : '') + (drawn ? ' drawn' : ''), hc && G.canPay(d.cost) ? hc : 0);
     }).join('');
     G.justDrawn = new Set();
     G.enterAnim = false;
     const ch = CHARS[G.charId];
     const sk = SKILL_CARDS[ch.skillCard];
-    const skillCls = G.skillUsed ? 'used' : (sk.cost > p.mental || (sk.canUse && !sk.canUse(G))) ? 'unplayable' : '';
+    const skillCls = G.skillUsed ? 'used' : (!G.canPay(sk.cost) || (sk.canUse && !sk.canUse(G))) ? 'unplayable' : '';
     root.innerHTML = `${topbar()}<div class="screen turn">
       ${shiftTrack()}
       <div class="queue">${queue}</div>
@@ -1057,7 +1074,7 @@ function renderScreen() {
       <div class="hint">${G.hand.length ? '選択肢から1枚えらんで使おう' : ''}</div>
       <div class="hand">${hand}</div>
       ${G.event && !G.eventHidden ? eventModal() : ''}
-      <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls)}</div>
+      <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(sk.cost) : 0)}</div>
       <div class="sidebtns">
         ${G.cautionTarget() && !G.cautionUsed ? (() => { const ci = G.cautionInfo(); return `<button class="btn caution" onclick="G.caution()" ${G.busy ? 'disabled' : ''}>🗣️ 注意する<small>${ci.hp ? `💪-${ci.hp} ` : ''}💗-${ci.mental}${ci.success < 1 ? `・成功${Math.round(ci.success * 100)}%` : ''}</small></button>`; })() : ''}
         ${G.bring === 'fue' && !G.bringUsed ? `<button class="btn fue" onclick="G.useFue()" ${G.busy ? 'disabled' : ''}>📯 笛<small>イライラ全員0</small></button>` : ''}
