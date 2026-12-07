@@ -1032,8 +1032,8 @@ const ITEMS = {
   memo:    { name: '接客メモ',     icon: '📝', price: 800,  text: '今の選択肢を引き直す',    use: (g) => g.rerollOffer() },
   kairo:   { name: 'カイロ',       icon: '🧤', price: 1000, text: 'お客さんの文句を1回ふせぐ', use: (g) => g.addShield(1) },
   // バイトレベルで増えるアイテム
-  onigiri: { name: 'おにぎり',     icon: '🍙', price: 1500, lv: 18, text: '体力+1・メンタル+4',      use: (g) => { g.healHp(1); g.gainMental(4); } },
-  hiepita: { name: '冷えピタ',     icon: '🧊', price: 1500, lv: 28, text: '並んでいる全員のイライラ-3', use: (g) => g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 3); }) },
+  onigiri: { name: 'おにぎり',     icon: '🍙', price: 1500, lv: 10, text: '体力+1・メンタル+4',      use: (g) => { g.healHp(1); g.gainMental(4); } },
+  hiepita: { name: '冷えピタ',     icon: '🧊', price: 1500, lv: 20, text: '並んでいる全員のイライラ-3', use: (g) => g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 3); }) },
   point5:  { name: 'ポイント5倍券', icon: '🎫', price: 2500, lv: 38, text: '並んでいる全員に接客4',    use: (g) => g.waiting().forEach(c => g.serve(c, 4, false)) },
   bento:   { name: '幻の高級弁当', icon: '🍱', price: 4000, lv: 48, text: '体力+3・メンタル+10',     use: (g) => { g.healHp(3); g.gainMental(10); } },
 };
@@ -1044,16 +1044,20 @@ const itemSlots = (lv) => ITEM_SLOTS + (lv >= 20 ? 1 : 0) + (lv >= 35 ? 1 : 0);
 // バイトレベルのごほうび（カード以外）
 const PERK_LV = { bringChoice: 25, redraw2: 30, caution: 45, legend: 50 };
 const LV_PERKS = {
-  18: ['🛒 お店に新しいアイテム「🍙おにぎり」'],
-  20: ['🎒 持ち物を4つまで持てるように'],
-  22: ['🏠 部屋の家具・第2弾がお店に並んだ'],
+  2: ['🏪 お店に「みんなの小物」が増えた（📅🩴）'],
+  3: ['🏪 お店に「みんなの小物」が増えた（🛎️）'],
+  4: ['🏪 お店に「みんなの小物」が増えた（🟫）'],
+  6: ['🏪 お店に「みんなの小物」が増えた（🕯️）'],
+  8: ['🏪 お店に「みんなの小物」が増えた（🧊）'],
+  10: ['🛒 お店に新しいアイテム「🍙おにぎり」'],
+  18: ['🏠 部屋の家具・第2弾がお店に並んだ'],
+  20: ['🎒 持ち物を4つまで持てるように', '🛒 お店に新しいアイテム「🧊冷えピタ」'],
   25: ['🎁 持ち込みアイテムを2つから選べるように'],
-  28: ['🛒 お店に新しいアイテム「🧊冷えピタ」'],
+  26: ['🏠 部屋の家具・第2弾（その2）がお店に並んだ'],
   30: ['🔄 引き直しがお客さん1人につき2回に'],
-  32: ['🏠 部屋の家具・第2弾（その2）がお店に並んだ'],
   35: ['🎒 持ち物を5つまで持てるように'],
+  36: ['🏠 部屋の家具・第2弾（その3）がお店に並んだ'],
   38: ['🛒 お店に新しいアイテム「🎫ポイント5倍券」'],
-  42: ['🏠 部屋の家具・第2弾（その3）がお店に並んだ'],
   45: ['⚠️ 「注意する」の成功率+15%'],
   48: ['🛒 お店に新しいアイテム「🍱幻の高級弁当」'],
   50: ['👑 称号「伝説のレジ係」をゲット！'],
@@ -1156,9 +1160,9 @@ const FURNITURE = {
       h_plush:  { icon: '🧸', name: 'おっきいぬいぐるみ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 3500, pos: [78, 62] },
       h_mirror: { icon: '🪞', name: '姿見', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 5000, pos: [50, 40] },
       h_poster: { icon: '🖼️', name: '推しのポスター', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 6000, pos: [30, 18] },
-      f2_hinata_1: { icon: '🌟', name: '推しのアクスタ', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 9000, pos: [74, 84] },
-      f2_hinata_2: { icon: '🛋️', name: 'ふわふわソファ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [90, 22] },
-      f2_hinata_3: { icon: '🎤', name: 'カラオケマイク', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
+      f2_hinata_1: { icon: '🌟', name: '推しのアクスタ', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
+      f2_hinata_2: { icon: '🛋️', name: 'ふわふわソファ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
+      f2_hinata_3: { icon: '🎤', name: 'カラオケマイク', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   oomoto: {
@@ -1168,9 +1172,9 @@ const FURNITURE = {
       o_glasses: { icon: '👓', name: '老眼鏡', desc: '「注意する」の成功率+20%', fx: { cautionPlus: 0.2 }, price: 3000, pos: [52, 44] },
       o_massage: { icon: '💺', name: 'マッサージチェア', desc: '体力最大+1', fx: { maxHp: 1 }, price: 3500, pos: [20, 58] },
       o_kyusu:   { icon: '🍵', name: '急須セット', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 5000, pos: [66, 30] },
-      f2_oomoto_1: { icon: '🧶', name: '編み物セット', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 9000, pos: [74, 84] },
-      f2_oomoto_2: { icon: '📺', name: '大きなテレビ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [90, 22] },
-      f2_oomoto_3: { icon: '♨️', name: '温泉の素コレクション', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
+      f2_oomoto_1: { icon: '🧶', name: '編み物セット', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
+      f2_oomoto_2: { icon: '📺', name: '大きなテレビ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
+      f2_oomoto_3: { icon: '♨️', name: '温泉の素コレクション', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   iwataya: {
@@ -1180,9 +1184,9 @@ const FURNITURE = {
       i_bike:   { icon: '🚲', name: '自転車', desc: 'トイレの待ち時間-1ターン', fx: { toiletCd: 1 }, price: 3500, pos: [82, 56] },
       i_dumb:   { icon: '🏋️', name: '筋トレ器具', desc: '体力最大+2', fx: { maxHp: 2 }, price: 4500, pos: [18, 60] },
       i_phones: { icon: '🎧', name: 'いいヘッドホン', desc: '引き直しがお客さん1人につき+1回', fx: { redraw: 1 }, price: 5000, pos: [38, 26] },
-      f2_iwataya_1: { icon: '🛹', name: 'スケボー', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 9000, pos: [74, 84] },
-      f2_iwataya_2: { icon: '📚', name: 'マンガ全巻セット', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [90, 22] },
-      f2_iwataya_3: { icon: '💻', name: '自作パソコン', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
+      f2_iwataya_1: { icon: '🛹', name: 'スケボー', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
+      f2_iwataya_2: { icon: '📚', name: 'マンガ全巻セット', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
+      f2_iwataya_3: { icon: '💻', name: '自作パソコン', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   ishimachi: {
@@ -1192,9 +1196,9 @@ const FURNITURE = {
       s_futon:  { icon: '🛌', name: 'ふかふか布団', desc: '体力最大+1', fx: { maxHp: 1 }, price: 3500, pos: [78, 64] },
       s_manual: { icon: '📚', name: 'レジのマニュアル本', desc: 'ドジの確率-5%', fx: { dojiDown: 0.05 }, price: 4500, pos: [52, 40] },
       s_kusu:   { icon: '🪅', name: 'くす玉', desc: '大成功の確率+5%', fx: { crit: 0.05 }, price: 6000, pos: [34, 18] },
-      f2_ishimachi_1: { icon: '🧸', name: 'でっかいぬいぐるみ', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 9000, pos: [74, 84] },
-      f2_ishimachi_2: { icon: '🗓️', name: '予定びっしり手帳', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [90, 22] },
-      f2_ishimachi_3: { icon: '🏆', name: '皆勤賞のトロフィー', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
+      f2_ishimachi_1: { icon: '🧸', name: 'でっかいぬいぐるみ', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
+      f2_ishimachi_2: { icon: '🗓️', name: '予定びっしり手帳', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
+      f2_ishimachi_3: { icon: '🏆', name: '皆勤賞のトロフィー', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   yokoyama: {
@@ -1204,9 +1208,9 @@ const FURNITURE = {
       yk_gym:      { icon: '🏋️', name: '指のトレーニング器具', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 25000, pos: [18, 60] },
       yk_kakejiku: { icon: '📜', name: '「一打入魂」の掛け軸', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 30000, pos: [66, 24] },
       yk_trophy:   { icon: '🏆', name: '全国レジ打ち大会の優勝杯', desc: '体力最大+1', fx: { maxHp: 1 }, price: 30000, pos: [82, 60] },
-      f2_yokoyama_1: { icon: '🕯️', name: '集中のアロマ', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 9000, pos: [74, 84] },
-      f2_yokoyama_2: { icon: '🛏️', name: '最高級ベッド', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [90, 22] },
-      f2_yokoyama_3: { icon: '🎞️', name: '伝説の名場面の写真', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
+      f2_yokoyama_1: { icon: '🕯️', name: '集中のアロマ', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
+      f2_yokoyama_2: { icon: '🛏️', name: '最高級ベッド', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
+      f2_yokoyama_3: { icon: '🎞️', name: '伝説の名場面の写真', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   inari: {
@@ -1216,9 +1220,9 @@ const FURNITURE = {
       in_massage:{ icon: '🦶', name: '足つぼマット', desc: '体力最大+1', fx: { maxHp: 1 }, price: 15000, pos: [18, 60] },
       in_candy:  { icon: '🍭', name: 'みんなへの飴ちゃん袋', desc: '休憩の体力回復+1', fx: { restHp: 1 }, price: 16000, pos: [82, 60] },
       in_photo:  { icon: '🖼️', name: 'パート仲間の集合写真', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 18000, pos: [66, 24] },
-      f2_inari_1: { icon: '🌺', name: 'ハイビスカスの鉢', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 9000, pos: [74, 84] },
-      f2_inari_2: { icon: '🛋️', name: '花柄のソファ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [90, 22] },
-      f2_inari_3: { icon: '🎖️', name: '永年勤続の記念品', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
+      f2_inari_1: { icon: '🌺', name: 'ハイビスカスの鉢', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
+      f2_inari_2: { icon: '🛋️', name: '花柄のソファ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
+      f2_inari_3: { icon: '🎖️', name: '永年勤続の記念品', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   shimokuni: {
@@ -1228,9 +1232,9 @@ const FURNITURE = {
       sk_wine:  { icon: '🍷', name: 'ワインセラー', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [82, 60] },
       sk_book:  { icon: '📘', name: '経営の本', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 14000, pos: [34, 20] },
       sk_clock: { icon: '⏱️', name: '正確な置き時計', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 14000, pos: [66, 24] },
-      f2_shimokuni_1: { icon: '🪴', name: 'モダンな観葉植物', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 9000, pos: [74, 84] },
-      f2_shimokuni_2: { icon: '🛋️', name: '革のソファ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [90, 22] },
-      f2_shimokuni_3: { icon: '🏆', name: '優秀店舗の表彰状', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
+      f2_shimokuni_1: { icon: '🪴', name: 'モダンな観葉植物', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
+      f2_shimokuni_2: { icon: '🛋️', name: '革のソファ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
+      f2_shimokuni_3: { icon: '🏆', name: '優秀店舗の表彰状', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   tahara: {
@@ -1240,9 +1244,9 @@ const FURNITURE = {
       t_map:   { icon: '🗺️', name: '各店舗の地図', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 8000, pos: [34, 20] },
       t_names: { icon: '📛', name: '歴代の名札コレクション', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 10000, pos: [66, 24] },
       t_bike:  { icon: '🛵', name: '通勤用の原付', desc: '休憩の体力回復+1', fx: { restHp: 1 }, price: 10000, pos: [82, 60] },
-      f2_tahara_1: { icon: '☕', name: 'コーヒーメーカー', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 9000, pos: [74, 84] },
-      f2_tahara_2: { icon: '🛏️', name: 'いいマットレス', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [90, 22] },
-      f2_tahara_3: { icon: '🏅', name: '全店舗制覇の記念盾', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
+      f2_tahara_1: { icon: '☕', name: 'コーヒーメーカー', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
+      f2_tahara_2: { icon: '🛏️', name: 'いいマットレス', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
+      f2_tahara_3: { icon: '🏅', name: '全店舗制覇の記念盾', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   yokohama: {
@@ -1252,9 +1256,9 @@ const FURNITURE = {
       y_kotatsu: { icon: '🍵', name: 'こたつと湯のみ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 6000, pos: [62, 66] },
       y_radio:   { icon: '📻', name: '古いラジオ', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 7000, pos: [80, 40] },
       y_shogi:   { icon: '♟️', name: '将棋盤', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 8000, pos: [40, 22] },
-      f2_yokohama_1: { icon: '🎣', name: '釣り竿', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 9000, pos: [74, 84] },
-      f2_yokohama_2: { icon: '📷', name: '古いカメラ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [90, 22] },
-      f2_yokohama_3: { icon: '🏯', name: 'お城のプラモデル', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
+      f2_yokohama_1: { icon: '🎣', name: '釣り竿', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
+      f2_yokohama_2: { icon: '📷', name: '古いカメラ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
+      f2_yokohama_3: { icon: '🏯', name: 'お城のプラモデル', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   kana: {
@@ -1264,9 +1268,9 @@ const FURNITURE = {
       k_rice: { icon: '🍚', name: '炊飯器', desc: '体力最大+1', fx: { maxHp: 1 }, price: 4000, pos: [80, 60] },
       k_tv:   { icon: '📺', name: '日本のドラマ録画', desc: '覚えられるボーナスの上限+1', fx: { learnMax: 1 }, price: 5500, pos: [18, 56] },
       k_koi:  { icon: '🎏', name: 'こいのぼり', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 7000, pos: [62, 22] },
-      f2_kana_1: { icon: '🍜', name: 'カップ麺コレクション', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 9000, pos: [74, 84] },
-      f2_kana_2: { icon: '🗻', name: '富士山の写真', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [90, 22] },
-      f2_kana_3: { icon: '🎓', name: '日本語検定の合格証', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
+      f2_kana_1: { icon: '🍜', name: 'カップ麺コレクション', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
+      f2_kana_2: { icon: '🗻', name: '富士山の写真', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
+      f2_kana_3: { icon: '🎓', name: '日本語検定の合格証', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
 };
@@ -1318,8 +1322,20 @@ const CHARM_ALT = {
   ],
 };
 // 家具・持ち込みアイテムの解禁バイトレベル
-const FURN_LV = { yk_register: 50, yk_gym: 50, yk_kakejiku: 50, yk_trophy: 50, f2_yokoyama_1: 22, f2_yokoyama_2: 32, f2_yokoyama_3: 42, in_shift: 40, in_massage: 40, in_candy: 41, in_photo: 41, f2_inari_1: 22, f2_inari_2: 32, f2_inari_3: 42, sk_desk: 30, sk_wine: 30, sk_book: 31, sk_clock: 31, f2_shimokuni_1: 22, f2_shimokuni_2: 32, f2_shimokuni_3: 42, t_bag: 20, t_map: 20, t_names: 20, t_bike: 21, f2_tahara_1: 22, f2_tahara_2: 32, f2_tahara_3: 42, f2_hinata_1: 22, f2_hinata_2: 32, f2_hinata_3: 42, f2_oomoto_1: 22, f2_oomoto_2: 32, f2_oomoto_3: 42, f2_iwataya_1: 22, f2_iwataya_2: 32, f2_iwataya_3: 42, f2_ishimachi_1: 22, f2_ishimachi_2: 32, f2_ishimachi_3: 42, f2_kana_1: 22, f2_kana_2: 32, f2_kana_3: 42, f2_yokohama_1: 22, f2_yokohama_2: 32, f2_yokohama_3: 42, y_bonsai: 15, y_kotatsu: 15, y_radio: 15, y_shogi: 15, k_map: 10, k_rice: 10, k_tv: 11, k_koi: 12, s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
+const FURN_LV = { yk_register: 50, yk_gym: 50, yk_kakejiku: 50, yk_trophy: 50, f2_yokoyama_1: 18, f2_yokoyama_2: 26, f2_yokoyama_3: 36, in_shift: 40, in_massage: 40, in_candy: 41, in_photo: 41, f2_inari_1: 18, f2_inari_2: 26, f2_inari_3: 36, sk_desk: 30, sk_wine: 30, sk_book: 31, sk_clock: 31, f2_shimokuni_1: 18, f2_shimokuni_2: 26, f2_shimokuni_3: 36, t_bag: 20, t_map: 20, t_names: 20, t_bike: 21, f2_tahara_1: 18, f2_tahara_2: 26, f2_tahara_3: 36, f2_hinata_1: 18, f2_hinata_2: 26, f2_hinata_3: 36, f2_oomoto_1: 18, f2_oomoto_2: 26, f2_oomoto_3: 36, f2_iwataya_1: 18, f2_iwataya_2: 26, f2_iwataya_3: 36, f2_ishimachi_1: 18, f2_ishimachi_2: 26, f2_ishimachi_3: 36, f2_kana_1: 18, f2_kana_2: 26, f2_kana_3: 36, f2_yokohama_1: 18, f2_yokohama_2: 26, f2_yokohama_3: 36, y_bonsai: 15, y_kotatsu: 15, y_radio: 15, y_shogi: 15, k_map: 10, k_rice: 10, k_tv: 11, k_koi: 12, s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
 const BRING_LV = { fue: 2, omamori: 4 };
+
+// ----- みんなの小物（休憩室に置く。安くて、全キャラに効く） -----
+const SHARED_FURN = {
+  sf_clock:    { icon: '⏰', name: '目覚まし時計',   desc: '全員：メンタル最大+1',            fx: { maxMental: 1 },     price: 600,  lv: 1 },
+  sf_mug:      { icon: '☕', name: 'マイマグカップ', desc: '全員：休憩の体力回復+1',          fx: { restHp: 1 },        price: 800,  lv: 1 },
+  sf_calendar: { icon: '📅', name: '卓上カレンダー', desc: '全員：メンタル最大+1',            fx: { maxMental: 1 },     price: 1000, lv: 2 },
+  sf_slipper:  { icon: '🩴', name: 'ふわふわスリッパ', desc: '全員：体力最大+1',              fx: { maxHp: 1 },         price: 1500, lv: 2 },
+  sf_bell:     { icon: '🛎️', name: '呼び鈴',         desc: '全員：「注意する」の成功率+10%',  fx: { cautionPlus: 0.1 }, price: 1200, lv: 3 },
+  sf_cushion:  { icon: '🟫', name: '座布団',         desc: '全員：メンタル最大+2',            fx: { maxMental: 2 },     price: 2000, lv: 4 },
+  sf_aroma:    { icon: '🕯️', name: 'アロマキャンドル', desc: '全員：ターン終了時のメンタル回復+1', fx: { regen: 1 },     price: 2500, lv: 6 },
+  sf_fridge:   { icon: '🧊', name: '休憩室の冷蔵庫', desc: '全員：休憩の体力回復+1',          fx: { restHp: 1 },        price: 2500, lv: 8 },
+};
 
 // ===== キャラごとのレベル（最大10。そのキャラで出勤すると上がる） =====
 const CHAR_LV_XP = [0, 20, 50, 90, 140, 200, 270, 350, 440, 540];

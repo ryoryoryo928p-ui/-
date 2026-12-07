@@ -32,6 +32,7 @@ const Save = {
     for (const k of ['furn', 'bring', 'charms']) if (!Array.isArray(d[k])) d[k] = [];
     if (!d.charmSel || typeof d.charmSel !== 'object') d.charmSel = {};
     if (!d.charXp || typeof d.charXp !== 'object') d.charXp = {};
+    if (!d.hints || typeof d.hints !== 'object') d.hints = {};
     return d;
   },
   store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { /* 保存できない環境 */ } },
@@ -95,6 +96,11 @@ const SaveCode = {
 function furnFx(charId) {
   Save.fix();
   const out = { maxHp: 0, maxMental: 0, skillCost: 0, firstPlus: 0, restHp: 0, cautionPlus: 0, regen: 0, redraw: 0, toiletCd: 0, crit: 0, dojiDown: 0, learnMax: 0 };
+  // みんなの小物は全員に効く
+  for (const [id, f] of Object.entries(SHARED_FURN)) {
+    if (!Save.data.furn.includes(id)) continue;
+    for (const [k, v] of Object.entries(f.fx)) out[k] += v;
+  }
   const room = FURNITURE[charId];
   if (!room) return out;
   for (const [id, f] of Object.entries(room.items)) {
@@ -106,20 +112,21 @@ function furnFx(charId) {
 const bringUnlocked = () => { Save.fix(); return [...BRING_START, ...Save.data.bring.filter(id => BRING[id])]; };
 function findFurn(id) {
   for (const [cid, room] of Object.entries(FURNITURE)) if (room.items[id]) return { charId: cid, ...room.items[id] };
+  if (SHARED_FURN[id]) return { charId: null, ...SHARED_FURN[id] };
   return null;
 }
 // タイトルのお店で買う（お金は永続の所持金）
 function buyFurn(id) {
   const f = findFurn(id);
   if (!f || Save.data.furn.includes(id)) return;
-  if (curLevel() < (FURN_LV[id] || 1)) return;
+  if (curLevel() < (f.lv || FURN_LV[id] || 1)) return;
   if (Save.data.coins < f.price) { toast('お金が足りない…'); return; }
   Save.data.coins -= f.price;
   Save.data.furn.push(id);
   Save.store();
   Sound.play('buy');
   const room = FURNITURE[f.charId];
-  if (Object.keys(room.items).every(k => Save.data.furn.includes(k))) FX.banner('🎉 部屋完成！', `${CHARS[f.charId].name}の部屋がそろった`);
+  if (room && Object.keys(room.items).every(k => Save.data.furn.includes(k))) FX.banner('🎉 部屋完成！', `${CHARS[f.charId].name}の部屋がそろった`);
   render();
 }
 function buyBring(id) {
@@ -286,6 +293,7 @@ const G = {
     p.shield = 0;
     if (this.charm() === 'shushu') p.guard += 1;
     if (this.charm() === 'cap') p.shield += 1;
+    if (p.shield) Hint.show('shield');
     p.nextBonus = 0;
     this.skillUsed = false;
     this.cautionUsed = false;
@@ -325,6 +333,7 @@ const G = {
     // シフトの最初に、キャラLvで増えたセリフを1つ
     if (this.turnIdx === 0 && CHAR_LINES[this.charId]) this.addLog(`${CHARS[this.charId].name}「${pick(CHAR_LINES[this.charId].slice(0, charLv(this.charId)))}」`);
     if (this.cutLog) { this.addLog('割り込み客「急いでるんで先いい？」 列の先頭に割り込んだ！'); this.cutLog = false; }
+    if (this.queue.some(c => CUSTOMERS[c.id].cut)) Hint.show('cut');
     this.extraOffer = (this.player.powers.offer || 0) + (this.turnIdx === 0 && this.charm() === 'helpmemo' ? 1 : 0);
     this.dealOffer();
     this.busy = false;
@@ -345,7 +354,7 @@ const G = {
         // ターン開始バナーのあとにイベント画面を出す
         this.eventHidden = true;
         render();
-        wait(1300).then(() => { this.eventHidden = false; Sound.play('turn'); render(); });
+        FX.hold(950).then(() => { this.eventHidden = false; Sound.play('turn'); render(); });
         return;
       }
     }
@@ -354,6 +363,7 @@ const G = {
 
   // 選択肢（手札）を OFFER_SIZE 枚になるまで山札から出す
   dealOffer() {
+    if (this.playedThisTurn > 0) Hint.show('refill');
     const size = OFFER_SIZE + (this.extraOffer || 0);
     this.extraOffer = 0;
     this.draw(Math.max(0, size - this.hand.length));
@@ -655,9 +665,10 @@ const G = {
     render();
     const ch = CHARS[this.charId];
     FX.cutin(ch.icon ? `<img src="${ch.icon}" alt="">` : ch.emoji, d.name);
-    wait(950).then(() => {
+    FX.hold(650).then(() => {
       this.busy = false;
       this.resolveCard(d);
+      Hint.show('skill');
       // 選択肢がなくなっていたら次の選択肢を出す（無言の高速レジなど）
       if (this.hand.length === 0 && !this.busy) { this.dealOffer(); render(); }
     });
@@ -922,7 +933,7 @@ const G = {
       this.addLog(`${def.name}のお会計完了！`);
     }
   },
-  addShield(n) { this.player.shield += n; floatText('player', `+${n}✋`, 'guard'); Sound.play('guard'); },
+  addShield(n) { this.player.shield += n; floatText('player', `+${n}✋`, 'guard'); Sound.play('guard'); Hint.show('shield'); },
   gainGuard(n) { this.player.guard += n; floatText('player', `+${n}🛡️`, 'guard'); Sound.play('guard'); },
   gainMental(n) {
     const p = this.player;
@@ -1230,6 +1241,37 @@ function shake(targetId) {
     el.classList.add('shake');
   });
 }
+// 初めての時だけ出る一言ヒント（タップで閉じる・1つずつ順番に）
+const HINTS = {
+  skill: '必殺を使ってもターンは終わらないよ。そのままカードを続けて使える（必殺は1ターン1回）',
+  refill: 'カードを1枚使うと、残りの手札は捨て札へ。山札から新しい3枚が自動で配られるよ（「手札に残る」カードは残る）',
+  cut: '🏃割り込み客は、来たらすぐ列の先頭に入ってくる。イライラが満タンになった時も先頭に割り込むよ',
+  shield: '✋ふせぐは、お客さんがキレた時か、ターン終了で文句を言って帰る時に1回ずつ使われる。使わなくても次のターンには消えるよ',
+};
+const Hint = {
+  queue: [],
+  el: null,
+  show(key) {
+    if (G.fast || !HINTS[key] || Save.data.hints[key]) return;
+    Save.data.hints[key] = 1;
+    Save.store();
+    this.queue.push(HINTS[key]);
+    if (!this.el) this.next();
+  },
+  next() {
+    const msg = this.queue.shift();
+    if (!msg) { this.el = null; return; }
+    const el = document.createElement('div');
+    el.className = 'hintpop';
+    el.innerHTML = `<b>💡はじめてメモ</b>${esc(msg)}<small>タップで閉じる</small>`;
+    const close = () => { if (this.el !== el) return; el.remove(); clearTimeout(t); this.next(); };
+    el.addEventListener('click', close);
+    const t = setTimeout(close, 6500);
+    document.body.appendChild(el);
+    this.el = el;
+  },
+};
+
 function toast(msg) {
   const t = document.createElement('div');
   t.className = 'toast';
@@ -1586,6 +1628,7 @@ function renderScreen() {
         </div>
         <h3>家具</h3>
         <div class="flist">${list}</div>
+        ${(() => { const sh = Object.entries(SHARED_FURN).filter(([k]) => Save.data.furn.includes(k)); return `<h3>みんなの小物（全員に効く）</h3>${sh.length ? `<div class="flist">${sh.map(([, f]) => `<div class="fitem owned"><span class="ficon">${f.icon}</span><div><b>${esc(f.name)}</b><small>${esc(f.desc)}</small></div><span class="fstate">✅</span></div>`).join('')}</div>` : '<p class="hint">お店で安く買えるよ</p>'}`; })()}
         <h3>店員アイテム（タップで付け替え）</h3>
         <div class="flist">${charmList}</div>
         ${charms.length === 1 ? '<p class="hint">ほかの店員アイテムはお店で買えるよ</p>' : ''}
@@ -1617,6 +1660,8 @@ function renderScreen() {
         <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${coins.toLocaleString()}円</span><span class="tlv">⭐ バイトLv${lv}</span></div>
         <h2>🏪 お店</h2>
         <p class="hint">シフトの給料で買える。バイトレベルが上がると品ぞろえが増えるよ</p>
+        <h3>🧺 みんなの小物（安い・全員に効く）</h3>
+        <div class="flist">${Object.entries(SHARED_FURN).map(([k, f]) => row(f.icon, f.name, f.desc, f.price, Save.data.furn.includes(k), f.lv || 1, `buyFurn('${k}')`)).join('')}</div>
         <h3>🛋️ 家具（部屋に置くとずっと強くなる）</h3>
         <div class="flist">${furn}</div>
         <h3>🎒 店員アイテム（部屋で付け替え）</h3>
@@ -1673,7 +1718,11 @@ function renderScreen() {
     const tgt = G.currentTarget();
     const next = G.front(1)[0];
     const next2 = (G.bring === 'memo2' || G.charm() === 'rougankyo') ? G.front(2)[1] : null;
-    const queue = G.queue.map(c => {
+    // 列：会計済みは左にまとめて小さく、後ろの人は先頭と同じデザインのミニ版。多すぎる分は「+N人」
+    const backAll = G.waiting().filter(c => c !== next).length;
+    const BACK_MAX = backAll > 4 ? 3 : 4; // 4人までは全部出す。それ以上は3人＋「+N人」
+    let doneN = 0, backN = 0, overN = 0;
+    const custHTML = c => {
       const def = CUSTOMERS[c.id];
       // 次のお客さんだけタイプが分かる。後ろの人は伏せておく
       const hidden = !c.done && c !== next && c !== next2 && G.charm() !== 'incom';
@@ -1684,16 +1733,28 @@ function renderScreen() {
       let body;
       if (c.done) {
         body = `<div class="cemo">${c.handed ? '👔' : c.left ? '💨' : '🙆'}</div>`;
-      } else if (hidden) {
-        body = `<div class="cemo">👤</div>${restMini(c)}${irrGauge(c, true)}`;
       } else if (!isFront) {
-        body = `<div class="cemo">${def.emoji}</div>${restMini(c)}${irrGauge(c, true)}`;
+        const pct = Math.max(0, Math.min(100, (c.rest / c.need) * 100));
+        body = `<div class="cemo">${hidden ? '👤' : def.emoji}</div><div class="minibar"><i style="width:${pct}%"></i></div>${restMini(c)}${irrGauge(c, true)}`;
       } else {
         body = `<div class="cemo">${def.emoji}</div><div class="cinfo"><div class="cn">${esc(def.name)}</div>
           ${bar(c.rest, c.need, 'need')}${irrGauge(c)}<div class="eff">${effectText(def, c)}</div></div>`;
       }
       return `<div class="cust ${cls} ${c.done ? 'done' : ''} ${isFront ? 'front' : 'small'}" id="cust-${c.key}" style="--i:${c.key}">${isFront ? '<div class="nexttag">先頭</div>' : ''}${body}</div>`;
-    }).join('');
+    };
+    const parts = [];
+    G.queue.forEach(c => {
+      if (c.done) {
+        // さっき帰った人だけ演出のために出す。あとはまとめる
+        if (c.justPaid || c.justLeft || c.justSnapped) parts.push(custHTML(c)); else doneN++;
+        return;
+      }
+      if (c !== next && backN >= BACK_MAX) { overN++; return; }
+      if (c !== next) backN++;
+      parts.push(custHTML(c));
+    });
+    const queue = (doneN ? `<div class="qchip done" title="会計がすんだお客さん">🙆<b>${doneN}</b></div>` : '')
+      + parts.join('') + (overN ? `<div class="qchip more" title="まだ後ろに並んでいる">+${overN}人</div>` : '');
     let drawnIdx = 0;
     const hand = G.hand.map((c, i) => {
       const d = CARDS[c.id];

@@ -5,7 +5,7 @@
 
 // ----- BGM（通常とトラブル時の2曲をループ。🔊でオンオフ） -----
 const BGM = {
-  tracks: { normal: 'audio/perfectly_stocked.mp3', trouble: 'audio/pantry_panic.mp3' },
+  tracks: { normal: 'audio/perfectly_stocked.mp3', trouble: 'audio/pantry_panic.mp3', shop: 'audio/sunday_market_stroll.mp3' },
   vol: 0.35,
   els: {},
   current: null,     // いま鳴らしたい曲
@@ -22,6 +22,7 @@ const BGM = {
   want() {
     if (typeof G === 'undefined') return 'normal';
     if (G.event) return 'trouble';
+    if (G.screen === 'store' || G.screen === 'shop') return 'shop';
     if (G.screen === 'turn') {
       const w = G.waiting();
       if (w.some(c => CUSTOMERS[c.id].kind === 'boss')) return 'trouble';
@@ -38,7 +39,7 @@ const BGM = {
     }
     if (name) {
       const a = this.el(name);
-      if (name !== this.current && name === 'trouble') a.currentTime = 0; // トラブル曲は毎回頭から
+      if (name !== this.current && name !== 'normal') a.currentTime = 0; // トラブル曲・お店の曲は毎回頭から
       if (a.paused) { const p = a.play(); if (p) p.catch(() => {}); }
     }
     this.current = name;
@@ -153,7 +154,25 @@ const FX = {
   // 画面中央のバナー（ターン開始など）
   banner(title, sub = '') {
     if (G.fast) return;
-    this.add(`<div class="bn-title">${title}</div>${sub ? `<div class="bn-sub">${sub}</div>` : ''}`, 'fx-banner', 1400);
+    this.add(`<div class="bn-title">${title}</div>${sub ? `<div class="bn-sub">${sub}</div>` : ''}`, 'fx-banner skippable', 950);
+  },
+
+  // タップで飛ばせる演出（バナー・カットイン）
+  waiters: [],
+  // ms たつか、タップで飛ばされたら進む
+  hold(ms) {
+    if (G.fast) return Promise.resolve();
+    return new Promise(r => {
+      const done = () => { clearTimeout(t); this.waiters = this.waiters.filter(w => w !== done); r(); };
+      const t = setTimeout(done, ms);
+      this.waiters.push(done);
+    });
+  },
+  showing() { const l = document.getElementById('fx'); return !!(l && l.querySelector('.skippable')); },
+  skip() {
+    const l = document.getElementById('fx');
+    if (l) l.querySelectorAll('.skippable').forEach(el => el.remove());
+    this.waiters.slice().forEach(w => w());
   },
 
   // スキルカードのカットイン
@@ -161,7 +180,7 @@ const FX = {
     if (G.fast) return;
     Sound.play('skill');
     this.add(`<div class="ci-band"><span class="ci-emoji">${charEmoji}</span><span class="ci-name">${skillName}</span></div>
-      <div class="ci-sparkles">${'<i></i>'.repeat(12)}</div>`, 'fx-cutin', 1100);
+      <div class="ci-sparkles">${'<i></i>'.repeat(12)}</div>`, 'fx-cutin skippable', 750);
   },
 
   // シャッフル（カードが広がって集まる）
@@ -223,3 +242,12 @@ const FX = {
     app.classList.add('quake');
   },
 };
+
+// 演出中のタップは「スキップ」だけにして、下のボタンには届かせない
+let fxSwallow = false;
+document.addEventListener('pointerdown', e => {
+  if (FX.showing()) { FX.skip(); fxSwallow = true; e.preventDefault(); e.stopPropagation(); }
+}, { capture: true });
+document.addEventListener('click', e => {
+  if (fxSwallow) { fxSwallow = false; e.preventDefault(); e.stopPropagation(); }
+}, { capture: true });
