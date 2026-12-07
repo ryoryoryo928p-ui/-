@@ -309,7 +309,10 @@ const G = {
     const ids = [];
     const df = lvDiff(Math.min(curLevel(), LV_DIFF.maxLv));
     const pool = {};
-    for (const [id, w] of Object.entries(t.pool)) pool[id] = CUSTOMERS[id].kind === 'claim' ? w * df.claim : w;
+    for (const [id, w] of Object.entries(t.pool)) {
+      if ((CUSTOMERS[id].lv || 1) > curLevel()) continue;   // まだ来ないお客さん
+      pool[id] = CUSTOMERS[id].kind === 'claim' ? w * df.claim : w;
+    }
     const count = t.count + (!t.boss && this.turnIdx >= 4 ? df.extra : 0);
     for (let i = 0; i < count; i++) ids.push(weighted(pool));
     // バイトLv5〜：後半の道中はクレーマー系が必ず混ざる（ふつうのお客さんと入れかえ）
@@ -970,6 +973,15 @@ const G = {
     FX.burst(`cust-${c.key}`);
     this.stats.served++;
     const def = CUSTOMERS[c.id];
+    // 酔っぱらい：1回目のお会計のあと、手間半分で列の最後に並び直す
+    if (def.again && !c.again) {
+      const need = Math.max(1, Math.ceil(c.need / 2));
+      const again = { key: Math.max(...this.queue.map(x => x.key)) + 1, id: c.id, need, rest: need, done: false, again: true };
+      this.queue.push(again);
+      this.stats.came++;
+      this.addLog(`${def.emoji}${def.name}「${def.againSay}」 列の最後に並び直した`);
+      FX.bubble(`cust-${c.key}`, def.againSay, '');
+    }
     // 横山：お会計するたびに全員のイライラ-1
     if (CHARS[this.charId] && CHARS[this.charId].legend) this.waiting().forEach(x => { x.irr = Math.max(0, (x.irr || 0) - 1); });
     // 稲荷さん：お会計3人ごとに、となりのレジから応援
@@ -1402,6 +1414,7 @@ function effectText(def, c) {
     parts.push(`<span class="bad">残すと ${l.join(' ')}</span>`);
   }
   if (def.cut) parts.push('<span class="bad">列に割り込む</span>');
+  if (def.again) parts.push(`<span class="bad">${c && c.again ? '2回目（今度こそ帰る）' : '会計しても並び直す'}</span>`);
   if (c && c.abil) c.abil.forEach(a => parts.push(`<span class="bad">${esc(BOSS_ABIL[a])}</span>`));
   if (def.done) {
     const d = [];

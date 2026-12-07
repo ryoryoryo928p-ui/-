@@ -914,6 +914,9 @@ const CUSTOMERS = {
   // 普通のお客さん
   kaishain: { kind: 'normal', patience: 5, snap: { hp: 1 }, name: '会社員', emoji: '🧑‍💼', need: 4, left: { hp: 1 }, say: '昼休み終わっちゃう…' },
   shufu: { kind: 'normal', patience: 6, snap: { hp: 1 }, name: 'カゴいっぱいの主婦', emoji: '🛒', need: 8, left: { hp: 1 }, say: '今日は特売日なのよ' },
+  // 酔っぱらい（バイトLv3〜）：お会計しても酔っているので、手間半分でもう一度列の最後に並び直す（2回目は帰る）
+  yopparai: { kind: 'normal', lv: 3, again: true, patience: 5, snap: { mental: 2 }, name: '酔っぱらい', emoji: '🍺', need: 5, left: { hp: 1 },
+    say: 'ういっく…まだ帰らないぞ〜', againSay: 'あれ〜？もう一回並んじゃった〜' },
   ojiisan: { kind: 'normal', patience: 7, snap: { mental: 3 }, name: '小銭で払うおじいさん', emoji: '👴', need: 6, left: { mental: 2 }, say: 'えーと、1円玉が…' },
   // クレーマー
   pointwasure: { kind: 'claim', patience: 4, snap: { hp: 1, mental: 3 }, name: 'ポイントカード忘れた人', emoji: '💳', need: 6, left: { hp: 1, mental: 3 }, say: '後から付けてよ！' },
@@ -999,11 +1002,11 @@ const isClaim = (c) => c && CUSTOMERS[c.id].kind === 'claim';
 const SHIFT = [
   { count: 4, pool: { obaachan: 3, gakusei: 2, kaishain: 4, shufu: 1, ojiisan: 1 } },
   { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 4, shufu: 2, ojiisan: 2, pointwasure: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 1, warikomi: 1, tenchouyobe: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, pointwasure: 1, warikomi: 1, tenchouyobe: 1 } },
   { rest: true },
-  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 2, warikomi: 1, tenchouyobe: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
-  { count: 6, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, pointwasure: 2, warikomi: 1, tenchouyobe: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
+  { count: 6, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 2, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
   { count: 4, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 1, pointwasure: 1 }, boss: 'boss' },
 ];
 
