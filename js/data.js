@@ -913,7 +913,60 @@ const CUSTOMERS = {
       { label: 'チラシの値段で粘る', left: { hp: 1, mental: 6 }, say: 'チラシと値段が違うでしょ！？' },
       { label: '長電話しながら会計', left: { hp: 2, mental: 4 }, say: '…あ、ちょっと待って今レジなの' },
     ] },
+  // ----- 10レベルごとに増える最終ボス（abil: 特殊能力） -----
+  // points: ほかのお客さんが会計するたびイライラ+1、キレてもイライラが残る / refund: カード3枚ごとに手間が3戻る
+  // inspect: カードを使うたびお会計率-1% / escort: 取り巻きを2人連れてくる
+  sennin:  { kind: 'boss', abil: ['points'], patience: 4, snap: { hp: 1, mental: 4 }, name: 'ポイントカード仙人', emoji: '🧙', need: 26,
+    moods: [
+      { label: 'ポイントの歴史を語る', left: { hp: 2, mental: 8 }, say: 'そもそもポイントというのはのう…' },
+      { label: '昔のカードを10枚出す', left: { hp: 4, mental: 4 }, say: 'このカードもまだ使えるはずじゃ' },
+      { label: '端数のポイントで払う', left: { hp: 3, mental: 6 }, say: 'あと3ポイント、きっちり使うぞい' },
+    ] },
+  henpin:  { kind: 'boss', abil: ['refund'], patience: 3, snap: { hp: 2, mental: 3 }, name: '返品の女王', emoji: '👸', need: 25,
+    moods: [
+      { label: 'レシートなしで返品', left: { hp: 3, mental: 6 }, say: 'レシート？そんなの捨てたわよ' },
+      { label: '食べかけを返品', left: { hp: 5, mental: 3 }, say: '半分食べたけど口に合わなかったの' },
+      { label: '先月の特売品を返品', left: { hp: 2, mental: 9 }, say: '先月の値段で返金しなさいよ' },
+    ] },
+  dashA:   { kind: 'boss', patience: 3, snap: { hp: 1, mental: 2 }, name: '開店ダッシュ軍団・特売係', emoji: '🏃‍♀️', need: 11, left: { hp: 2, mental: 3 }, say: '卵おひとり様1パック！？' },
+  dashB:   { kind: 'boss', patience: 3, snap: { hp: 1, mental: 2 }, name: '開店ダッシュ軍団・タイムセール係', emoji: '🏃‍♂️', need: 11, left: { hp: 2, mental: 3 }, say: 'まだ半額シール貼らないの！？' },
+  dashC:   { kind: 'boss', patience: 2, snap: { hp: 2, mental: 3 }, name: '開店ダッシュ軍団・団長', emoji: '🚩', need: 13, left: { hp: 3, mental: 4 }, say: '全員、レジに突撃ーっ！！' },
+  fukumen: { kind: 'boss', abil: ['inspect'], name: '謎の覆面調査員', emoji: '🕵️', need: 30, left: {}, say: '…（メモを取っている）' },
+  kaette:  { kind: 'boss', abil: 'random2', patience: 2, snap: { hp: 2, mental: 5 }, name: '帰ってきた伝説のクレーマー', emoji: '👺', need: 32,
+    moods: [
+      { label: '大声で怒鳴る', left: { hp: 5, mental: 3 }, say: '帰ってきたわよ！責任者を出しなさい！！' },
+      { label: 'ネチネチ説教', left: { hp: 2, mental: 11 }, say: 'あれから何も変わってないじゃない…' },
+      { label: '本社に直接乗りこむ', left: { hp: 4, mental: 7 }, say: '本社の住所、知ってるのよ？' },
+    ] },
+  // 下見（Lv10から5ターン目に来る）。その日の最終ボスの下見版
+  senninMid:  { kind: 'boss', mid: true, abil: ['points'], patience: 5, snap: { hp: 1, mental: 3 }, name: 'ポイントカード仙人（下見）', emoji: '🧙', need: 15,
+    moods: [{ label: 'ポイント倍デーを確認', left: { hp: 2, mental: 4 }, say: '今日は何倍の日じゃったかのう' }] },
+  henpinMid:  { kind: 'boss', mid: true, abil: ['refund'], patience: 3, snap: { hp: 1, mental: 3 }, name: '返品の女王（下見）', emoji: '👸', need: 13,
+    moods: [{ label: '返品の下調べ', left: { hp: 2, mental: 4 }, say: 'これ、返品できるのよね？' }] },
+  dashMid:    { kind: 'boss', mid: true, patience: 3, snap: { hp: 1, mental: 3 }, name: '開店ダッシュ軍団（偵察）', emoji: '🏃', need: 14, left: { hp: 2, mental: 4 }, say: '明日の特売は何時から？' },
+  fukumenMid: { kind: 'boss', mid: true, abil: ['inspect'], name: '謎の覆面調査員（下見）', emoji: '🕵️', need: 16, left: {}, say: '…（こっそり見ている）' },
+  kaetteMid:  { kind: 'boss', mid: true, abil: 'random1', patience: 3, snap: { hp: 1, mental: 4 }, name: '帰ってきた伝説のクレーマー（下見）', emoji: '👺', need: 18,
+    moods: [{ label: '店内を見回る', left: { hp: 2, mental: 5 }, say: 'ふーん、ちょっとは良くなったじゃない' }] },
+  // 取り巻き（帰ってきた伝説のクレーマーの能力）・通りすがり（Lv20からふつうの列にまぎれる弱い版）
+  torimaki:  { kind: 'claim', patience: 3, snap: { hp: 1, mental: 1 }, name: '伝説の取り巻き', emoji: '🕶️', need: 5, left: { hp: 1, mental: 2 }, say: 'うちのボスを待たせる気？' },
+  bossStray: { kind: 'claim', patience: 3, snap: { hp: 2, mental: 3 }, name: '伝説のクレーマー（通りすがり）', emoji: '😈', need: 12, left: { hp: 2, mental: 4 }, say: 'ついでに文句言っていくわね！' },
 };
+// 最終ボス：バイトレベルが上がると候補が増え、その日のボスはこの中からランダム
+const FINAL_BOSSES = [
+  { lv: 1,  ids: ['boss'],                   mid: 'bossMid',    name: '伝説のクレーマー',          emoji: '👹' },
+  { lv: 10, ids: ['sennin'],                 mid: 'senninMid',  name: 'ポイントカード仙人',        emoji: '🧙' },
+  { lv: 20, ids: ['henpin'],                 mid: 'henpinMid',  name: '返品の女王',                emoji: '👸' },
+  { lv: 30, ids: ['dashA', 'dashB', 'dashC'], mid: 'dashMid',   name: '開店ダッシュ軍団',          emoji: '🚩' },
+  { lv: 40, ids: ['fukumen'],                mid: 'fukumenMid', name: '謎の覆面調査員',            emoji: '🕵️' },
+  { lv: 50, ids: ['kaette'],                 mid: 'kaetteMid',  name: '帰ってきた伝説のクレーマー', emoji: '👺' },
+];
+const BOSS_ABIL = {
+  points:  '🎫 ほかの人が会計するたびイライラ+1・キレても少し残る',
+  refund:  '↩️ カード3枚ごとに「返品」して手間+3',
+  inspect: '📋 カードを使うたびお会計率-1%（怒らない）',
+  escort:  '🕶️ 取り巻きを2人連れてくる',
+};
+const STRAY_BOSS = { lv: 20, chance: 0.07 };   // Lv20から、ふつうのターンにたまに通りすがりの伝説のクレーマーがまぎれる
 const isBoss = (c) => c && CUSTOMERS[c.id].kind === 'boss';
 const isGood = (c) => c && CUSTOMERS[c.id].kind === 'good';
 const isClaim = (c) => c && CUSTOMERS[c.id].kind === 'claim';
@@ -1056,18 +1109,19 @@ const LV_PERKS = {
   4: ['🏪 お店に「みんなの小物」が増えた（🟫）'],
   6: ['🏪 お店に「みんなの小物」が増えた（🕯️）'],
   8: ['🏪 お店に「みんなの小物」が増えた（🧊）'],
-  10: ['🛒 お店に新しいアイテム「🍙おにぎり」'],
+  10: ['🛒 お店に新しいアイテム「🍙おにぎり」', '👹 最終ボスに「🧙ポイントカード仙人」が加わった'],
   18: ['🏠 部屋の家具・第2弾がお店に並んだ'],
-  20: ['🎒 持ち物を4つまで持てるように', '🛒 お店に新しいアイテム「🧊冷えピタ」'],
+  20: ['🎒 持ち物を4つまで持てるように', '🛒 お店に新しいアイテム「🧊冷えピタ」', '👹 最終ボスに「👸返品の女王」が加わった・ふつうの列に😈通りすがりの伝説のクレーマーがまぎれるように'],
   25: ['🎁 持ち込みアイテムを2つから選べるように'],
   26: ['🏠 部屋の家具・第2弾（その2）がお店に並んだ'],
-  30: ['🔄 引き直しがお客さん1人につき2回に'],
+  30: ['🔄 引き直しがお客さん1人につき2回に', '👹 最終ボスに「🚩開店ダッシュ軍団」が加わった'],
   35: ['🎒 持ち物を5つまで持てるように'],
   36: ['🏠 部屋の家具・第2弾（その3）がお店に並んだ'],
   38: ['🛒 お店に新しいアイテム「🎫ポイント5倍券」'],
+  40: ['👹 最終ボスに「🕵️謎の覆面調査員」が加わった'],
   45: ['⚠️ 「注意する」の成功率+15%'],
   48: ['🛒 お店に新しいアイテム「🍱幻の高級弁当」'],
-  50: ['👑 称号「伝説のレジ係」をゲット！'],
+  50: ['👑 称号「伝説のレジ係」をゲット！', '👹 最終ボスに「👺帰ってきた伝説のクレーマー」が加わった'],
 };
 
 // ----- 接客イベント -----
@@ -1080,7 +1134,7 @@ const EVENTS = {
     bossOnly: true,
     emoji: '👹', name: '伝説のクレーマー来店！', text: '「ちょっと！この店の責任者はどこ！？」…どうする？',
     choices: [
-      { label: '店長に任せる', desc: '伝説のクレーマーとは戦わない。そのかわり本日の評価が1段階ダウン',
+      { label: '店長に任せる', desc: '戦わない。そのかわり本日の評価が1段階ダウン',
         run: (g) => g.handOffBoss() },
       { label: '自分で対応する', desc: '手ごわいけど、さばけたら評価1段階アップ＋給料ボーナス＋レアカード1枚！',
         run: (g) => { g.stats.bossFight = true; } },

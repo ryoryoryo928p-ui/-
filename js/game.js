@@ -261,6 +261,8 @@ const G = {
     this.hand = []; this.discard = []; this.exhausted = [];
     this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0 };
     this.eventsSeen = [];
+    // 今日の最終ボス（バイトレベルで候補が増える）
+    this.bossIdx = FINAL_BOSSES.indexOf(pick(FINAL_BOSSES.filter(b => b.lv <= curLevel())));
     FX.banner(this.dayLabel(), this.bringChoice ? 'シフトスタート！ 持ち込みアイテムを選ぼう' : `シフトスタート！ 持ち込み：${BRING[this.bring].icon}${BRING[this.bring].name}`);
     this.turnIdx = 0;
     this.lastToilet = -99;
@@ -321,8 +323,11 @@ const G = {
       }
     }
     const midBoss = !t.boss && this.turnIdx === MID_BOSS_TURN && curLevel() >= MID_BOSS_LV;
-    if (t.boss) ids.push(t.boss);
-    if (midBoss) ids.push('bossMid');
+    const fb = this.finalBossDef();
+    if (t.boss) ids.push(...fb.ids);
+    if (midBoss) ids.push(fb.mid);
+    // Lv20〜：ふつうのターンに、たまに通りすがりの伝説のクレーマーがまぎれる
+    if (!t.boss && this.turnIdx > 0 && curLevel() >= STRAY_BOSS.lv && Math.random() < STRAY_BOSS.chance) ids.push('bossStray');
     const scale = (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * df.need;
     this.queue = ids.map((id, i) => {
       const need = Math.round(CUSTOMERS[id].need * scale);
@@ -338,10 +343,17 @@ const G = {
     }
     // 伝説のクレーマーは来るたびに行動が変わる
     this.queue.forEach(c => { const def = CUSTOMERS[c.id]; if (def.moods) c.mood = pick(def.moods); });
+    // ボスの特殊能力（帰ってきた伝説のクレーマーはランダム）
+    this.queue.forEach(c => {
+      const a = CUSTOMERS[c.id].abil;
+      if (!a) return;
+      c.abil = a === 'random2' ? shuffle(Object.keys(BOSS_ABIL)).slice(0, 2) : a === 'random1' ? shuffle(Object.keys(BOSS_ABIL)).slice(0, 1) : a.slice();
+    });
+    this.queue.filter(c => c.abil && c.abil.includes('escort')).forEach(() => { for (let i = 0; i < 2; i++) this.addCustomer('torimaki'); });
     this.stats.came += this.queue.length;
     this.enterAnim = true;
     Sound.play('turn');
-    FX.banner(`ターン ${this.turnIdx + 1}`, t.boss ? '伝説のクレーマーが来店…！' : midBoss ? '伝説のクレーマーが下見に来た…！' : `お客さんが ${this.queue.length}人 並んだ`);
+    FX.banner(`ターン ${this.turnIdx + 1}`, t.boss ? `${fb.name}が来店…！` : midBoss ? `${fb.name}が下見に来た…！` : `お客さんが ${this.queue.length}人 並んだ`);
     this.target = null;
     this.log = [];
     // シフトの最初に、キャラLvで増えたセリフを1つ
@@ -497,13 +509,17 @@ const G = {
     render();
   },
   // 伝説のクレーマーを店長に任せる
+  finalBossDef() { return FINAL_BOSSES[this.bossIdx || 0] || FINAL_BOSSES[0]; },
   handOffBoss() {
     const b = this.queue.find(c => isBoss(c) && !c.done);
     if (!b) return;
     const mid = CUSTOMERS[b.id].mid;
-    b.done = true;
-    b.handed = true;
-    this.stats.came--;
+    // 軍団は全員まとめて店長へ
+    this.queue.filter(c => isBoss(c) && !c.done && !!CUSTOMERS[c.id].mid === !!mid).forEach(c => {
+      c.done = true;
+      c.handed = true;
+      this.stats.came--;
+    });
     this.stats.bossSkips = (this.stats.bossSkips || 0) + 1;
     if (!mid) this.stats.bossSkipped = true;
     this.addLog('店長「ここは私が対応するよ」');
@@ -741,6 +757,7 @@ const G = {
       p.mental = Math.min(p.maxMental, p.mental + 1);
       floatText('player', '+1💗 推し！', 'heal');
     }
+    this.bossAbilityTick();
     // クレーマーは毎回、ほかのお客さんはカード2枚ごとにイライラ+1
     const every = CHARS[this.charId].irrEvery || IRR_EVERY;
     this.tickIrritation(this.playedThisTurn % every !== 0);
@@ -825,6 +842,27 @@ const G = {
     return IRR_EVERY * left - odd;
   },
   charm() { const c = this.charId && charmDef(this.charId); return c ? c.id : null; },
+  // ボスの能力：カードを1枚使うたびに
+  bossAbilityTick() {
+    for (const c of this.waiting()) {
+      if (!c.abil) continue;
+      const def = CUSTOMERS[c.id];
+      if (c.abil.includes('refund')) {
+        c.rc = (c.rc || 0) + 1;
+        if (c.rc % 3 === 0 && c.rest < c.need) {
+          const add = Math.min(3, c.need - c.rest);
+          c.rest += add;
+          floatText(`cust-${c.key}`, `↩️+${add}`, 'dmg');
+          this.addLog(`${def.name}「やっぱりこれ返品で！」手間+${add}`);
+        }
+      }
+      if (c.abil.includes('inspect')) {
+        this.stats.ratePenalty = (this.stats.ratePenalty || 0) + 1;
+        this.stats.inspect = (this.stats.inspect || 0) + 1;
+        floatText(`cust-${c.key}`, '📋-1%', 'dmg');
+      }
+    }
+  },
   tickIrritation(claimOnly = false) {
     const p = this.player;
     const isClaimer = c => ['claim', 'boss'].includes(CUSTOMERS[c.id].kind);
@@ -844,7 +882,7 @@ const G = {
       if (claimOnly && (!isClaimer(c) || (this.charm() === 'nafuda' && def.kind === 'claim'))) continue;
       c.irr = (c.irr || 0) + 1;
       if (c.irr < max) continue;
-      c.irr = 0;
+      c.irr = c.abil && c.abil.includes('points') ? 1 : 0;   // 仙人はキレても話が終わらない
       const snap = def.snap || {};
       // 割り込み客はキレると先頭に割り込む
       if (def.cut) {
@@ -926,8 +964,17 @@ const G = {
     if (def.kind === 'claim') this.stats.claimers++;
     if (CHARS[this.charId] && CHARS[this.charId].learner) this.learn(c, 1);
     if (['claim', 'boss'].includes(def.kind) && this.charm() === 'ame') { this.gainMental(3); this.addLog('🍬 飴ちゃんあげたら機嫌なおった（メンタル+3）'); }
-    if (c.id === 'boss') this.stats.boss = true;
-    if (c.id === 'bossMid') this.stats.bossMid = true;
+    if (def.kind === 'boss') {
+      if (def.mid) this.stats.bossMid = true;
+      else if (!this.queue.some(x => isBoss(x) && !x.done && !CUSTOMERS[x.id].mid)) this.stats.boss = true;   // 軍団は全員さばいたら
+    }
+    // ポイントカード仙人：ほかの人が会計するたびにイライラ
+    this.waiting().forEach(x => {
+      if (x === c || !x.abil || !x.abil.includes('points')) return;
+      const max = CUSTOMERS[x.id].patience || 99;
+      x.irr = Math.min(max - 1, (x.irr || 0) + 1);
+      floatText(`cust-${x.key}`, '🎫+1😤', 'dmg');
+    });
     if (def.done && def.done.money) {
       this.stats.bonus += def.done.money;
       this.addLog(`${def.name}「${def.doneSay}」 給料+${def.done.money}円`);
@@ -1055,8 +1102,9 @@ const G = {
       [`お会計 ${st.served}人`, st.served * WAGE.perServe],
       [`クレーマー対応 ${st.claimers}人`, st.claimers * WAGE.perClaimer],
     ];
-    if (st.bossMid) lines.push(['伝説のクレーマー（下見）撃退', WAGE.bossMid]);
-    if (st.boss) lines.push(['伝説のクレーマー撃退', WAGE.boss]);
+    const bn = this.finalBossDef().name;
+    if (st.bossMid) lines.push([`${bn}（下見）撃退`, WAGE.bossMid]);
+    if (st.boss) lines.push([`${bn}撃退`, WAGE.boss]);
     if (st.bonus) lines.push(['イベントボーナス', st.bonus]);
     if (WAGE.rankBonus[rank]) lines.push([`ランク${rank}ボーナス`, WAGE.rankBonus[rank]]);
     if (this.charm() === 'kakeibo') {
@@ -1096,7 +1144,8 @@ const G = {
     this.history.push({ day: this.day, rank, wage });
     const days = MODES[this.mode].days;
     this.result = { fainted, rate, rank, lines, wage, xp, beforeLv, afterLv, unlocked, bossReward, charBefore, charAfter,
-      bossNote: [st.bossMid ? '下見のクレーマーを撃退！評価1段階アップ' : '', st.boss ? '伝説のクレーマーを撃退！評価1段階アップ' : '',
+      bossNote: [st.bossMid ? '下見のボスを撃退！評価1段階アップ' : '', st.boss ? `${this.finalBossDef().name}を撃退！評価1段階アップ` : '',
+        st.inspect ? `覆面調査員のチェックでお会計率-${st.inspect}%` : '',
         st.bossSkips ? `店長に${st.bossSkips}回任せたので評価${st.bossSkips}段階ダウン` : ''].filter(Boolean).join('・'),
       weekOver: fainted || this.day >= days - 1, comment: fainted ? '体力の限界…早退しました' : RANKS.find(r => r.rank === rank).comment };
     this.screen = 'result';
@@ -1326,6 +1375,7 @@ function effectText(def, c) {
     parts.push(`<span class="bad">残すと ${l.join(' ')}</span>`);
   }
   if (def.cut) parts.push('<span class="bad">列に割り込む</span>');
+  if (c && c.abil) c.abil.forEach(a => parts.push(`<span class="bad">${esc(BOSS_ABIL[a])}</span>`));
   if (def.done) {
     const d = [];
     if (def.done.mental) { const ch = CHARS[G.charId] || {}; d.push(`💗+${ch.iiHalf ? Math.ceil(def.done.mental / 2) : ch.iiDouble ? def.done.mental * 2 : def.done.mental}`); }
@@ -1401,9 +1451,9 @@ function eventModal() {
   const ev = EVENTS[G.event];
   return `<div class="modal event"><div class="modal-in evbox">
     <div class="evtag">接客イベント</div>
-    <div class="evemoji">${ev.emoji}</div>
-    <h2>${esc(ev.name)}</h2>
-    <p>${esc(ev.text)}</p>
+    <div class="evemoji">${G.event === 'bossChoice' ? G.finalBossDef().emoji : ev.emoji}</div>
+    <h2>${esc(G.event === 'bossChoice' ? `${G.finalBossDef().name}来店！` : ev.name)}</h2>
+    <p>${esc(G.event === 'bossChoice' ? `${G.finalBossDef().name}がレジに並んだ…！どうする？` : ev.text)}</p>
     <div class="evchoices">${ev.choices.map((c, i) => `
       <button class="evbtn" onclick="G.chooseEvent(${i})"><b>${esc(c.label)}</b><small>${esc(c.desc)}</small>${c.givesItem && G.items.length >= itemSlots(curLevel()) ? '<small class="fullwarn">⚠️ 持ち物がいっぱい（もらうときに入れかえるか選べる）</small>' : ''}</button>`).join('')}</div>
   </div></div>`;
@@ -1491,7 +1541,7 @@ function muteBtn() {
 function shiftTrack() {
   return `<div class="track">${SHIFT.map((s, i) => {
     const st = i < G.turnIdx ? 'done' : i === G.turnIdx ? 'now' : '';
-    const icon = s.rest ? '☕' : s.boss ? '👹' : (i === MID_BOSS_TURN && curLevel() >= MID_BOSS_LV) ? '😤' : (i + 1);
+    const icon = s.rest ? '☕' : s.boss ? G.finalBossDef().emoji : (i === MID_BOSS_TURN && curLevel() >= MID_BOSS_LV) ? '😤' : (i + 1);
     return `<span class="tk ${st}">${icon}</span>`;
   }).join('')}</div>`;
 }
