@@ -204,3 +204,86 @@ h3 { font-size: 1em; margin-top: 18px; }
 .shopitem, .deckitem { width: 104px; }
 .shopitem .card, .deckitem .card { width: 100%; }
 @media (max-width: 480px) { .shopitem, .deckitem { width: 29%; } }
+
+/* =========================================================
+   演出
+   ========================================================= */
+#fx { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
+
+/* カードを引く：山札から手札へ */
+.card.drawn { animation: drawIn .38s cubic-bezier(.2, .8, .3, 1.2) both; animation-delay: calc(var(--d, 0) * 70ms); }
+@keyframes drawIn { from { opacity: 0; transform: translate(-60px, 40px) rotate(-18deg) scale(.6); } }
+
+/* お客さんの入場 */
+.cust.enter { animation: walkIn .45s ease-out both; animation-delay: calc(var(--i, 0) * 90ms); }
+@keyframes walkIn { from { opacity: 0; transform: translateX(60px); } }
+.cust.justpaid { animation: paidPop .5s ease-out; }
+@keyframes paidPop { 30% { transform: scale(1.12); background: #fff6c8; } }
+.cust.justleft { animation: leaveOut .5s ease-in; }
+@keyframes leaveOut { 0% { transform: translateX(0); } 20% { transform: translateX(-5px) rotate(-3deg); } 40% { transform: translateX(5px) rotate(3deg); } 100% { transform: translateX(0); } }
+.cust:not(.done):not(.hidden) .cemo { animation: idle 2.4s ease-in-out infinite; }
+@keyframes idle { 50% { transform: translateY(-3px); } }
+
+/* ターン開始などのバナー */
+.fx-banner { position: absolute; left: 0; right: 0; top: 34%; text-align: center; animation: bannerIn 1.4s ease both; }
+.fx-banner::before { content: ''; position: absolute; inset: -14px 0; background: linear-gradient(90deg, transparent, #2f8f5bee 15%, #2f8f5bee 85%, transparent); z-index: -1; }
+.bn-title { font-size: 2.2em; font-weight: bold; color: #fff; text-shadow: 0 3px 0 #1d6b41; }
+.bn-sub { color: #fff; font-weight: bold; }
+@keyframes bannerIn { 0% { opacity: 0; transform: translateX(-40%); } 18% { opacity: 1; transform: translateX(0); } 80% { opacity: 1; transform: translateX(0); } 100% { opacity: 0; transform: translateX(40%); } }
+
+/* スキルカードのカットイン */
+.fx-cutin { position: absolute; inset: 0; background: #b04fe833; animation: fade 1.1s both; }
+.ci-band { position: absolute; left: -10%; right: -10%; top: 38%; height: 110px; background: linear-gradient(90deg, #ff7eb6, #b04fe8 50%, #ffb347); transform: skewY(-6deg); display: flex; align-items: center; justify-content: center; gap: 14px; box-shadow: 0 6px 0 #0002; animation: ciBand 1.1s cubic-bezier(.2, .9, .2, 1) both; }
+.ci-emoji { font-size: 70px; transform: skewY(6deg); animation: ciEmoji 1.1s both; }
+.ci-name { font-size: 2em; font-weight: bold; color: #fff; text-shadow: 0 3px 0 #7a2aa8, 0 0 12px #fff8; transform: skewY(6deg); white-space: nowrap; }
+@keyframes ciBand { 0% { transform: skewY(-6deg) translateX(-110%); } 25%, 80% { transform: skewY(-6deg) translateX(0); } 100% { transform: skewY(-6deg) translateX(110%); } }
+@keyframes ciEmoji { 20% { transform: skewY(6deg) scale(1.3); } 40% { transform: skewY(6deg) scale(1); } }
+.ci-sparkles i { position: absolute; width: 10px; height: 10px; background: #fff; border-radius: 50%; box-shadow: 0 0 10px #fff; left: calc(8% * var(--n, 1)); top: 50%; animation: spark 1s ease-out both; }
+.ci-sparkles i:nth-child(1) { --n: 1; --y: -120px; } .ci-sparkles i:nth-child(2) { --n: 2; --y: 110px; } .ci-sparkles i:nth-child(3) { --n: 3; --y: -90px; }
+.ci-sparkles i:nth-child(4) { --n: 4; --y: 130px; } .ci-sparkles i:nth-child(5) { --n: 5; --y: -140px; } .ci-sparkles i:nth-child(6) { --n: 6; --y: 100px; }
+.ci-sparkles i:nth-child(7) { --n: 7; --y: -110px; } .ci-sparkles i:nth-child(8) { --n: 8; --y: 120px; } .ci-sparkles i:nth-child(9) { --n: 9; --y: -100px; }
+.ci-sparkles i:nth-child(10) { --n: 10; --y: 140px; } .ci-sparkles i:nth-child(11) { --n: 11; --y: -130px; } .ci-sparkles i:nth-child(12) { --n: 12; --y: 90px; }
+@keyframes spark { from { opacity: 0; transform: translateY(0) scale(.3); } 30% { opacity: 1; } to { opacity: 0; transform: translateY(var(--y)) scale(1.2); } }
+@keyframes fade { 0%, 100% { opacity: 0; } 15%, 85% { opacity: 1; } }
+
+/* シャッフル */
+.fx-shuffle { position: absolute; left: 50%; bottom: 30%; transform: translateX(-50%); text-align: center; animation: fade 1s both; }
+.sh-cards { position: relative; width: 60px; height: 80px; margin: 0 auto; }
+.sh-cards i { position: absolute; inset: 0; background: linear-gradient(135deg, #e8573f, #ff9a7a); border: 3px solid #fff; border-radius: 8px; box-shadow: 0 2px 6px #0003; animation: shCard 1s ease-in-out both; }
+.sh-cards i:nth-child(1) { --r: -30deg; --x: -50px; } .sh-cards i:nth-child(2) { --r: -18deg; --x: -30px; } .sh-cards i:nth-child(3) { --r: -6deg; --x: -10px; }
+.sh-cards i:nth-child(4) { --r: 6deg; --x: 10px; } .sh-cards i:nth-child(5) { --r: 18deg; --x: 30px; } .sh-cards i:nth-child(6) { --r: 30deg; --x: 50px; }
+@keyframes shCard { 40% { transform: translateX(var(--x)) rotate(var(--r)); } }
+.sh-text { margin-top: 8px; font-weight: bold; font-size: 1.3em; color: var(--accent); text-shadow: 0 2px 0 #fff; }
+
+/* 使ったカードが飛んでいく */
+.fx-fly { position: fixed; animation: flyUp .55s ease-in both; }
+.fx-fly .card { width: 100%; min-height: 0; }
+@keyframes flyUp { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-260px) scale(.5) rotate(8deg); opacity: 0; } }
+
+/* 吹き出し */
+.fx-bubble { position: fixed; transform: translate(-50%, -100%); background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 3px 10px; font-size: .8em; font-weight: bold; white-space: nowrap; animation: bubble 1.6s ease both; box-shadow: 0 2px 0 #0002; }
+.fx-bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--ink); }
+.fx-bubble.angry { background: #ffe1db; border-color: var(--accent); color: #a32c18; }
+.fx-bubble.angry::after { border-top-color: var(--accent); }
+.fx-bubble.happy { background: #fff0f6; border-color: var(--pink); color: #a3285e; }
+.fx-bubble.happy::after { border-top-color: var(--pink); }
+@keyframes bubble { 0% { opacity: 0; transform: translate(-50%, -80%) scale(.6); } 12% { opacity: 1; transform: translate(-50%, -100%) scale(1.05); } 20% { transform: translate(-50%, -100%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -120%); } }
+
+/* キラキラ */
+.fx-particle { position: fixed; font-size: 18px; animation: particle .8s ease-out both; }
+@keyframes particle { from { transform: translate(-50%, -50%) scale(.4); opacity: 1; } to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.1); opacity: 0; } }
+
+/* ダメージ */
+.fx-flash { position: absolute; inset: 0; background: #e8573f55; animation: fade .35s both; }
+#app.quake { animation: quake .3s; }
+@keyframes quake { 20% { transform: translate(-5px, 2px); } 40% { transform: translate(5px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(3px, 0); } }
+
+/* 評価のハンコ */
+.rank { animation: stamp .6s cubic-bezier(.2, 1.4, .4, 1) both .2s; }
+@keyframes stamp { from { opacity: 0; transform: scale(3) rotate(-15deg); } }
+
+.mute { background: #fff3; box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card.drawn, .cust.enter, .cust.justpaid, .cust.justleft, .cust .cemo, .rank, #app.quake { animation: none !important; }
+}

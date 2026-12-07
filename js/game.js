@@ -77,6 +77,7 @@ const G = {
     this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
     this.hand = []; this.discard = []; this.exhausted = [];
     this.stats = { served: 0, came: 0, claimers: 0, boss: false };
+    FX.banner(this.dayLabel(), 'シフトスタート！');
     this.turnIdx = 0;
     this.log = [];
     this.startTurn();
@@ -114,6 +115,9 @@ const G = {
       return { key: i, id, need, rest: need, done: false };
     });
     this.stats.came += this.queue.length;
+    this.enterAnim = true;
+    Sound.play('turn');
+    FX.banner(`ターン ${this.turnIdx + 1}`, t.boss ? '伝説のクレーマーが来店…！' : `お客さんが ${this.queue.length}人 並んだ`);
     this.target = null;
     this.log = [];
     this.draw(HAND_SIZE);
@@ -129,10 +133,15 @@ const G = {
         if (this.discard.length === 0) break;
         this.drawPile = shuffle(this.discard);
         this.discard = [];
+        FX.shuffle();
       }
-      this.hand.push(this.drawPile.pop());
+      const c = this.drawPile.pop();
+      this.justDrawn.add(c.uid);
+      this.hand.push(c);
     }
+    if (n > 0) Sound.play('draw');
   },
+  justDrawn: new Set(),
 
   waiting() { return this.queue.filter(c => !c.done); },
   front(n) { return this.waiting().slice(0, n); },
@@ -154,6 +163,9 @@ const G = {
     const d = CARDS[c.id];
     if (d.cost > this.player.mental) { toast('メンタルが足りない…'); return; }
     this.player.mental -= d.cost;
+    const el = document.querySelectorAll('.hand .card')[i];
+    FX.flyCard(el && el.getBoundingClientRect(), cardHTML(c.id));
+    Sound.play('play');
     this.hand.splice(i, 1);
     if (d.exhaust) this.exhausted.push(c);
     else if (d.type !== 'power') this.discard.push(c);
@@ -168,7 +180,10 @@ const G = {
     if (d.cost > this.player.mental) { toast('メンタルが足りない…'); return; }
     this.player.mental -= d.cost;
     this.skillUsed = true;
-    this.resolveCard(d);
+    this.busy = true;
+    render();
+    FX.cutin(CHARS[this.charId].emoji, d.name);
+    wait(950).then(() => { this.busy = false; this.resolveCard(d); });
   },
 
   resolveCard(d) {
@@ -201,6 +216,7 @@ const G = {
       c.rest -= take;
       total -= take;
       floatText(`cust-${c.key}`, `-${take}`, 'serve');
+      Sound.play('serve');
       if (c.rest <= 0) this.finish(c);
       if (!overflow) break;
       c = this.front(1)[0];
@@ -208,6 +224,9 @@ const G = {
   },
   finish(c) {
     c.done = true;
+    c.justPaid = true;
+    Sound.play('paid');
+    FX.burst(`cust-${c.key}`);
     this.stats.served++;
     const def = CUSTOMERS[c.id];
     if (c.id === 'claimer') this.stats.claimers++;
@@ -215,21 +234,25 @@ const G = {
     if (def.done && def.done.mental) {
       this.gainMental(def.done.mental);
       this.addLog(`${def.name}「${def.doneSay}」 メンタル+${def.done.mental}`);
+      FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
     } else {
+      FX.bubble(`cust-${c.key}`, pick(['ありがとう！', 'どうも〜', 'また来るね']), 'happy');
       this.addLog(`${def.name}のお会計完了！`);
     }
   },
-  addShield(n) { this.player.shield += n; floatText('player', `+${n}✋`, 'guard'); },
-  gainGuard(n) { this.player.guard += n; floatText('player', `+${n}🛡️`, 'guard'); },
+  addShield(n) { this.player.shield += n; floatText('player', `+${n}✋`, 'guard'); Sound.play('guard'); },
+  gainGuard(n) { this.player.guard += n; floatText('player', `+${n}🛡️`, 'guard'); Sound.play('guard'); },
   gainMental(n) {
     const p = this.player;
     p.mental = Math.min(p.maxMental, p.mental + n);
     floatText('player', `+${n}💗`, 'mental');
+    Sound.play('heal');
   },
   healHp(n) {
     const p = this.player;
     p.hp = Math.min(p.maxHp, p.hp + n);
     floatText('player', `+${n}💪`, 'heal');
+    Sound.play('heal');
   },
   addLog(t) { this.log.unshift(t); this.log = this.log.slice(0, 3); },
 
@@ -256,25 +279,30 @@ const G = {
       if (p.shield > 0 && (left.hp || left.mental)) {
         p.shield--;
         floatText('player', 'ちょっと待って！', 'guard');
+        FX.bubble(`cust-${c.key}`, 'しょうがないなぁ', 'happy');
+        Sound.play('guard');
         this.addLog(`${def.name}は待ってくれた`);
-        c.done = true; c.left = true;
+        c.done = true; c.left = true; c.justLeft = true;
         render();
         continue;
       }
+      FX.bubble(`cust-${c.key}`, def.say, left.hp || left.mental ? 'angry' : '');
       if (left.hp) {
         const blocked = Math.min(p.guard, left.hp);
         p.guard -= blocked;
         const dmg = left.hp - blocked;
         p.hp = Math.max(0, p.hp - dmg);
         floatText('player', dmg > 0 ? `-${dmg}💪` : 'ガード！', dmg > 0 ? 'dmg' : 'guard');
-        if (dmg > 0) shake('player');
+        if (dmg > 0) { shake('player'); FX.hit(); Sound.play('hurt'); } else Sound.play('guard');
       }
       if (left.mental) {
         p.mental = Math.max(0, p.mental - left.mental);
         floatText('player', `-${left.mental}💗`, 'dmg');
+        Sound.play('mental');
       }
       c.done = true;
       c.left = true;
+      c.justLeft = true;
       render();
       if (p.hp <= 0) {
         await wait(600);
@@ -328,6 +356,7 @@ const G = {
       weekOver: fainted || this.day >= days - 1, comment: fainted ? '体力の限界…早退しました' : RANKS.find(r => r.rank === rank).comment };
     this.screen = 'result';
     render();
+    Sound.play(rank === 'D' ? 'fail' : 'rank');
   },
   afterResult() {
     if (this.result.weekOver) {
@@ -359,6 +388,7 @@ const G = {
     if (this.money < it.price) { toast('お金が足りない…'); return; }
     this.money -= it.price;
     it.sold = true;
+    Sound.play('buy');
     this.deck.push(makeCard(it.id));
     render();
   },
@@ -399,6 +429,7 @@ const G = {
   },
   takeReward(id) {
     if (id) {
+      Sound.play('buy');
       const card = makeCard(id);
       this.deck.push(card);
       this.discard.push({ ...card });
@@ -509,7 +540,11 @@ function topbar() {
     <span>${G.dayLabel()} ${t}/${SHIFT.length}</span>
     ${MODES[G.mode].days > 1 ? `<span>💴${G.money}</span>` : ''}
     <button class="btn small" onclick="showDeck()">🃏${G.deck.length}</button>
+    ${muteBtn()}
   </div>`;
+}
+function muteBtn() {
+  return `<button class="btn small mute" onclick="Sound.toggle()" aria-label="音のオンオフ">${Sound.muted ? '🔇' : '🔊'}</button>`;
 }
 
 function shiftTrack() {
@@ -577,7 +612,9 @@ function render() {
       const def = CUSTOMERS[c.id];
       // 次のお客さんだけタイプが分かる。後ろの人は伏せておく
       const hidden = !c.done && c !== next;
-      const cls = [c.done ? (c.left ? 'gone' : 'paid') : '', tgt === c ? 'target' : '', hidden ? 'hidden' : '', !hidden && def.boss ? 'boss' : ''].join(' ');
+      const cls = [c.done ? (c.left ? 'gone' : 'paid') : '', tgt === c ? 'target' : '', hidden ? 'hidden' : '', !hidden && def.boss ? 'boss' : '',
+        G.enterAnim ? 'enter' : '', c.justPaid ? 'justpaid' : '', c.justLeft ? 'justleft' : ''].join(' ');
+      c.justPaid = false; c.justLeft = false;
       let body;
       if (c.done) {
         body = `<div class="cemo">${c.left ? '💨' : '🙆'}</div><div class="cn">${esc(def.name)}</div>
@@ -589,12 +626,17 @@ function render() {
         body = `<div class="cemo">${def.emoji}</div><div class="cn">${esc(def.name)}</div>
           ${bar(c.rest, c.need, 'need')}<div class="eff">${effectText(def)}</div>`;
       }
-      return `<div class="cust ${cls}" id="cust-${c.key}" onclick="G.tapCustomer(${c.key})">${c === next ? '<div class="nexttag">次のお客さん</div>' : ''}${body}</div>`;
+      return `<div class="cust ${cls}" id="cust-${c.key}" style="--i:${c.key}" onclick="G.tapCustomer(${c.key})">${c === next ? '<div class="nexttag">次のお客さん</div>' : ''}${body}</div>`;
     }).join('');
+    let drawnIdx = 0;
     const hand = G.hand.map((c, i) => {
       const d = CARDS[c.id];
-      return cardHTML(c.id, `onclick="G.tapCard(${i})"`, d.cost > p.mental ? 'unplayable' : '');
+      const drawn = G.justDrawn.has(c.uid);
+      const attrs = `onclick="G.tapCard(${i})"${drawn ? ` style="--d:${drawnIdx++}"` : ''}`;
+      return cardHTML(c.id, attrs, (d.cost > p.mental ? 'unplayable' : '') + (drawn ? ' drawn' : ''));
     }).join('');
+    G.justDrawn = new Set();
+    G.enterAnim = false;
     const ch = CHARS[G.charId];
     const sk = SKILL_CARDS[ch.skillCard];
     const skillCls = G.skillUsed ? 'used' : sk.cost > p.mental ? 'unplayable' : '';
@@ -684,7 +726,7 @@ function render() {
         <div class="price">${it.sold ? '売り切れ' : it.price.toLocaleString() + '円'}</div></div>`).join('');
     const deck = sh.removing ? `<p class="hint">外すカードをタップ</p><div class="choices">${G.deck.map(c => cardHTML(c.id, `onclick="G.shopRemove(${c.uid})"`, 'mini')).join('')}</div>` : '';
     root.innerHTML = `<div class="topbar"><span>🏪 スタッフ用ショップ</span><span>💴 ${G.money.toLocaleString()}円</span>
-      <button class="btn small" onclick="showDeck()">🃏${G.deck.length}</button></div>
+      <button class="btn small" onclick="showDeck()">🃏${G.deck.length}</button>${muteBtn()}</div>
       <div class="screen shop">
       <h2>給料でカードを買おう</h2>
       <p class="hint">次は ${DAY_NAMES[G.day + 1]}曜日のシフト。買ったカードはこの1週間ずっと使える</p>
