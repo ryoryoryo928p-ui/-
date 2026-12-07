@@ -263,14 +263,17 @@ const G = {
     this.eventsSeen = [];
     // 今日の最終ボス（バイトレベルで候補が増える）
     this.bossIdx = FINAL_BOSSES.indexOf(pick(FINAL_BOSSES.filter(b => b.lv <= curLevel())));
-    FX.banner(this.dayLabel(), this.bringChoice ? 'シフトスタート！ 持ち込みアイテムを選ぼう' : `シフトスタート！ 持ち込み：${BRING[this.bring].icon}${BRING[this.bring].name}`);
+    // たまに深夜シフト
+    this.night = Math.random() < NIGHT.chance;
+    FX.banner(this.night ? `${this.dayLabel()}（深夜）` : this.dayLabel(), this.night ? '深夜シフト！ 客は少ないけどクセが強い…' : this.bringChoice ? 'シフトスタート！ 持ち込みアイテムを選ぼう' : `シフトスタート！ 持ち込み：${BRING[this.bring].icon}${BRING[this.bring].name}`);
     this.turnIdx = 0;
     this.lastToilet = -99;
     this.log = [];
     this.startTurn();
   },
   dayLabel() {
-    return MODES[this.mode].days > 1 ? `${DAY_NAMES[this.day]}曜日` : '単発シフト';
+    const base = MODES[this.mode].days > 1 ? `${DAY_NAMES[this.day]}曜日` : '単発シフト';
+    return this.night ? `🌙${base}` : base;
   },
   // 今のバイトレベルで出るカード
   cardPool(rarity) {
@@ -312,8 +315,10 @@ const G = {
     for (const [id, w] of Object.entries(t.pool)) {
       if ((CUSTOMERS[id].lv || 1) > curLevel()) continue;   // まだ来ないお客さん
       pool[id] = CUSTOMERS[id].kind === 'claim' ? w * df.claim : w;
+      // 深夜シフト：クセの強いお客さんばかり
+      if (this.night) pool[id] *= id === 'yopparai' ? NIGHT.yopparai : (NIGHT.weight[CUSTOMERS[id].kind] || 1);
     }
-    const count = t.count + (!t.boss && this.turnIdx >= 4 ? df.extra : 0);
+    const count = Math.max(3, t.count + (!t.boss && this.turnIdx >= 4 ? df.extra : 0) - (this.night && !t.boss ? NIGHT.countMinus : 0));
     for (let i = 0; i < count; i++) ids.push(weighted(pool));
     // バイトLv5〜：後半の道中はクレーマー系が必ず混ざる（ふつうのお客さんと入れかえ）
     if (!t.boss) {
@@ -1154,6 +1159,10 @@ const G = {
       const sub = lines.reduce((s, [, v]) => s + v, 0);
       lines.push(['🧾 交通費の精算', Math.round(sub * 0.15)]);
     }
+    if (this.night && !fainted) {
+      const sub = lines.reduce((s, [, v]) => s + v, 0);
+      lines.push(['🌙 深夜手当', Math.round(sub * NIGHT.wage)]);
+    }
     const lvNow = curLevel();
     if (lvNow > 1) {
       const sub = lines.reduce((s, [, v]) => s + v, 0);
@@ -1164,7 +1173,7 @@ const G = {
     Save.data.coins = (Save.data.coins || 0) + wage;   // 所持金はずっと貯まる
     // 経験値
     const beforeLv = curLevel();
-    const xp = st.served + RANK_XP[rank];
+    const xp = Math.round((st.served + RANK_XP[rank]) * (this.night && !fainted ? NIGHT.xp : 1));
     Save.data.xp += xp;
     Save.fix();
     const charBefore = charLv(this.charId);
@@ -1638,6 +1647,7 @@ const Run = {
 };
 
 function render() {
+  document.body.classList.toggle('night', !!G.night && ['turn', 'reward', 'rest', 'result'].includes(G.screen));
   renderScreen();
   Run.autosave();
   if (typeof BGM !== 'undefined') BGM.update();

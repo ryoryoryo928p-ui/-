@@ -1082,6 +1082,8 @@ const LV_DIFF = {
   wageLate: 0.05,      // Lv16〜50は1レベルごとに+5%
   maxLv: 50,
 };
+// 深夜シフト：たまに来る。お客さんは少ないけどクセが強い人ばかり。乗り切ると給料・経験値が多め
+const NIGHT = { chance: 0.15, countMinus: 1, weight: { good: 0.3, normal: 0.6, claim: 2 }, yopparai: 4, wage: 0.5, xp: 1.3 };
 // 道中のきつさ（バイトLv5〜）：後半ターンに最低これだけクレーマー系が並ぶ。[ターン番号(0始まり)]: 人数
 // Lv4以下はなし。Lv5〜は6・7ターン目に1人ずつ、Lv12〜は5ターン目にも1人・7ターン目は2人
 function midClaimMin(lv, turnIdx) {

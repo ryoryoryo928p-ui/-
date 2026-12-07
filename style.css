@@ -518,3 +518,6 @@ h1.gold { color: #d49a00; text-shadow: 0 2px 0 #fff3b0, 0 4px 0 #a87400; }
 @keyframes superFlash { 0% { opacity: 0; } 12% { opacity: 1; } 60% { opacity: .9; } 100% { opacity: 0; } }
 .cust.cutin { animation: cutIn .45s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes cutIn { 0% { transform: translateY(-40px) scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
+/* 深夜シフト */
+body.night { background: #2b2f4a; background-image: repeating-linear-gradient(90deg, #30355a 0 40px, #2b2f4a 40px 80px); }
+body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.night .log, body.night .piles { color: #eef; }
