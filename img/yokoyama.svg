@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs><radialGradient id="aura" cx="50%" cy="50%" r="50%"><stop offset="60%" stop-color="#2b2d3a"/><stop offset="100%" stop-color="#d4a017"/></radialGradient></defs>
+  <circle cx="50" cy="50" r="50" fill="url(#aura)"/>
+  <!-- 稲妻 -->
+  <path d="M12 30 L20 30 L15 40 L22 40 L10 56 L14 44 L8 44 Z" fill="#f6d365"/>
+  <path d="M88 26 L80 26 L85 36 L78 36 L90 52 L86 40 L92 40 Z" fill="#f6d365"/>
+  <!-- からだ：黒シャツ＋金ふちのエプロン -->
+  <path d="M16 100 C18 80 32 72 50 72 C68 72 82 80 84 100 Z" fill="#1a1a1f"/>
+  <path d="M28 100 L30 80 C37 77 44 76 50 76 C56 76 63 77 70 80 L72 100 Z" fill="#2f8f5b" stroke="#d4a017" stroke-width="1.6"/>
+  <path d="M37 76 L35 70 M63 76 L65 70" stroke="#2f8f5b" stroke-width="4" stroke-linecap="round"/>
+  <!-- 名札（金） -->
+  <rect x="54" y="84" width="14" height="8" rx="1.5" fill="#f6d365" stroke="#a87400" stroke-width="1"/>
+  <path d="M58 88 L64 88" stroke="#a87400" stroke-width="1.4"/>
+  <!-- 首と顔 -->
+  <rect x="45" y="62" width="10" height="11" rx="4" fill="#d9a77f"/>
+  <ellipse cx="50" cy="46" rx="18.5" ry="21" fill="#e9bb93"/>
+  <!-- オールバックの髪（白髪まじり） -->
+  <path d="M31 42 C29 22 40 15 51 15 C63 15 71 22 69 42 C66 30 60 24 50 24 C40 24 34 30 31 42 Z" fill="#3a3a40"/>
+  <path d="M38 22 Q50 17 62 22 M36 27 Q50 21 64 27" fill="none" stroke="#9a9aa5" stroke-width="1.3"/>
+  <!-- 鋭いまゆと目 -->
+  <path d="M35 40 L46 42 M54 42 L65 40" stroke="#2a2a30" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M37 46 L45 46" stroke="#2b2b2b" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M55 46 L63 46" stroke="#2b2b2b" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="60" cy="46" r="1.2" fill="#f6d365"/>
+  <!-- 傷あと風のしわ・口 -->
+  <path d="M44 57 L56 57" stroke="#6a3a2c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M64 50 L66 55" stroke="#c98a6a" stroke-width="1.2"/>
+  <!-- 指サック -->
+  <circle cx="24" cy="92" r="3.5" fill="#f6d365" stroke="#a87400" stroke-width="1"/>
+</svg>
