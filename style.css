@@ -449,3 +449,4 @@ html, body { overflow-x: hidden; }
 .joined small { display: block; opacity: .75; font-size: .8em; }
 .jicon { width: 48px; height: 48px; font-size: 40px; border-radius: 50%; }
 .rtab.lockedtab { opacity: .5; cursor: default; padding: 3px 10px; } .rtabs { flex-wrap: wrap; }
+.fbst.learnt { color: var(--green); font-weight: bold; } .pw.learnbox { background: #e3f0e6; }

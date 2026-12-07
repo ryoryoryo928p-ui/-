@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="50" fill="#e3f0e6"/>
+  <!-- からだ：白シャツ＋緑のエプロン -->
+  <path d="M16 100 C18 79 32 71 50 71 C68 71 82 79 84 100 Z" fill="#fff"/>
+  <path d="M29 100 L31 79 C37 76 44 75 50 75 C56 75 63 76 69 79 L71 100 Z" fill="#2f8f5b"/>
+  <path d="M37 75 L35 69 M63 75 L65 69" stroke="#2f8f5b" stroke-width="4" stroke-linecap="round"/>
+  <path d="M43 71 L50 78 L57 71" fill="none" stroke="#ccc" stroke-width="2"/>
+  <!-- 名札（研修中） -->
+  <rect x="53" y="83" width="15" height="8" rx="1.5" fill="#fff" stroke="#c9a46a" stroke-width="1"/>
+  <rect x="55" y="85.5" width="11" height="2" rx="1" fill="#e8763c"/>
+  <!-- 首と顔 -->
+  <rect x="45" y="61" width="10" height="11" rx="4" fill="#b98663"/>
+  <ellipse cx="50" cy="45" rx="19" ry="21" fill="#c9946e"/>
+  <!-- きちんと分けた髪 -->
+  <path d="M31 44 C28 25 40 17 52 17 C65 17 73 26 70 44 C68 34 64 29 58 27 C50 30 40 30 34 33 C32 36 31 40 31 44 Z" fill="#1f1a17"/>
+  <path d="M58 27 C54 24 47 23 42 25" fill="none" stroke="#3a312b" stroke-width="1.4"/>
+  <!-- まゆ -->
+  <path d="M37 39 L46 38.5 M54 38.5 L63 39" stroke="#1f1a17" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- メガネ -->
+  <rect x="35" y="42" width="13" height="10" rx="3" fill="#ffffff55" stroke="#2b2b2b" stroke-width="1.8"/>
+  <rect x="52" y="42" width="13" height="10" rx="3" fill="#ffffff55" stroke="#2b2b2b" stroke-width="1.8"/>
+  <path d="M48 46 L52 46" stroke="#2b2b2b" stroke-width="1.8"/>
+  <!-- 目（まっすぐ） -->
+  <circle cx="41.5" cy="47" r="2.4" fill="#2b2b2b"/>
+  <circle cx="58.5" cy="47" r="2.4" fill="#2b2b2b"/>
+  <!-- 口（きりっと笑顔） -->
+  <path d="M44 57 Q50 61 56 57" fill="none" stroke="#7a3d2c" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- 胸ポケットのメモ帳とペン -->
+  <rect x="34" y="84" width="9" height="10" rx="1" fill="#7fc08f"/>
+  <path d="M41 80 L41 92" stroke="#3f7fe8" stroke-width="2" stroke-linecap="round"/>
+</svg>
