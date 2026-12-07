@@ -476,3 +476,14 @@ const CAUTION = {
     iwataya: { success: 1.0, ratePenalty: 3 },   // 言い方がきついので必ず成功、でもお会計率が3%下がる
   },
 };
+
+// ----- 持ち込みアイテム（シフト開始時にランダムで1つ。そのシフトの間ずっと効く） -----
+const BRING = {
+  suitou:   { icon: '🥤', name: '水筒',           desc: '休憩ターンの体力回復+2' },
+  fue:      { icon: '📯', name: '笛',             desc: '1シフト1回、並んでいる全員のイライラを0にする（ボタンで使う）' },
+  cream:    { icon: '🧴', name: 'ハンドクリーム', desc: 'メンタルの上限+5（満タンでスタート）' },
+  omamori:  { icon: '🧿', name: 'お守り',         desc: '体力が0になるとき、1回だけ1で踏みとどまる' },
+  memo2:    { icon: '📒', name: 'メモ帳',         desc: '列の2人目のお客さんのタイプも見える' },
+};
+const BRING_SUITOU_HP = 2;
+const BRING_CREAM_MENTAL = 5;

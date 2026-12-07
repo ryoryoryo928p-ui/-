@@ -340,3 +340,6 @@ img.cemoji { width: 60px; height: 60px; }
 @keyframes blink { 50% { opacity: .4; } }
 .btn.caution { background: #8a4fd1; box-shadow: 0 3px 0 #5e2fa0; display: flex; flex-direction: column; line-height: 1.2; padding: 6px 14px; }
 .btn.caution small { font-size: .7em; font-weight: normal; }
+.btn.fue { background: #2fa37a; box-shadow: 0 3px 0 #1d7556; display: flex; flex-direction: column; line-height: 1.2; padding: 6px 14px; }
+.btn.fue small { font-size: .7em; font-weight: normal; }
+.pw.charm { cursor: pointer; }
