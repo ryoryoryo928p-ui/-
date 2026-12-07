@@ -119,7 +119,7 @@ const CARDS = {
   kotsu: { char: 'hinata',
     name: 'クレーム対応のコツ', cost: 2, type: 'serve', rarity: 'common', lv: 5,
     text: '接客5\nクレーマーなら接客10',
-    play: (g, t) => { const c = t || g.front(1)[0]; g.serve(c, c && (isClaim(c) || c.id === 'boss') ? 10 : 5); },
+    play: (g, t) => { const c = t || g.front(1)[0]; g.serve(c, c && (isClaim(c) || isBoss(c)) ? 10 : 5); },
   },
 
   // ===== 大元さん（ベテランパート・安定型） =====
@@ -262,9 +262,57 @@ const CARDS = {
     text: '前から3人に接客4',
     play: (g) => g.front(3).forEach(c => g.serve(c, 4, false)),
   },
+
+  // ===== カーナくん（まじめな留学生・学習型） =====
+  teinei: { char: 'kana',
+    name: 'ていねいなお辞儀', cost: 1, type: 'serve', rarity: 'basic',
+    text: '接客3',
+    play: (g, t) => g.serve(t, 3),
+  },
+  yubisashi: { char: 'kana',
+    name: '指さし確認', cost: 1, type: 'guard', rarity: 'basic', dest: 'stay',
+    text: 'ガード+2\n次の接客+1',
+    play: (g) => { g.gainGuard(2); g.player.nextBonus += 1; },
+  },
+  benkyou: { char: 'kana',
+    name: '休憩中のお勉強', cost: 1, type: 'support', rarity: 'basic', dest: 'deck',
+    text: '先頭のお客さんの\nタイプを1つ覚える',
+    play: (g) => { const c = g.front(1)[0]; if (c) g.learn(c, 1); },
+  },
+  kokoroe: { char: 'kana',
+    name: '「かしこまりました」', cost: 1, type: 'serve', rarity: 'common', lv: 10,
+    text: '接客4',
+    play: (g, t) => g.serve(t, 4),
+  },
+  majimebukuro: { char: 'kana',
+    name: 'まじめな袋詰め', cost: 2, type: 'serve', rarity: 'common', lv: 10,
+    text: '前から2人に接客4',
+    play: (g) => g.front(2).forEach(c => g.serve(c, 4, false)),
+  },
+  fukushu: { char: 'kana',
+    name: 'ノートで復習', cost: 2, type: 'support', rarity: 'common', lv: 11, dest: 'gone',
+    text: '3タイプ全部を\n1つずつ覚える',
+    play: (g) => { ['good', 'normal', 'claim'].forEach(k => g.learnKind(k, 1)); },
+  },
+  zenbuoboeta: { char: 'kana',
+    name: '全部おぼえました！', cost: 2, type: 'serve', rarity: 'rare', lv: 12,
+    text: '接客(覚えたボーナス\nの合計×2)',
+    play: (g, t) => g.serve(t, g.learnTotal() * 2),
+  },
+  seishain: { char: 'kana',
+    name: '正社員登用試験', cost: 3, type: 'power', rarity: 'rare', lv: 12,
+    text: 'このシフト中ずっと\n接客カード+1',
+    play: (g) => { g.player.powers.plus = (g.player.powers.plus || 0) + 1; },
+  },
 };
 
 const SKILL_CARDS = {
+  keigo: {
+    name: 'おぼえたてのケイゴ', cost: 2, type: 'skill', rarity: 'skill',
+    text: '覚えたボーナスの合計\nだけ前から接客\n1ターンに1回',
+    canUse: (g) => g.learnTotal() > 0,
+    play: (g) => { g.addLog('カーナ「本日はご来店いただき、まことにありがとうございます！」'); g.serve(g.front(1)[0], g.learnTotal()); },
+  },
   nantoka: {
     name: 'なんとかなれ〜！', cost: 2, type: 'skill', rarity: 'skill',
     text: 'ランダムで1つ起きる\n・全員に接客4\n・メンタル全回復\n・ずっこけて全員の\nイライラ0\n1ターンに1回',
@@ -297,10 +345,10 @@ const SKILL_CARDS = {
     name: 'ベテラン接客', cost: 3, type: 'skill', rarity: 'skill',
     text: 'クレーマー1人を\nすぐにおとなしくさせる\n(大物には手間半分)\n1ターンに1回',
     // 使えるかどうか（クレーマーがいないと使えない）
-    canUse: (g) => g.waiting().some(c => isClaim(c) || c.id === 'boss'),
+    canUse: (g) => g.waiting().some(c => isClaim(c) || isBoss(c)),
     play: (g) => {
       const t = g.currentTarget();
-      const c = (t && isClaim(t)) ? t : g.waiting().find(x => isClaim(x)) || g.waiting().find(x => x.id === 'boss');
+      const c = (t && isClaim(t)) ? t : g.waiting().find(x => isClaim(x)) || g.waiting().find(x => isBoss(x));
       if (!c) return;
       if (isClaim(c)) { g.cardBonus = 0; g.serve(c, c.rest, false); }
       else { g.cardBonus = 0; g.serve(c, Math.ceil(c.rest / 2), false); }
@@ -351,6 +399,17 @@ const CHARS = {
     charm: { id: 'bansoukou', icon: '🩹', name: 'ばんそうこう', desc: 'ドジったときメンタル+2' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'awawa', 'awawa', 'ganbarimasu', 'sumimasen'],
   },
+  kana: {
+    name: 'カーナくん', emoji: '🙋‍♂️', icon: 'img/kana.svg', role: 'まじめな留学生バイト',
+    hp: 11, mental: 18,
+    unlockLv: 10,
+    learner: { max: 4 },
+    passive: '日本語勉強中：同じタイプのお客さん（いい客・普通・クレーマー）をお会計するたびに、そのタイプへの接客+1（シフト中ずっと、最大+4）',
+    desc: '日本に来て半年の留学生。覚えるのが早くて、シフト後半ほど頼もしくなる学習型！',
+    skillCard: 'keigo',
+    charm: { id: 'tangocho', icon: '📗', name: '単語帳', desc: 'シフト開始時、ランダムで1タイプのボーナスが+1から始まる' },
+    deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'teinei', 'teinei', 'yubisashi', 'benkyou'],
+  },
 };
 
 // ----- お客さん -----
@@ -384,7 +443,15 @@ const CUSTOMERS = {
       { label: 'ネチネチ説教', left: { hp: 1, mental: 10 }, say: 'だいたい最近の店員はねぇ…' },
       { label: '本社に電話する', left: { hp: 3, mental: 6 }, say: '本社に電話するわよ！！' },
     ] },
+  // バイトレベル10から、休憩明け（5ターン目）にも来る。最後より少し弱い
+  bossMid: { kind: 'boss', mid: true, patience: 3, snap: { hp: 1, mental: 4 }, name: '伝説のクレーマー（下見）', emoji: '😤', need: 16,
+    moods: [
+      { label: '品出しにケチをつける', left: { hp: 3, mental: 2 }, say: 'この棚、ぜんぜん揃ってないじゃない！' },
+      { label: 'チラシの値段で粘る', left: { hp: 1, mental: 6 }, say: 'チラシと値段が違うでしょ！？' },
+      { label: '長電話しながら会計', left: { hp: 2, mental: 4 }, say: '…あ、ちょっと待って今レジなの' },
+    ] },
 };
+const isBoss = (c) => c && CUSTOMERS[c.id].kind === 'boss';
 const isGood = (c) => c && CUSTOMERS[c.id].kind === 'good';
 const isClaim = (c) => c && CUSTOMERS[c.id].kind === 'claim';
 
@@ -432,6 +499,7 @@ const WAGE = {
   perServe: 100,     // お会計1人あたり
   perClaimer: 300,   // クレーマーをお会計できたら
   boss: 2000,        // 伝説のクレーマーをお会計できたら
+  bossMid: 1000,     // 5ターン目の伝説のクレーマー（下見）をお会計できたら
   rankBonus: { S: 2000, A: 1000, B: 500, C: 0, D: 0 },
 };
 // お会計率（%）でランクが決まる。伝説のクレーマーをさばくと1段階アップ、店長に任せると1段階ダウン
@@ -454,13 +522,15 @@ const SHOP = {
 // 経験値 = お会計人数 + ランクボーナス。上がるとカードが解放される
 const LEVEL_XP = [0, 30, 80, 150, 250, 400, 600, 850, 1150, 1500, 1900, 2350, 2850, 3400, 4000];
 // 今後加入する予定の店員（枠だけ表示）
-const FUTURE_CHARS = [10, 15];
+const FUTURE_CHARS = [15];
 // バイトレベルが上がるほどお客さんが手ごわくなる（そのぶん給料も増える）
+const MID_BOSS_LV = 10;    // このバイトレベルから伝説のクレーマーが1シフト2回来る
+const MID_BOSS_TURN = 4;   // 休憩明け（5ターン目）
 const LV_DIFF = {
-  need: 0.04,          // 1レベルごとに手間+4%
-  claimWeight: 0.15,   // 1レベルごとにクレーマー系の出やすさ+15%
+  need: 0.03,          // 1レベルごとに手間+3%
+  claimWeight: 0.1,    // 1レベルごとにクレーマー系の出やすさ+10%
   maxLv: 10,           // 難しさが上がるのはこのレベルまで（給料はその先も増える）
-  extraEvery: 4,       // 4レベルごとに後半ターン（5〜7）のお客さん+1
+  extraEvery: 5,       // 5レベルごとに後半ターン（5〜7）のお客さん+1
   wage: 0.1,           // 1レベルごとに給料+10%
 };
 const RANK_XP = { S: 30, A: 20, B: 10, C: 5, D: 0 };
@@ -608,6 +678,15 @@ const FURNITURE = {
       s_kusu:   { icon: '🪅', name: 'くす玉', desc: '大成功の確率+5%', fx: { crit: 0.05 }, price: 6000, pos: [34, 18] },
     },
   },
+  kana: {
+    wall: '#e3f0e6', floor: '#bba58a',
+    items: {
+      k_map:  { icon: '🗾', name: '日本地図のポスター', desc: 'メンタル最大+2', fx: { maxMental: 2 }, price: 4000, pos: [30, 20] },
+      k_rice: { icon: '🍚', name: '炊飯器', desc: '体力最大+1', fx: { maxHp: 1 }, price: 4000, pos: [80, 60] },
+      k_tv:   { icon: '📺', name: '日本のドラマ録画', desc: '覚えられるボーナスの上限+1', fx: { learnMax: 1 }, price: 5500, pos: [18, 56] },
+      k_koi:  { icon: '🎏', name: 'こいのぼり', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 7000, pos: [62, 22] },
+    },
+  },
 };
 // 持ち込みアイテムのうち、最初から使えるもの。残りはお店で解禁
 const BRING_START = ['suitou', 'cream', 'memo2'];
@@ -627,11 +706,15 @@ const CHARM_ALT = {
     { id: 'clover', icon: '🍀', name: '四つ葉のクローバー', desc: '大成功の確率+10%', price: 4000, lv: 3 },
     { id: 'ichigomilk', icon: '🍓', name: 'いちごミルク', desc: 'ドジってもイライラが増えない', price: 5000, lv: 5 },
   ],
+  kana: [
+    { id: 'denshijisho', icon: '📟', name: '電子辞書', desc: '覚えられるボーナスの上限+2', price: 7000, lv: 11 },
+    { id: 'tegami', icon: '✉️', name: '家族からの手紙', desc: 'メンタル最大+4', price: 6000, lv: 12 },
+  ],
   iwataya: [
     { id: 'cap',    icon: '🧢', name: 'まぶかなキャップ', desc: '毎ターン、キレたお客さんを1回だけ防ぐ', price: 4000, lv: 3 },
     { id: 'enedori', icon: '🥫', name: 'エナドリ', desc: 'ターン終了時のメンタル回復+2。でも体力最大-1', price: 5000, lv: 5 },
   ],
 };
 // 家具・持ち込みアイテムの解禁バイトレベル
-const FURN_LV = { s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
+const FURN_LV = { k_map: 10, k_rice: 10, k_tv: 11, k_koi: 12, s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
 const BRING_LV = { fue: 2, omamori: 4 };

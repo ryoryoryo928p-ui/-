@@ -24,7 +24,7 @@ const BGM = {
     if (G.event) return 'trouble';
     if (G.screen === 'turn') {
       const w = G.waiting();
-      if (w.some(c => c.id === 'boss')) return 'trouble';
+      if (w.some(c => CUSTOMERS[c.id].kind === 'boss')) return 'trouble';
       if (w[0] && CUSTOMERS[w[0].id].kind === 'claim') return 'trouble';
     }
     return 'normal';
