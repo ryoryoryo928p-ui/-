@@ -37,6 +37,59 @@ const Save = {
 };
 Save.load();
 Save.fix();
+// ===== セーブコード（データの引っ越し・バックアップ用） =====
+const SaveCode = {
+  make() {
+    const json = JSON.stringify(Save.data);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return 'SEKKYAKU1-' + btoa(bin);
+  },
+  read(code) {
+    const t = String(code || '').trim().replace(/\s+/g, '');
+    if (!t.startsWith('SEKKYAKU1-')) return null;
+    try {
+      const bin = atob(t.slice(10));
+      const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+      const d = JSON.parse(new TextDecoder().decode(bytes));
+      if (!d || typeof d !== 'object' || typeof d.xp !== 'number') return null;
+      return d;
+    } catch (e) { return null; }
+  },
+  async copy() {
+    const ta = document.getElementById('savecode-out');
+    if (!ta) return;
+    try { await navigator.clipboard.writeText(ta.value); toast('📋 コピーしたよ'); }
+    catch (e) { ta.focus(); ta.select(); toast('選択したので長押しでコピーしてね'); }
+  },
+  load() {
+    const ta = document.getElementById('savecode-in');
+    const d = this.read(ta && ta.value);
+    if (!d) { toast('⚠️ セーブコードが読めなかった…'); return; }
+    Save.data = { xp: 0, plays: 0, best: null, coins: 0, furn: [], bring: [], charms: [], charmSel: {}, ...d };
+    Save.fix();
+    Save.store();
+    G.saveModal = false;
+    toast(`✅ 読みこんだ！バイトLv${curLevel()}・${(Save.data.coins || 0).toLocaleString()}円`);
+    render();
+  },
+  modal() {
+    if (!G.saveModal) return '';
+    return `<div class="modal" onclick="if (event.target === this) { G.saveModal = false; render(); }"><div class="modal-in savebox">
+      <h3>💾 セーブコード</h3>
+      <p class="hint">このページはブラウザによってはデータが消えちゃうことがあるよ。<br>やめる前にコードをコピーしてメモに貼っておけば、次に開いたとき「読みこむ」で続きから遊べる。</p>
+      <b>いまのデータ（バイトLv${curLevel()}・${(Save.data.coins || 0).toLocaleString()}円）</b>
+      <textarea id="savecode-out" readonly rows="3" onclick="this.select()">${this.make()}</textarea>
+      <button class="btn" onclick="SaveCode.copy()">📋 コピー</button>
+      <hr>
+      <b>コードを読みこむ</b>
+      <textarea id="savecode-in" rows="3" placeholder="ここにセーブコードを貼りつけ"></textarea>
+      <button class="btn" onclick="SaveCode.load()">📥 読みこむ（いまのデータは上書き）</button>
+      <button class="btn ghost" onclick="G.saveModal = false; render()">とじる</button>
+    </div></div>`;
+  },
+};
 // 家具の効果をまとめる
 function furnFx(charId) {
   Save.fix();
@@ -1221,8 +1274,8 @@ function renderScreen() {
           <button class="modebtn room" onclick="G.roomChar = G.roomChar || 'hinata'; G.screen='room'; render()"><b>🏠 部屋</b></button>
           <button class="modebtn store" onclick="G.screen='store'; render()"><b>🏪 お店</b></button>
         </div>
-        <button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button>
-      </div>`;
+        <div class="titlesub"><button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button><button class="btn ghost small howtobtn" onclick="G.saveModal = true; render()">💾 セーブコード</button></div>
+      </div>${SaveCode.modal()}`;
     return;
   }
 
