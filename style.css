@@ -445,3 +445,7 @@ img.cemoji { width: 60px; height: 60px; }
 .cost.down { background: #c9f0d8; border-color: var(--green); }
 .coinline { font-weight: bold; margin: 6px 0; } .coinline small { font-weight: normal; opacity: .7; }
 html, body { overflow-x: hidden; }
+.joined { display: flex; align-items: center; gap: 10px; text-align: left; background: linear-gradient(#fff7e0, #ffe9b8); border: 2px solid #f0c27a; border-radius: 14px; padding: 8px 12px; margin: 10px auto; max-width: 420px; animation: paidPop .6s ease-out; }
+.joined small { display: block; opacity: .75; font-size: .8em; }
+.jicon { width: 48px; height: 48px; font-size: 40px; border-radius: 50%; }
+.rtab.lockedtab { opacity: .5; cursor: default; padding: 3px 10px; } .rtabs { flex-wrap: wrap; }
