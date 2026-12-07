@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="50" fill="#fff1d6"/>
+  <!-- からだ：白シャツ＋緑のエプロン -->
+  <path d="M18 100 C20 80 33 72 50 72 C67 72 80 80 82 100 Z" fill="#fff"/>
+  <path d="M30 100 L32 80 C38 77 44 76 50 76 C56 76 62 77 68 80 L70 100 Z" fill="#2f8f5b"/>
+  <path d="M38 76 L36 70 M62 76 L64 70" stroke="#2f8f5b" stroke-width="4" stroke-linecap="round"/>
+  <!-- 若葉マークの名札 -->
+  <rect x="53" y="83" width="14" height="8" rx="1.5" fill="#fff" stroke="#c9a46a" stroke-width="1"/>
+  <path d="M56 85 L56 89.5 L58.5 91 L58.5 86.5 Z" fill="#f2c200"/>
+  <path d="M61 85 L61 89.5 L58.5 91 L58.5 86.5 Z" fill="#2fa35b"/>
+  <!-- 首と顔 -->
+  <rect x="45" y="62" width="10" height="11" rx="4" fill="#efc9a6"/>
+  <ellipse cx="50" cy="47" rx="19" ry="20" fill="#f7d9bd"/>
+  <!-- 茶色のボブ -->
+  <path d="M29 52 C25 28 38 18 51 18 C65 18 76 28 71 52 C70 44 67 38 63 34 C56 38 44 39 36 34 C32 39 30 45 29 52 Z" fill="#8a5a3a"/>
+  <path d="M29 52 C28 58 29 62 31 64 L33 50 Z M71 52 C72 58 71 62 69 64 L67 50 Z" fill="#8a5a3a"/>
+  <!-- アホ毛 -->
+  <path d="M51 18 C52 11 58 10 57 15" fill="none" stroke="#8a5a3a" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- ヘアピン -->
+  <rect x="35" y="33" width="9" height="3" rx="1.5" fill="#ff7aa8" transform="rotate(-20 39 34)"/>
+  <!-- 困り眉 -->
+  <path d="M37 41 L45 43 M55 43 L63 41" stroke="#6b4428" stroke-width="2" stroke-linecap="round"/>
+  <!-- 大きな目 -->
+  <ellipse cx="42" cy="49" rx="3.6" ry="4.4" fill="#2b2b2b"/>
+  <ellipse cx="58" cy="49" rx="3.6" ry="4.4" fill="#2b2b2b"/>
+  <circle cx="43.2" cy="47.6" r="1.3" fill="#fff"/>
+  <circle cx="59.2" cy="47.6" r="1.3" fill="#fff"/>
+  <!-- ほっぺ -->
+  <ellipse cx="36" cy="56" rx="4" ry="2.4" fill="#ffaaa0" opacity=".7"/>
+  <ellipse cx="64" cy="56" rx="4" ry="2.4" fill="#ffaaa0" opacity=".7"/>
+  <!-- 口（あわわ） -->
+  <ellipse cx="50" cy="59" rx="3" ry="2.4" fill="#b54a3a"/>
+  <!-- おでこのばんそうこう -->
+  <g transform="rotate(-15 60 36)">
+    <rect x="53" y="33.5" width="14" height="5" rx="2.5" fill="#f2c79a" stroke="#d9a877" stroke-width=".8"/>
+    <rect x="58" y="33.5" width="4" height="5" fill="#e7b688"/>
+  </g>
+  <!-- 汗 -->
+  <path d="M72 42 Q75 47 72 49 Q69 47 72 42 Z" fill="#8cc6ff"/>
+</svg>
