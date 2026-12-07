@@ -321,6 +321,7 @@ const CHARS = {
   oomoto: {
     name: '大元さん', emoji: '👵', icon: 'img/oomoto.svg', role: 'ベテランパート',
     hp: 7, mental: 25,
+    unlockLv: 5,
     servePlus: 1,
     passive: '接客上手：接客カードの効果がいつも+1',
     desc: '長年の経験で落ち着いてさばく安定型。歳のせいで体力は少なめ、でもメンタルは強い！',
@@ -451,11 +452,14 @@ const SHOP = {
 
 // ----- バイトレベル（ブラウザに保存される） -----
 // 経験値 = お会計人数 + ランクボーナス。上がるとカードが解放される
-const LEVEL_XP = [0, 30, 80, 150, 250, 400, 600];
+const LEVEL_XP = [0, 30, 80, 150, 250, 400, 600, 850, 1150, 1500, 1900, 2350, 2850, 3400, 4000];
+// 今後加入する予定の店員（枠だけ表示）
+const FUTURE_CHARS = [10, 15];
 // バイトレベルが上がるほどお客さんが手ごわくなる（そのぶん給料も増える）
 const LV_DIFF = {
   need: 0.04,          // 1レベルごとに手間+4%
   claimWeight: 0.15,   // 1レベルごとにクレーマー系の出やすさ+15%
+  maxLv: 10,           // 難しさが上がるのはこのレベルまで（給料はその先も増える）
   extraEvery: 4,       // 4レベルごとに後半ターン（5〜7）のお客さん+1
   wage: 0.1,           // 1レベルごとに給料+10%
 };
@@ -616,8 +620,8 @@ const CHARM_ALT = {
     { id: 'lip',    icon: '💄', name: '色つきリップ', desc: 'いいお客さんからのメンタル回復+2', price: 5000, lv: 5 },
   ],
   oomoto: [
-    { id: 'ame',     icon: '🍬', name: '飴ちゃん', desc: 'クレーマーをお会計するとメンタル+3', price: 4000, lv: 3 },
-    { id: 'kakeibo', icon: '📔', name: '家計簿', desc: 'シフトの給料+15%', price: 5000, lv: 5 },
+    { id: 'ame',     icon: '🍬', name: '飴ちゃん', desc: 'クレーマーをお会計するとメンタル+3', price: 4000, lv: 5 },
+    { id: 'kakeibo', icon: '📔', name: '家計簿', desc: 'シフトの給料+15%', price: 5000, lv: 6 },
   ],
   ishimachi: [
     { id: 'clover', icon: '🍀', name: '四つ葉のクローバー', desc: '大成功の確率+10%', price: 4000, lv: 3 },
@@ -629,5 +633,5 @@ const CHARM_ALT = {
   ],
 };
 // 家具・持ち込みアイテムの解禁バイトレベル
-const FURN_LV = { s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 1, o_glasses: 1, o_massage: 2, o_kyusu: 4, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
+const FURN_LV = { s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
 const BRING_LV = { fue: 2, omamori: 4 };
