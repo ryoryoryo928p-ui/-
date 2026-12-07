@@ -333,14 +333,14 @@ const G = {
       const need = Math.round(CUSTOMERS[id].need * scale);
       return { key: i, id, need, rest: need, done: false };
     });
-    // 割り込み客は先頭に割り込む
-    const cutIdx = this.queue.findIndex(c => CUSTOMERS[c.id].cut);
-    if (cutIdx > 0) {
-      const [cut] = this.queue.splice(cutIdx, 1);
-      this.queue.unshift(cut);
-      this.queue.forEach((c, i) => { c.key = i; });
-      this.cutLog = true;
-    }
+    // 割り込み客は最初は並んでいない。カードを1〜3枚使ったころに、急に先頭へ割り込んでくる
+    this.pendingCuts = [];
+    this.queue = this.queue.filter(c => {
+      if (!CUSTOMERS[c.id].cut) return true;
+      this.pendingCuts.push({ c, at: rand(1, 3) });
+      return false;
+    });
+    this.queue.forEach((c, i) => { c.key = i; });
     // 伝説のクレーマーは来るたびに行動が変わる
     this.queue.forEach(c => { const def = CUSTOMERS[c.id]; if (def.moods) c.mood = pick(def.moods); });
     // ボスの特殊能力（帰ってきた伝説のクレーマーはランダム）
@@ -358,8 +358,7 @@ const G = {
     this.log = [];
     // シフトの最初に、キャラLvで増えたセリフを1つ
     if (this.turnIdx === 0 && CHAR_LINES[this.charId]) this.addLog(`${CHARS[this.charId].name}「${pick(CHAR_LINES[this.charId].slice(0, charLv(this.charId)))}」`);
-    if (this.cutLog) { this.addLog('割り込み客「急いでるんで先いい？」 列の先頭に割り込んだ！'); this.cutLog = false; }
-    if (this.queue.some(c => CUSTOMERS[c.id].cut)) Hint.show('cut');
+    if (this.pendingCuts.length) Hint.show('cut');
     this.extraOffer = (this.player.powers.offer || 0) + (this.turnIdx === 0 && this.charm() === 'helpmemo' ? 1 : 0);
     this.dealOffer();
     this.busy = false;
@@ -766,6 +765,7 @@ const G = {
       floatText('player', '+1💗 推し！', 'heal');
     }
     this.bossAbilityTick();
+    this.checkCutIns();
     // クレーマーは毎回、ほかのお客さんはカード2枚ごとにイライラ+1
     const every = CHARS[this.charId].irrEvery || IRR_EVERY;
     this.tickIrritation(this.playedThisTurn % every !== 0);
@@ -850,6 +850,25 @@ const G = {
     return IRR_EVERY * left - odd;
   },
   charm() { const c = this.charId && charmDef(this.charId); return c ? c.id : null; },
+  // 割り込み客の登場（カードを決まった枚数使ったら、先頭に割り込む）
+  checkCutIns() {
+    if (!this.pendingCuts || !this.pendingCuts.length) return;
+    const now = this.pendingCuts.filter(x => this.playedThisTurn >= x.at);
+    if (!now.length) return;
+    this.pendingCuts = this.pendingCuts.filter(x => !now.includes(x));
+    for (const { c } of now) {
+      c.key = Math.max(-1, ...this.queue.map(x => x.key)) + 1;
+      const front = this.front(1)[0];
+      const i = front ? this.queue.indexOf(front) : this.queue.length;
+      this.queue.splice(i, 0, c);
+      this.stats.came++;
+      const def = CUSTOMERS[c.id];
+      this.addLog(`${def.emoji}${def.name}「${def.say}」 いきなり先頭に割り込んできた！`);
+      c.justCut = true;
+      FX.bubble(`cust-${c.key}`, def.say, 'angry');
+      Sound.play('hurt');
+    }
+  },
   // ボスの能力：カードを1枚使うたびに
   bossAbilityTick() {
     for (const c of this.waiting()) {
@@ -1320,7 +1339,7 @@ function shake(targetId) {
 const HINTS = {
   skill: '必殺を使ってもターンは終わらないよ。そのままカードを続けて使える（必殺は1ターン1回）',
   refill: 'カードを1枚使うと、残りの手札は捨て札へ。山札から新しい3枚が自動で配られるよ（「手札に残る」カードは残る）',
-  cut: '🏃割り込み客は、来たらすぐ列の先頭に入ってくる。イライラが満タンになった時も先頭に割り込むよ',
+  cut: '🏃このターンは割り込み客がいる！最初は並んでいないけど、カードを何枚か使うと急に先頭に割り込んでくるよ',
   shield: '✋ふせぐは、お客さんがキレた時か、ターン終了で文句を言って帰る時に1回ずつ使われる。使わなくても次のターンには消えるよ',
 };
 const Hint = {
@@ -1808,8 +1827,8 @@ function renderScreen() {
       // 次のお客さんだけタイプが分かる。後ろの人は伏せておく
       const hidden = !c.done && c !== next && c !== next2 && G.charm() !== 'incom';
       const cls = [c.done ? (c.left ? 'gone' : 'paid') : '', tgt === c ? 'target' : '', hidden ? 'hidden' : '', !hidden && def.kind === 'boss' ? 'boss' : '',
-        G.enterAnim ? 'enter' : '', c.justPaid ? 'justpaid' : '', c.justLeft ? 'justleft' : '', c.justSnapped ? 'justleft' : ''].join(' ');
-      c.justPaid = false; c.justLeft = false; c.justSnapped = false;
+        G.enterAnim ? 'enter' : '', c.justPaid ? 'justpaid' : '', c.justLeft ? 'justleft' : '', c.justSnapped ? 'justleft' : '', c.justCut ? 'cutin' : ''].join(' ');
+      c.justPaid = false; c.justLeft = false; c.justSnapped = false; c.justCut = false;
       const isFront = c === next;
       let body;
       if (c.done) {
