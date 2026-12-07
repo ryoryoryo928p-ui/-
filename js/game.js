@@ -309,6 +309,7 @@ const G = {
     p.nextBonus = 0;
     this.skillUsed = false;
     this.turnCostUp = 0;
+    this.nextCostUp = 0;
     this.blackout = false;
     this.stallActive = (this.stall || 0) > 0;
     if (this.stallActive) this.stall--;
@@ -337,6 +338,10 @@ const G = {
         ids[i] = weighted(claimPool); need--;
       }
     }
+    // 部活帰りの中学生集団は3人で並ぶ
+    const grouped = [];
+    ids.forEach(id => { const n = CUSTOMERS[id].group || 1; for (let i = 0; i < n; i++) grouped.push(id); });
+    ids.length = 0; ids.push(...grouped);
     const midBoss = !t.boss && this.turnIdx === MID_BOSS_TURN && curLevel() >= MID_BOSS_LV;
     const fb = this.finalBossDef();
     if (t.boss) ids.push(...fb.ids);
@@ -348,6 +353,8 @@ const G = {
       const need = Math.round(CUSTOMERS[id].need * scale);
       return { key: i, id, need, rest: need, done: false };
     });
+    // 集団は並び順に3人ずつ同じグループ
+    { let gi = 0, n = 0; this.queue.forEach(c => { const g = CUSTOMERS[c.id].group; if (!g) return; c.grp = `${this.turnIdx}-${gi}`; if (++n % g === 0) gi++; }); }
     // 割り込み客は最初は並んでいない。カードを1〜3枚使ったころに、急に先頭へ割り込んでくる
     this.pendingCuts = [];
     this.queue = this.queue.filter(c => {
@@ -692,7 +699,7 @@ const G = {
   // カードの実際のコスト（下国さん：毎ターン最初の2枚はコスト-1）
   cardCost(d) {
     const ch = CHARS[this.charId];
-    const up = this.turnCostUp || 0;   // レジ故障・停電
+    const up = (this.turnCostUp || 0) + (this.nextCostUp || 0);   // レジ故障・停電・お弁当の温め
     if (ch && ch.smart && this.playedThisTurn < (this.charm() === 'yobimegane' ? 3 : 2)) return Math.max(0, d.cost - 1) + up;
     return d.cost + up;
   },
@@ -755,6 +762,7 @@ const G = {
       const r = Math.random();
       luck = r < doji ? 'doji' : r < doji + sup ? 'super' : r < doji + sup + crit ? 'crit' : null;
     }
+    if (card) this.nextCostUp = 0;
     if (card && isServe && this.stallActive) { luck = 'stall'; this.stallActive = false; }
     if (luck === 'stall') {
       floatText('player', 'レジが止まってる…', 'dmg');
@@ -910,6 +918,16 @@ const G = {
   },
   // ボスの能力：カードを1枚使うたびに
   bossAbilityTick() {
+    // 子連れママ：子どもがたまにお菓子を追加（1人2回まで）
+    for (const c of this.waiting()) {
+      const def = CUSTOMERS[c.id];
+      if (def.snack && (c.snackN || 0) < 2 && Math.random() < 0.2) {
+        c.snackN = (c.snackN || 0) + 1;
+        c.need += 2; c.rest += 2;
+        floatText(`cust-${c.key}`, '🍬+2', 'dmg');
+        this.addLog(`${def.emoji}${def.snackSay}（手間+2）`);
+      }
+    }
     for (const c of this.waiting()) {
       if (!c.abil) continue;
       const def = CUSTOMERS[c.id];
@@ -993,6 +1011,15 @@ const G = {
       total -= take;
       floatText(`cust-${c.key}`, `-${take}`, 'serve');
       Sound.play('serve');
+      // スマホ決済の若者：たまに残高不足（1人1回）
+      if (c.rest <= 0 && CUSTOMERS[c.id].shortPay && !c.charged && Math.random() < 0.35) {
+        c.charged = true;
+        c.rest = 3; c.need += 3;
+        floatText(`cust-${c.key}`, '残高不足…', 'dmg');
+        this.addLog(`${CUSTOMERS[c.id].emoji}「あれ、残高不足…ちょっとチャージします」（手間+3）`);
+        if (!overflow) break;
+        continue;
+      }
       if (c.rest <= 0) {
         // 下国さん：手間をぴったり0にしてお会計するとメンタル+1
         if (total === 0 && CHARS[this.charId] && CHARS[this.charId].smart) { const m = this.charm() === 'pen' ? 3 : 1; this.gainMental(m); floatText('player', `ぴったり！+${m}💗`, 'heal'); }
@@ -1009,6 +1036,13 @@ const G = {
     FX.burst(`cust-${c.key}`);
     this.stats.served++;
     const def = CUSTOMERS[c.id];
+    // お弁当だけのOL：「温めますか？」で次のカードのコスト+1
+    if (def.warm) { this.nextCostUp = 1; this.addLog(`${def.emoji}「温めてください」 次のカードのコスト+1`); }
+    // 部活帰りの中学生集団：全員さばくとメンタル+2
+    if (def.group && !this.queue.some(x => x !== c && x.id === c.id && x.grp === c.grp && !x.done)) {
+      this.gainMental(2);
+      this.addLog(`${def.emoji}「ありがとうございましたー！」 中学生集団を全員さばいた（メンタル+2）`);
+    }
     // 酔っぱらい：1回目のお会計のあと、手間半分で列の最後に並び直す
     if (def.again && !c.again) {
       const need = Math.max(1, Math.ceil(c.need / 2));
@@ -1063,6 +1097,11 @@ const G = {
       this.gainMental(m);
       if (def.done.next) this.player.nextBonus += def.done.next;
       this.addLog(`${def.name}「${def.doneSay}」 メンタル+${m}${def.done.next ? `・次の接客+${def.done.next}` : ''}`);
+      FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
+    }
+    else if (def.done && def.done.next) {
+      this.player.nextBonus += def.done.next;
+      this.addLog(`${def.name}「${def.doneSay}」 次の接客+${def.done.next}`);
       FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
     } else {
       FX.bubble(`cust-${c.key}`, pick(['ありがとう！', 'どうも〜', 'また来るね']), 'happy');
@@ -1460,6 +1499,10 @@ function effectText(def, c) {
     if (l.length) parts.push(`<span class="bad">残すと ${l.join(' ')}</span>`);
   }
   if (def.cut) parts.push('<span class="bad">列に割り込む</span>');
+  if (def.snack) parts.push('<span class="bad">たまにお菓子追加（手間+2）</span>');
+  if (def.shortPay) parts.push('<span class="bad">たまに残高不足（手間+3）</span>');
+  if (def.warm) parts.push('<span class="bad">会計で次のカードのコスト+1</span>');
+  if (def.group) parts.push(`<span class="good">${def.group}人組・全員さばくと💗+2</span>`);
   if (def.stall) parts.push(`<span class="bad">残すと次の${def.stall}ターン最初の接客が空振り</span>`);
   if (def.arrive) parts.push(`<span class="bad">来ただけで💗-${def.arrive.mental}</span>`);
   if (def.again) parts.push(`<span class="bad">${c && c.again ? '2回目（今度こそ帰る）' : '会計しても並び直す'}</span>`);
@@ -2010,6 +2053,7 @@ function renderScreen() {
           ${G.turnBonus ? `<div class="pw">このターン接客+${G.turnBonus}</div>` : ''}
           ${G.challenge ? `<div class="pw nori">${G.challenge.label || '👔店長チェック中'}</div>` : ''}
           ${G.turnCostUp ? `<div class="pw stallpw">🧾このターンコスト+${G.turnCostUp}</div>` : ''}
+          ${G.nextCostUp ? `<div class="pw stallpw">🍱次のカードのコスト+${G.nextCostUp}</div>` : ''}
           ${G.blackout ? `<div class="pw stallpw">🔦停電中</div>` : ''}
           ${G.pickLeft || G.pendingPick ? `<div class="pw nori">🛒もう1枚えらべる</div>` : ''}
           ${G.doubleNext ? `<div class="pw nori">🔁次のカード2回発動</div>` : ''}

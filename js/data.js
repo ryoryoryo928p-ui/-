@@ -917,6 +917,17 @@ const CUSTOMERS = {
   // 酔っぱらい（バイトLv3〜）：お会計しても酔っているので、手間半分でもう一度列の最後に並び直す（2回目は帰る）
   yopparai: { kind: 'normal', lv: 3, again: true, patience: 5, snap: { mental: 2 }, name: '酔っぱらい', emoji: '🍺', need: 5, left: { hp: 1 },
     say: 'ういっく…まだ帰らないぞ〜', againSay: 'あれ〜？もう一回並んじゃった〜' },
+  // ふつう寄りの新しいお客さん
+  komochi: { kind: 'normal', lv: 1, snack: true, patience: 6, snap: { mental: 1 }, name: '子連れママ', emoji: '👩‍👧', need: 5, left: { hp: 1 },
+    say: 'ほら、帰るよ〜', snackSay: '「ママこれも〜！」お菓子が追加された' },
+  olbento: { kind: 'normal', lv: 1, warm: true, patience: 6, snap: { mental: 1 }, name: 'お弁当だけのOL', emoji: '🧑‍🍳', need: 2, left: { mental: 1 },
+    say: '昼休み終わっちゃう…' },
+  sumaho: { kind: 'normal', lv: 2, shortPay: true, patience: 5, snap: { hp: 1 }, name: 'スマホ決済の若者', emoji: '📱', need: 3, left: { hp: 1 },
+    say: '電波わるくない？' },
+  fukuro: { kind: 'normal', lv: 3, patience: 6, snap: { hp: 1 }, name: 'レジ袋いらない派のおじさん', emoji: '🧓', need: 4, left: { hp: 1 }, done: { next: 1 },
+    say: '袋はいらんよ、マイバッグあるから', doneSay: '手際いいねぇ' },
+  chugaku: { kind: 'normal', lv: 4, group: 3, patience: 4, snap: { mental: 1 }, name: '部活帰りの中学生集団', emoji: '🎒', need: 2, left: { mental: 1 },
+    say: 'からあげ棒ください！' },
   // 買い忘れおっちゃん（バイトLv2〜）：手間1だけど、残すと買い忘れを取りに行ってレジが止まる（次の2ターン、最初の接客カードが空振り）
   kaiwasure: { kind: 'normal', lv: 2, stall: 2, patience: 4, snap: { mental: 1 }, name: '買い忘れおっちゃん', emoji: '🧔', need: 1, left: {},
     say: 'あっ、牛乳忘れた！ちょっと取ってくるわ' },
@@ -1006,13 +1017,13 @@ const isClaim = (c) => c && CUSTOMERS[c.id].kind === 'claim';
 // ----- 1シフトの流れ（8ターン） -----
 // rest: 休憩ターン / pool: このターンに来やすいお客さん（数字が大きいほど来やすい）
 const SHIFT = [
-  { count: 4, pool: { obaachan: 3, gakusei: 2, kaishain: 4, shufu: 1, ojiisan: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 4, shufu: 2, ojiisan: 2, kaiwasure: 1, pointwasure: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, pointwasure: 1, warikomi: 1, tenchouyobe: 1 } },
+  { count: 4, pool: { obaachan: 3, gakusei: 2, kaishain: 4, shufu: 1, ojiisan: 1, komochi: 1, olbento: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 4, shufu: 2, ojiisan: 2, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 1, warikomi: 1, tenchouyobe: 1 } },
   { rest: true },
-  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, pointwasure: 2, warikomi: 1, tenchouyobe: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
-  { count: 6, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 2, bbq: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 1, tenchouyobe: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
+  { count: 6, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 2, bbq: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
   { count: 4, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 1, pointwasure: 1 }, boss: 'boss' },
 ];
 
