@@ -112,6 +112,7 @@ const G = {
     p.nextBonus = 0;
     this.skillUsed = false;
     this.cautionUsed = false;
+    this.charmUsed = false;
     this.playedThisTurn = 0;
     // お客さんがレジに並ぶ
     const ids = [];
@@ -385,6 +386,11 @@ const G = {
     // 岩田舎：専用カードを使うと次の選択肢+1
     const ch = CHARS[this.charId];
     if (card && ch.ownCardDraw && d.char === this.charId) this.moreOptions(ch.ownCardDraw);
+    // ひなた：推しのキーホルダー（3枚ごとにメンタル+1）
+    if (this.charm() === 'oshi' && this.playedThisTurn % 3 === 0 && p.mental < p.maxMental) {
+      p.mental = Math.min(p.maxMental, p.mental + 1);
+      floatText('player', '+1💗 推し！', 'heal');
+    }
     this.tickIrritation();
     if (p.hp <= 0) {
       this.busy = true;
@@ -419,12 +425,21 @@ const G = {
 
   // ---------- イライラゲージ ----------
   // カードを1枚使うたびに、並んでいる全員のイライラが1たまる。満タンになった人はその場で文句を言う
+  charm() { const c = CHARS[this.charId] && CHARS[this.charId].charm; return c ? c.id : null; },
   tickIrritation() {
     const p = this.player;
+    // 大元さん：腕カバー。クレーマーのイライラが1ターンに1回だけたまらない
+    let armSkip = false;
+    if (this.charm() === 'udecover' && !this.charmUsed && this.waiting().some(c => ['claim', 'boss'].includes(CUSTOMERS[c.id].kind))) {
+      armSkip = true;
+      this.charmUsed = true;
+      floatText('player', '🧤 まあまあ', 'guard');
+    }
     for (const c of this.waiting()) {
       const def = CUSTOMERS[c.id];
       const max = def.patience;
       if (!max) continue;
+      if (armSkip && ['claim', 'boss'].includes(def.kind)) continue;
       c.irr = (c.irr || 0) + 1;
       if (c.irr < max) continue;
       c.irr = 0;
@@ -451,7 +466,11 @@ const G = {
       this.addLog(`${def.name}がキレた！「${say}」`);
       FX.bubble(`cust-${c.key}`, say, 'angry');
       c.justSnapped = true;
-      this.takeHit(snap);
+      // 岩田舎：イヤホンでメンタルへの文句は聞き流す
+      if (this.charm() === 'earphone' && snap.mental) {
+        floatText(`cust-${c.key}`, '🎧 聞いてない', 'guard');
+        this.takeHit({ hp: snap.hp });
+      } else this.takeHit(snap);
       if (p.hp <= 0) break;
     }
   },
@@ -942,6 +961,7 @@ function renderScreen() {
           <div class="cstat">💪 体力 ${c.hp} ・ 💗 メンタル ${c.mental}</div></div></div>
         <p>${esc(c.desc)}</p>
         ${c.passive ? `<p class="passive">⭐ ${esc(c.passive)}</p>` : ''}
+        ${c.charm ? `<p class="passive charmline">${c.charm.icon} 店員アイテム「${esc(c.charm.name)}」：${esc(c.charm.desc)}</p>` : ''}
         <div class="choices left">${cardHTML(c.skillCard, '', 'mini')}${sig}</div>
       </div>`;
     }).join('');
@@ -1001,6 +1021,7 @@ function renderScreen() {
         </div>
         <div class="pside">
           <div class="pguard">🛡️ ${p.guard}</div>
+          ${ch.charm ? `<div class="pw charm" title="${esc(ch.charm.desc)}" onclick="G.addLog('${ch.charm.icon} ${esc(ch.charm.name)}：${esc(ch.charm.desc)}'); render()">${ch.charm.icon}${esc(ch.charm.name)}</div>` : ''}
           ${p.shield ? `<div class="pw">✋ふせぐ×${p.shield}</div>` : ''}
           ${p.powers.plus ? `<div class="pw">✨接客+${p.powers.plus}</div>` : ''}
           ${p.nextBonus ? `<div class="pw nori">次の接客+${p.nextBonus}</div>` : ''}

@@ -260,6 +260,7 @@ const CHARS = {
     hp: 10, mental: 20,
     desc: '愛想をふりまいて、安いカードで次々さばくアグロ型！',
     skillCard: 'kanban',
+    charm: { id: 'oshi', icon: '🔑', name: '推しのキーホルダー', desc: 'カードを3枚使うたびにメンタル+1' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'speed', 'speed', 'speed', 'genkismile'],
   },
   oomoto: {
@@ -269,6 +270,7 @@ const CHARS = {
     passive: '接客上手：接客カードの効果がいつも+1',
     desc: '長年の経験で落ち着いてさばく安定型。歳のせいで体力は少なめ、でもメンタルは強い！',
     skillCard: 'veteran',
+    charm: { id: 'udecover', icon: '🧤', name: '年季の入った腕カバー', desc: 'クレーマーのイライラが1ターンに1回だけたまらない' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'ochitsuki', 'aizuchi', 'aizuchi', 'bagging'],
   },
   iwataya: {
@@ -279,6 +281,7 @@ const CHARS = {
     passive: '手際がいい：岩田舎専用のカードを使うと、次の選択肢が1枚増える。でも愛想がないので、いいお客さんからのメンタル回復は半分',
     desc: '無口だけど手は速い。カードをどんどん引いて一気にさばくコンボ型！',
     skillCard: 'kousoku',
+    charm: { id: 'earphone', icon: '🎧', name: 'イヤホン（片耳）', desc: 'お客さんにキレられてもメンタルは減らない' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'tebayaku', 'tebayaku', 'unazuku', 'mendou'],
   },
 };
