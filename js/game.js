@@ -1031,7 +1031,6 @@ function renderScreen() {
       ${G.reward.item ? `<p class="gotitem">おまけ：${ITEMS[G.reward.item].icon} ${esc(ITEMS[G.reward.item].name)}をもらった！</p>` : ''}
       <p class="hint">${G.reward.title || '新しいカードを1枚デッキに入れよう'}</p>
       <div class="choices">${cards}</div>
-      <button class="btn ghost" onclick="G.takeReward(null)">いらない</button>
     </div>`;
     return;
   }
