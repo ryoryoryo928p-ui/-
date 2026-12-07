@@ -287,3 +287,23 @@ h3 { font-size: 1em; margin-top: 18px; }
 @media (prefers-reduced-motion: reduce) {
   .card.drawn, .cust.enter, .cust.justpaid, .cust.justleft, .cust .cemo, .rank, #app.quake { animation: none !important; }
 }
+
+/* トイレ・アイテム */
+.sidebtns { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.btn.toilet { background: var(--blue); box-shadow: 0 3px 0 #2a5fb3; display: flex; flex-direction: column; line-height: 1.2; padding: 6px 14px; }
+.btn.toilet small { font-size: .7em; font-weight: normal; }
+.btn.toilet:disabled { background: #bbb; box-shadow: 0 3px 0 #888; }
+.itembar { display: flex; justify-content: center; gap: 6px; margin: 8px auto 0; max-width: 440px; }
+.islot { flex: 1; min-height: 52px; font: inherit; background: #fff; border: 2px solid #f0c27a; border-radius: 10px; padding: 3px; display: flex; flex-direction: column; align-items: center; cursor: pointer; box-shadow: 0 2px 0 #e0b060; }
+.islot:disabled { cursor: default; }
+.islot.empty { border-style: dashed; border-color: #ddd; background: transparent; box-shadow: none; }
+.iicon { font-size: 20px; line-height: 1; }
+.iname { font-size: .68em; font-weight: bold; }
+.itext { font-size: .58em; opacity: .7; line-height: 1.2; }
+.goods { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.shopgood { font: inherit; width: 104px; background: #fff; border: 2px solid #f0c27a; border-radius: 12px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+.shopgood.sold { opacity: .35; }
+.shopgood small { font-size: .7em; opacity: .75; }
+.gicon { font-size: 26px; }
+.gotitem { font-weight: bold; color: #b57400; }
+@media (max-width: 480px) { .shopgood { width: 29%; } }

@@ -229,3 +229,20 @@ const SHOP = {
 // 経験値 = お会計人数 + ランクボーナス。上がるとカードが解放される
 const LEVEL_XP = [0, 30, 80, 150, 250, 400, 600];
 const RANK_XP = { S: 30, A: 20, B: 10, C: 5, D: 0 };
+
+// ----- トイレ休憩 -----
+// プレイ中いつでも行ける。一度行ったら次は2ターン後から
+const TOILET = { mental: 3, cooldown: 2 };
+
+// ----- アイテム（使い切り。持てるのは ITEM_SLOTS 個まで） -----
+// ターン報酬でたまにもらえる。1週間モードならショップでも買える
+const ITEM_SLOTS = 3;
+const ITEM_DROP_CHANCE = 0.3; // ターン報酬でもらえる確率
+const ITEMS = {
+  coffee:  { name: '缶コーヒー',   icon: '☕', price: 800,  text: 'メンタル+6',              use: (g) => g.gainMental(6) },
+  candy:   { name: 'のど飴',       icon: '🍬', price: 600,  text: 'ガード+3',                use: (g) => g.gainGuard(3) },
+  drink:   { name: '栄養ドリンク', icon: '🧃', price: 1200, text: '体力+2',                  use: (g) => g.healHp(2) },
+  coupon:  { name: '割引クーポン', icon: '🎟️', price: 1000, text: '接客中のお客さんの手間-4', use: (g) => g.serve(g.currentTarget(), 4) },
+  memo:    { name: '接客メモ',     icon: '📝', price: 800,  text: 'カードを2枚引く',         use: (g) => g.draw(2) },
+  kairo:   { name: 'カイロ',       icon: '🧤', price: 1000, text: 'お客さんの文句を1回ふせぐ', use: (g) => g.addShield(1) },
+};

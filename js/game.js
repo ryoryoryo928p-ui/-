@@ -64,6 +64,7 @@ const G = {
     if (c.locked) return;
     this.charId = id;
     this.deck = c.deck.map(makeCard);
+    this.items = [];
     this.day = 0;
     this.money = 0;
     this.history = [];
@@ -79,6 +80,7 @@ const G = {
     this.stats = { served: 0, came: 0, claimers: 0, boss: false };
     FX.banner(this.dayLabel(), 'シフトスタート！');
     this.turnIdx = 0;
+    this.lastToilet = -99;
     this.log = [];
     this.startTurn();
   },
@@ -170,6 +172,41 @@ const G = {
     if (d.exhaust) this.exhausted.push(c);
     else if (d.type !== 'power') this.discard.push(c);
     this.resolveCard(d);
+  },
+
+  // ---------- トイレ休憩 ----------
+  toiletReady() { return this.turnIdx - this.lastToilet >= TOILET.cooldown; },
+  goToilet() {
+    if (this.busy) return;
+    if (!this.toiletReady()) { toast(`トイレはターン${this.lastToilet + TOILET.cooldown + 1}から行けるよ`); return; }
+    this.lastToilet = this.turnIdx;
+    this.addLog('ちょっとトイレへ…ふぅ、すっきり！');
+    FX.bubble('player', 'ちょっと失礼します！', 'happy');
+    this.gainMental(TOILET.mental);
+    render();
+  },
+
+  // ---------- アイテム ----------
+  giveItem(id) {
+    if (this.items.length >= ITEM_SLOTS) return false;
+    this.items.push(id);
+    return true;
+  },
+  useItem(i) {
+    if (this.busy || this.screen !== 'turn') return;
+    const id = this.items[i];
+    if (!id) return;
+    if (id === 'coupon' && !this.currentTarget()) { toast('接客中のお客さんがいない'); return; }
+    this.items.splice(i, 1);
+    const it = ITEMS[id];
+    this.addLog(`${it.name}を使った！`);
+    this.cardBonus = 0;
+    it.use(this);
+    render();
+    if (this.waiting().length === 0) {
+      this.busy = true;
+      wait(700).then(() => this.allServed());
+    }
   },
 
   // スキルカード（1ターンに1回）
@@ -378,7 +415,8 @@ const G = {
       const id = pick(pool);
       if (!items.some(x => x.id === id)) items.push({ id, price: SHOP.price[rarity], sold: false });
     }
-    this.shop = { items, removed: false, removing: false };
+    const goods = shuffle(Object.keys(ITEMS)).slice(0, 3).map(id => ({ id, price: ITEMS[id].price, sold: false }));
+    this.shop = { items, goods, removed: false, removing: false };
     this.screen = 'shop';
     render();
   },
@@ -390,6 +428,17 @@ const G = {
     it.sold = true;
     Sound.play('buy');
     this.deck.push(makeCard(it.id));
+    render();
+  },
+  buyItem(i) {
+    const it = this.shop.goods[i];
+    if (it.sold) return;
+    if (this.items.length >= ITEM_SLOTS) { toast(`アイテムは${ITEM_SLOTS}個までしか持てない`); return; }
+    if (this.money < it.price) { toast('お金が足りない…'); return; }
+    this.money -= it.price;
+    it.sold = true;
+    this.giveItem(it.id);
+    Sound.play('buy');
     render();
   },
   startRemove() {
@@ -423,7 +472,12 @@ const G = {
       const c = pick(pool);
       if (!choices.includes(c)) choices.push(c);
     }
-    this.reward = { choices, title };
+    let item = null;
+    if (!title && Math.random() < ITEM_DROP_CHANCE && this.items.length < ITEM_SLOTS) {
+      item = pick(Object.keys(ITEMS));
+      this.giveItem(item);
+    }
+    this.reward = { choices, title, item };
     this.screen = 'reward';
     render();
   },
@@ -543,6 +597,18 @@ function topbar() {
     ${muteBtn()}
   </div>`;
 }
+// 持っているアイテム
+function itemBar(usable) {
+  const slots = [];
+  for (let i = 0; i < ITEM_SLOTS; i++) {
+    const id = G.items[i];
+    if (!id) { slots.push('<div class="islot empty"></div>'); continue; }
+    const it = ITEMS[id];
+    slots.push(`<button class="islot" ${usable ? `onclick="G.useItem(${i})"` : 'disabled'} title="${esc(it.name)}：${esc(it.text)}">
+      <span class="iicon">${it.icon}</span><span class="iname">${esc(it.name)}</span><span class="itext">${esc(it.text)}</span></button>`);
+  }
+  return `<div class="itembar">${slots.join('')}</div>`;
+}
 function muteBtn() {
   return `<button class="btn small mute" onclick="Sound.toggle()" aria-label="音のオンオフ">${Sound.muted ? '🔇' : '🔊'}</button>`;
 }
@@ -658,10 +724,14 @@ function render() {
           ${p.nextBonus ? `<div class="pw nori">次の接客+${p.nextBonus}</div>` : ''}
         </div>
       </div>
+      ${itemBar(true)}
       <div class="piles">山札 ${G.drawPile.length} ・ 捨て札 ${G.discard.length} ・ このターン ${G.playedThisTurn}枚</div>
       <div class="hand">${hand}</div>
       <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls)}</div>
-      <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ターン終了</button></div>
+      <div class="sidebtns">
+        <button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.toiletReady() ? `💗+${TOILET.mental}` : `ターン${G.lastToilet + TOILET.cooldown + 1}から`}</small></button>
+        <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ターン終了</button>
+      </div></div>
     </div>`;
     return;
   }
@@ -671,6 +741,7 @@ function render() {
     root.innerHTML = `${topbar()}<div class="screen reward">
       ${shiftTrack()}
       <h2>${G.reward.title ? '💬 雑談タイム' : `ターン ${G.turnIdx + 1} 終了！`}</h2>
+      ${G.reward.item ? `<p class="gotitem">おまけ：${ITEMS[G.reward.item].icon} ${esc(ITEMS[G.reward.item].name)}をもらった！</p>` : ''}
       <p class="hint">${G.reward.title || '新しいカードを1枚デッキに入れよう'}</p>
       <div class="choices">${cards}</div>
       <button class="btn ghost" onclick="G.takeReward(null)">いらない</button>
@@ -731,6 +802,11 @@ function render() {
       <h2>給料でカードを買おう</h2>
       <p class="hint">次は ${DAY_NAMES[G.day + 1]}曜日のシフト。買ったカードはこの1週間ずっと使える</p>
       <div class="choices">${items}</div>
+      <h3>🎒 アイテム（${G.items.length}/${ITEM_SLOTS}）</h3>
+      <div class="goods">${sh.goods.map((it, i) => `<button class="shopgood ${it.sold ? 'sold' : ''}" onclick="G.buyItem(${i})" ${it.sold ? 'disabled' : ''}>
+        <span class="gicon">${ITEMS[it.id].icon}</span><b>${esc(ITEMS[it.id].name)}</b><small>${esc(ITEMS[it.id].text)}</small>
+        <span class="price">${it.sold ? '売り切れ' : it.price.toLocaleString() + '円'}</span></button>`).join('')}</div>
+      ${itemBar(false)}
       <button class="btn ghost" onclick="G.startRemove()" ${sh.removed ? 'disabled' : ''}>
         ${sh.removed ? 'カードを外した' : sh.removing ? 'やめる' : `カードを1枚外す（${SHOP.removePrice.toLocaleString()}円）`}</button>
       ${deck}
