@@ -13,7 +13,7 @@ const BGM = {
   el(name) {
     if (!this.els[name]) {
       const a = new Audio(this.tracks[name]);
-      a.loop = true; a.preload = 'auto'; a.volume = 0;
+      a.loop = true; a.preload = 'auto'; a.volume = this.vol;
       this.els[name] = a;
     }
     return this.els[name];
@@ -29,28 +29,19 @@ const BGM = {
     }
     return 'normal';
   },
+  // 鳴らすのは常に1曲だけ。iPhoneは音量を変えられないのでフェードはせず、切り替え時はほかの曲を必ず止める
   update() {
     if (typeof G !== 'undefined' && G.fast) return;
     const name = Sound.muted || !this.unlocked ? null : this.want();
-    if (name === this.current) return;
-    this.current = name;
-    for (const k of Object.keys(this.tracks)) {
-      if (k === name) this.fadeTo(this.el(k), this.vol, true);
-      else if (this.els[k]) this.fadeTo(this.els[k], 0, false);
+    for (const [k, a] of Object.entries(this.els)) {
+      if (k !== name && !a.paused) a.pause();
     }
-  },
-  // 曲の切り替えは少しずつ音量を変えてつなぐ
-  fadeTo(a, target, play) {
-    clearInterval(a._fade);
-    if (play && a.paused) { if (a.volume === 0 && a.currentTime > 0 && !a._keep) a.currentTime = 0; const p = a.play(); if (p) p.catch(() => {}); }
-    const step = 0.05;
-    a._fade = setInterval(() => {
-      const d = target - a.volume;
-      if (Math.abs(d) <= step) {
-        a.volume = target; clearInterval(a._fade);
-        if (target === 0) a.pause();
-      } else a.volume = Math.max(0, Math.min(1, a.volume + Math.sign(d) * step));
-    }, 40);
+    if (name) {
+      const a = this.el(name);
+      if (name !== this.current && name === 'trouble') a.currentTime = 0; // トラブル曲は毎回頭から
+      if (a.paused) { const p = a.play(); if (p) p.catch(() => {}); }
+    }
+    this.current = name;
   },
   unlock() {
     if (this.unlocked) return;
