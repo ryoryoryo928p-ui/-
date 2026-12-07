@@ -1301,26 +1301,36 @@ function renderScreen() {
   }
 
   if (s === 'char') {
-    const list = charsInOrder().map(([id, c]) => {
-      if (charLocked(c)) {
-        return `<div class="char locked"><div class="chead"><span class="cemoji">🔒</span>
-          <div><div class="cname2">？？？</div><div class="crole">${esc(c.role)}</div><div class="cstat">バイトレベル${c.unlockLv}で加入</div></div></div></div>`;
-      }
+    const tiles = charsInOrder().map(([id, c]) => charLocked(c)
+      ? `<div class="ctile locked"><span class="ctlock">🔒</span><b>？？？</b><small>${esc(c.role)}</small><small class="ctst">Lv${c.unlockLv}で加入</small></div>`
+      : `<button class="ctile" onclick="G.charDetail='${id}'; render()">${charIcon(c, 'cticon')}<b>${esc(c.name)}</b><small class="cttype">${esc(c.style || '')}</small><small class="ctst">💪${c.hp} 💗${c.mental}</small></button>`).join('');
+    const future = FUTURE_CHARS.map(lv => `<div class="ctile locked"><span class="ctlock">🔒</span><b>？？？</b><small>近日加入予定</small><small class="ctst">Lv${lv}で加入</small></div>`).join('');
+    let detail = '';
+    const did = G.charDetail;
+    if (did && CHARS[did] && !charLocked(CHARS[did])) {
+      const c = CHARS[did];
       const sig = [...new Set(c.deck)].filter(k => CARDS[k].char).map(k => cardHTML(k, '', 'mini')).join('');
-      return `<div class="char" onclick="G.chooseChar('${id}')">
+      const cm = charmDef(did);
+      const ff = furnFx(did);
+      const bonus = [ff.maxHp ? `💪+${ff.maxHp}` : '', ff.maxMental ? `💗+${ff.maxMental}` : ''].filter(Boolean).join(' ');
+      detail = `<div class="modal" onclick="if (event.target === this) { G.charDetail = null; render(); }"><div class="modal-in chardetail">
         <div class="chead">${charIcon(c, 'cemoji')}
-          <div><div class="cname2">${esc(c.name)}</div><div class="crole">${esc(c.role)}</div>
-          <div class="cstat">💪 体力 ${c.hp} ・ 💗 メンタル ${c.mental}</div></div></div>
+          <div><div class="cname2">${esc(c.name)}</div><div class="crole">${esc(c.role)}・${esc(c.style || '')}</div>
+          <div class="cstat">💪 体力 ${c.hp} ・ 💗 メンタル ${c.mental}${bonus ? `（部屋の家具で ${bonus}）` : ''}</div></div></div>
         <p>${esc(c.desc)}</p>
         ${c.passive ? `<p class="passive">⭐ ${esc(c.passive)}</p>` : ''}
-        ${(() => { const cm = charmDef(id); return cm ? `<p class="passive charmline">${cm.icon} 店員アイテム「${esc(cm.name)}」：${esc(cm.desc)}</p>` : ''; })()}
+        ${cm ? `<p class="passive charmline">${cm.icon} 店員アイテム「${esc(cm.name)}」：${esc(cm.desc)}</p>` : ''}
         <div class="choices left">${cardHTML(c.skillCard, '', 'mini')}${sig}</div>
-      </div>`;
-    }).join('');
+        <div class="rowbtns"><button class="btn big" onclick="G.charDetail = null; G.chooseChar('${did}')">この店員で出勤！</button>
+        <button class="btn ghost" onclick="G.charDetail = null; render()">とじる</button></div>
+      </div></div>`;
+    }
     root.innerHTML = `<div class="screen chars">
       <h2>今日シフトに入るのは？</h2>
-      ${list}${futureSlots('card')}
+      <p class="hint">タップでくわしく見る</p>
+      <div class="ctiles">${tiles}${future}</div>
       <button class="btn ghost" onclick="G.screen='modes'; render()">もどる</button>
+      ${detail}
     </div>`;
     return;
   }
