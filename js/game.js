@@ -103,6 +103,7 @@ const G = {
     if (t.rest) { this.enterRest(); return; }
     const p = this.player;
     p.guard = 0;
+    if (p.powers.guardTurn) p.guard += p.powers.guardTurn;
     this.firstServeDone = false;
     this.turnBonus = 0;
     this.challenge = null;
@@ -126,7 +127,7 @@ const G = {
     FX.banner(`ターン ${this.turnIdx + 1}`, t.boss ? '伝説のクレーマーが来店…！' : `お客さんが ${this.queue.length}人 並んだ`);
     this.target = null;
     this.log = [];
-    this.draw(HAND_SIZE);
+    this.draw(HAND_SIZE + (CHARS[this.charId].extraDraw || 0));
     this.busy = false;
     this.screen = 'turn';
     // 接客イベント
@@ -159,6 +160,13 @@ const G = {
       const c = this.drawPile.pop();
       this.justDrawn.add(c.uid);
       this.hand.push(c);
+      // ゾーン突入：引くたびに接客
+      if (this.player && this.player.powers.drawServe && this.front(1)[0]) {
+        const keep = this.cardBonus;
+        this.cardBonus = 0;
+        this.serve(this.front(1)[0], this.player.powers.drawServe);
+        this.cardBonus = keep;
+      }
     }
     if (n > 0) Sound.play('draw');
   },
@@ -261,6 +269,7 @@ const G = {
     if (this.skillUsed) { toast('このターンはもう使った！'); return; }
     const d = SKILL_CARDS[CHARS[this.charId].skillCard];
     if (d.cost > this.player.mental) { toast('メンタルが足りない…'); return; }
+    if (d.canUse && !d.canUse(this)) { toast('今は使えない（クレーマーがいない）'); return; }
     this.player.mental -= d.cost;
     this.skillUsed = true;
     this.busy = true;
@@ -276,6 +285,7 @@ const G = {
     const isServe = d.type === 'serve' || d.type === 'skill';
     const pending = p.nextBonus;
     if (isServe && pending) { this.cardBonus += pending; }
+    if (isServe && CHARS[this.charId].servePlus && d.type === 'serve') this.cardBonus += CHARS[this.charId].servePlus;
     if (isServe && !this.firstServeDone) {
       this.firstServeDone = true;
       this.cardBonus += p.powers.firstPlus || 0;
@@ -320,8 +330,10 @@ const G = {
       this.addLog(`${def.name}「${def.doneSay}」 給料+${def.done.money}円`);
       FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
     } else if (def.done && def.done.mental) {
-      this.gainMental(def.done.mental);
-      this.addLog(`${def.name}「${def.doneSay}」 メンタル+${def.done.mental}`);
+      // 岩田舎は愛想がないので回復が半分
+      const m = CHARS[this.charId].iiHalf ? Math.ceil(def.done.mental / 2) : def.done.mental;
+      this.gainMental(m);
+      this.addLog(`${def.name}「${def.doneSay}」 メンタル+${m}`);
       FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
     } else {
       FX.bubble(`cust-${c.key}`, pick(['ありがとう！', 'どうも〜', 'また来るね']), 'happy');
@@ -742,6 +754,7 @@ function render() {
           <div><div class="cname2">${esc(c.name)}</div><div class="crole">${esc(c.role)}</div>
           <div class="cstat">💪 体力 ${c.hp} ・ 💗 メンタル ${c.mental}</div></div></div>
         <p>${esc(c.desc)}</p>
+        ${c.passive ? `<p class="passive">⭐ ${esc(c.passive)}</p>` : ''}
         <div class="choices left">${cardHTML(c.skillCard, '', 'mini')}${sig}</div>
       </div>`;
     }).join('');
@@ -788,7 +801,7 @@ function render() {
     G.enterAnim = false;
     const ch = CHARS[G.charId];
     const sk = SKILL_CARDS[ch.skillCard];
-    const skillCls = G.skillUsed ? 'used' : sk.cost > p.mental ? 'unplayable' : '';
+    const skillCls = G.skillUsed ? 'used' : (sk.cost > p.mental || (sk.canUse && !sk.canUse(G))) ? 'unplayable' : '';
     root.innerHTML = `${topbar()}<div class="screen turn">
       ${shiftTrack()}
       <div class="queue">${queue}</div>

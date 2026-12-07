@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="50" fill="#e4f1e8"/>
+  <!-- からだ：白シャツ＋緑のエプロン -->
+  <path d="M16 100 C18 80 32 72 50 72 C68 72 82 80 84 100 Z" fill="#fff"/>
+  <path d="M28 100 L30 80 C37 77 44 76 50 76 C56 76 63 77 70 80 L72 100 Z" fill="#2f8f5b"/>
+  <path d="M37 76 L35 70 M63 76 L65 70" stroke="#2f8f5b" stroke-width="4" stroke-linecap="round"/>
+  <path d="M43 72 L50 80 L57 72" fill="none" stroke="#ddd" stroke-width="2"/>
+  <!-- 名札 -->
+  <rect x="54" y="84" width="13" height="7" rx="1.5" fill="#fff" stroke="#c9a46a" stroke-width="1"/>
+  <rect x="56" y="86.5" width="9" height="2" rx="1" fill="#e8a91a"/>
+  <!-- 首と顔 -->
+  <rect x="45" y="62" width="10" height="11" rx="4" fill="#efc7a4"/>
+  <ellipse cx="50" cy="46" rx="20" ry="21" fill="#f6d5b8"/>
+  <!-- パーマの髪（グレーまじり） -->
+  <g fill="#8c7a6b">
+    <circle cx="32" cy="36" r="7"/><circle cx="38" cy="27" r="7.5"/><circle cx="48" cy="23" r="8"/>
+    <circle cx="58" cy="24" r="7.5"/><circle cx="66" cy="30" r="7"/><circle cx="69" cy="39" r="6"/>
+    <circle cx="30" cy="45" r="5"/><circle cx="70" cy="47" r="4.5"/>
+  </g>
+  <g fill="#b3a598"><circle cx="44" cy="24" r="3"/><circle cx="60" cy="27" r="2.5"/><circle cx="34" cy="33" r="2.5"/></g>
+  <!-- メガネ -->
+  <g fill="none" stroke="#7a3b2a" stroke-width="2">
+    <rect x="34" y="41" width="13" height="9" rx="4"/><rect x="53" y="41" width="13" height="9" rx="4"/>
+    <path d="M47 45 L53 45"/>
+  </g>
+  <!-- 目（にっこり） -->
+  <path d="M37.5 46.5 Q40.5 43.5 43.5 46.5" fill="none" stroke="#3b2f2a" stroke-width="2" stroke-linecap="round"/>
+  <path d="M56.5 46.5 Q59.5 43.5 62.5 46.5" fill="none" stroke="#3b2f2a" stroke-width="2" stroke-linecap="round"/>
+  <!-- ほっぺとほうれい線 -->
+  <ellipse cx="36" cy="55" rx="4" ry="2.5" fill="#f2a0a0" opacity=".6"/>
+  <ellipse cx="64" cy="55" rx="4" ry="2.5" fill="#f2a0a0" opacity=".6"/>
+  <path d="M41 54 Q40 57 42 59 M59 54 Q60 57 58 59" fill="none" stroke="#d9a888" stroke-width="1.2"/>
+  <!-- 口 -->
+  <path d="M44 58 Q50 63 56 58" fill="none" stroke="#a5453a" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
