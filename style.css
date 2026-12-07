@@ -476,3 +476,5 @@ html, body { overflow-x: hidden; }
 .savebox h3 { text-align: center; margin: 0; }
 .savebox textarea { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 12px; border-radius: 8px; padding: 6px; word-break: break-all; }
 .savebox hr { width: 100%; border: none; border-top: 1px dashed #8886; }
+.restmini { font-size: 9px; font-weight: bold; color: #6b5a45; line-height: 1.1; white-space: nowrap; }
+.restmini.hit { color: #2f8f5b; }

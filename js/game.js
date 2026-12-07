@@ -1029,9 +1029,9 @@ const G = {
       if (!choices.includes(c)) choices.push(c);
     }
     let item = null;
-    if (!title && Math.random() < ITEM_DROP_CHANCE && this.items.length < ITEM_SLOTS) {
+    if (!title && Math.random() < ITEM_DROP_CHANCE) {
       item = pick(Object.keys(ITEMS));
-      this.giveItem(item);
+      if (!this.giveItem(item)) { this.pendingItem = item; item = null; }   // いっぱい → 入れかえを選ぶ
     }
     this.reward = { choices, title, item };
     this.screen = 'reward';
@@ -1182,6 +1182,11 @@ function irrGauge(c, mini = false) {
   return `<div class="irr ${until <= 1 ? 'danger' : ''}" title="イライラ ${n}/${max}"><span>😤</span>${pips}<em>あと${until}枚でキレる</em></div>`;
 }
 
+// 後ろのお客さんの残り手間（小さく）
+function restMini(c) {
+  const low = c.rest < c.need;
+  return `<div class="restmini ${low ? 'hit' : ''}">🧾${c.rest}/${c.need}</div>`;
+}
 function bar(cur, max, cls) {
   const pct = Math.max(0, Math.min(100, (cur / max) * 100));
   return `<div class="bar ${cls}"><div class="fill" style="width:${pct}%"></div><span>${cur}/${max}</span></div>`;
@@ -1305,7 +1310,8 @@ function renderScreen() {
              🧾 お客さんの<b>手間</b>を0にするとお会計完了<br>
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
-             🛡️ <b>ガード</b>で体力ダメージを防げる</p>
+             🛡️ <b>ガード</b>で体力ダメージを防げる<br>
+             🎒 使い切りの<b>アイテムは最大${ITEM_SLOTS}つ</b>まで。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる</p>
           <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！</p>
           <p>💴 給料は<b>所持金</b>として貯まる。🏪お店で家具や店員アイテムを買って、🏠部屋に置くと店員が強くなるよ。</p>
         </div>
@@ -1447,9 +1453,9 @@ function renderScreen() {
       if (c.done) {
         body = `<div class="cemo">${c.handed ? '👔' : c.left ? '💨' : '🙆'}</div>`;
       } else if (hidden) {
-        body = `<div class="cemo">👤</div>${irrGauge(c, true)}`;
+        body = `<div class="cemo">👤</div>${restMini(c)}${irrGauge(c, true)}`;
       } else if (!isFront) {
-        body = `<div class="cemo">${def.emoji}</div>${irrGauge(c, true)}`;
+        body = `<div class="cemo">${def.emoji}</div>${restMini(c)}${irrGauge(c, true)}`;
       } else {
         body = `<div class="cemo">${def.emoji}</div><div class="cinfo"><div class="cn">${esc(def.name)}</div>
           ${bar(c.rest, c.need, 'need')}${irrGauge(c)}<div class="eff">${effectText(def, c)}</div></div>`;
@@ -1518,6 +1524,7 @@ function renderScreen() {
       ${G.reward.item ? `<p class="gotitem">おまけ：${ITEMS[G.reward.item].icon} ${esc(ITEMS[G.reward.item].name)}をもらった！</p>` : ''}
       <p class="hint">${G.reward.title || '新しいカードを1枚デッキに入れよう'}</p>
       <div class="choices">${cards}</div>
+      ${G.pendingItem ? swapModal() : ''}
     </div>`;
     return;
   }
@@ -1581,9 +1588,9 @@ function renderScreen() {
       <p class="hint">次は ${DAY_NAMES[G.day + 1]}曜日のシフト。買ったカードはこの1週間ずっと使える</p>
       <div class="choices">${items}</div>
       <h3>🎒 アイテム（${G.items.length}/${ITEM_SLOTS}）</h3>
-      <div class="goods">${sh.goods.map((it, i) => `<button class="shopgood ${it.sold ? 'sold' : ''}" onclick="G.buyItem(${i})" ${it.sold ? 'disabled' : ''}>
+      <div class="goods">${sh.goods.map((it, i) => `<button class="shopgood ${it.sold ? 'sold' : ''}" onclick="G.buyItem(${i})" ${it.sold || G.items.length >= ITEM_SLOTS ? 'disabled' : ''}>
         <span class="gicon">${ITEMS[it.id].icon}</span><b>${esc(ITEMS[it.id].name)}</b><small>${esc(ITEMS[it.id].text)}</small>
-        <span class="price">${it.sold ? '売り切れ' : it.price.toLocaleString() + '円'}</span></button>`).join('')}</div>
+        <span class="price">${it.sold ? '売り切れ' : G.items.length >= ITEM_SLOTS ? '持ち物いっぱい' : it.price.toLocaleString() + '円'}</span></button>`).join('')}</div>
       ${itemBar(false)}
       <button class="btn ghost" onclick="G.startRemove()" ${sh.removed ? 'disabled' : ''}>
         ${sh.removed ? 'カードを外した' : sh.removing ? 'やめる' : `カードを1枚外す（${SHOP.removePrice.toLocaleString()}円）`}</button>
