@@ -359,7 +359,7 @@ const SKILL_CARDS = {
 // ----- キャラクター（全員レジ店員） -----
 const CHARS = {
   hinata: {
-    name: '海枝', emoji: '🙋‍♀️', icon: 'img/hinata.svg', role: '元気な女子大生バイト',
+    name: '海枝', emoji: '🙋‍♀️', icon: 'img/hinata.svg', role: '元気な女子大生バイト', style: 'アグロタイプ',
     hp: 10, mental: 20,
     desc: '愛想をふりまいて、安いカードで次々さばくアグロ型！',
     skillCard: 'kanban',
@@ -367,7 +367,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'speed', 'speed', 'speed', 'genkismile'],
   },
   oomoto: {
-    name: '大元さん', emoji: '👵', icon: 'img/oomoto.svg', role: 'ベテランパート',
+    name: '大元さん', emoji: '👵', icon: 'img/oomoto.svg', role: 'ベテランパート', style: '安定タイプ',
     hp: 7, mental: 25,
     unlockLv: 5,
     servePlus: 1,
@@ -378,7 +378,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'ochitsuki', 'aizuchi', 'aizuchi', 'bagging'],
   },
   iwataya: {
-    name: '岩田舎', emoji: '🧑', icon: 'img/iwataya.svg', role: 'ぶっきらぼうな男子高校生バイト',
+    name: '岩田舎', emoji: '🧑', icon: 'img/iwataya.svg', role: 'ぶっきらぼうな男子高校生バイト', style: 'コンボタイプ',
     hp: 12, mental: 15,
     ownCardDraw: 1,
     iiHalf: true,
@@ -389,7 +389,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'tebayaku', 'tebayaku', 'unazuku', 'mendou'],
   },
   ishimachi: {
-    name: '石町', emoji: '🙇‍♀️', icon: 'img/ishimachi.svg', role: 'ドジっ子新人バイト',
+    name: '石町', emoji: '🙇‍♀️', icon: 'img/ishimachi.svg', role: 'ドジっ子新人バイト', style: 'ギャンブルタイプ',
     hp: 10, mental: 20,
     unlockLv: 3,
     dojiko: { crit: 0.25, doji: 0.1 },
@@ -400,7 +400,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'awawa', 'awawa', 'ganbarimasu', 'sumimasen'],
   },
   kana: {
-    name: 'カーナくん', emoji: '🙋‍♂️', icon: 'img/kana.svg', role: 'まじめな留学生バイト',
+    name: 'カーナくん', emoji: '🙋‍♂️', icon: 'img/kana.svg', role: 'まじめな留学生バイト', style: '成長タイプ',
     hp: 11, mental: 18,
     unlockLv: 10,
     learner: { max: 4 },
