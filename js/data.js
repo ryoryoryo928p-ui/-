@@ -667,7 +667,7 @@ const SKILL_CARDS = {
     play: (g) => {
       g.addLog(`横山「${pick(['……いくぞ。', 'レジは、心で打つ。', '待たせたな。'])}」 目にもとまらぬ速さ！`);
       g.cardBonus = 0;
-      g.serve(g.front(1)[0], 15, true);
+      g.serve(g.front(1)[0], 15 + g.skillUp() * 3, true);
     },
   },
   ouenonegai: {
@@ -676,7 +676,7 @@ const SKILL_CARDS = {
     play: (g) => {
       g.addLog(`稲荷「${pick(['はいはい〜、レジ応援お願いしまーす！', 'こっち空いてるよ〜、2番どうぞ〜！', 'ほらほら、みんなで回すよ〜！'])}」`);
       g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 2); });
-      g.waiting().forEach(c => g.serve(c, 3, false));
+      g.waiting().forEach(c => g.serve(c, 3 + g.skillUp(), false));
     },
   },
   kochira: {
@@ -684,7 +684,7 @@ const SKILL_CARDS = {
     text: '並んでいる人から1人\n選んで先頭にして\n接客5\n1ターンに1回',
     play: (g) => {
       g.addLog(`下国「${pick(['お客様、こちらへどうぞ', 'お待たせいたしました。こちらのレジへどうぞ', '順番にご案内いたします'])}」`);
-      if (g.waiting().length <= 1) { g.cardBonus = 0; g.serve(g.front(1)[0], 5, false); return; }
+      if (g.waiting().length <= 1) { g.cardBonus = 0; g.serve(g.front(1)[0], 5 + g.skillUp() * 2, false); return; }
       g.reorderPick = true;
     },
   },
@@ -696,9 +696,9 @@ const SKILL_CARDS = {
       const c = g.front(1)[0];
       if (!c) return;
       g.cardBonus = 0;
-      g.serve(c, isBoss(c) ? 8 : c.rest, false);
+      g.serve(c, isBoss(c) ? 8 + g.skillUp() * 2 : c.rest, false);
       const n = g.front(1)[0];
-      if (n) g.serve(n, 3, false);
+      if (n) g.serve(n, 3 + g.skillUp(), false);
     },
   },
   mukashi: {
@@ -707,30 +707,31 @@ const SKILL_CARDS = {
     play: (g) => {
       g.addLog(`横浜「${pick(['わしが若いころはのう、レジなんてものは…', '昔はこの辺り一面田んぼでのう…', '孫がのう、この前なあ…'])}」 みんな聞き入っている`);
       g.waiting().forEach(c => { c.irr = 0; });
-      g.gainMental(5);
-      g.gainGuard(3);
+      g.gainMental(5 + g.skillUp());
+      g.gainGuard(3 + g.skillUp());
     },
   },
   keigo: {
     name: 'おぼえたてのケイゴ', cost: 2, type: 'skill', rarity: 'skill',
     text: '覚えたボーナスの合計\nだけ前から接客\n1ターンに1回',
     canUse: (g) => g.learnTotal() > 0,
-    play: (g) => { g.addLog('カーナ「本日はご来店いただき、まことにありがとうございます！」'); g.serve(g.front(1)[0], g.learnTotal()); },
+    play: (g) => { g.addLog('カーナ「本日はご来店いただき、まことにありがとうございます！」'); g.serve(g.front(1)[0], g.learnTotal() + g.skillUp() * 2); },
   },
   nantoka: {
     name: 'なんとかなれ〜！', cost: 2, type: 'skill', rarity: 'skill',
     text: 'ランダムで1つ起きる\n・全員に接客4\n・メンタル全回復\n・ずっこけて全員の\nイライラ0\n1ターンに1回',
     play: (g) => {
       const r = Math.floor(Math.random() * 3);
-      if (r === 0) { g.addLog('なんとかなった！ 全員まとめてさばいた'); g.waiting().forEach(c => g.serve(c, 4, false)); }
+      if (r === 0) { g.addLog('なんとかなった！ 全員まとめてさばいた'); g.waiting().forEach(c => g.serve(c, 4 + g.skillUp(), false)); }
       else if (r === 1) { g.addLog('なんとかなった！ 気持ちがスッキリ（メンタル全回復）'); g.gainMental(g.player.maxMental); }
       else { g.addLog('ずっこけた！ みんな笑って許してくれた（イライラ全員0）'); g.waiting().forEach(c => { c.irr = 0; }); }
+      if (g.skillUp()) g.gainGuard(g.skillUp());
     },
   },
   kanban: {
     name: '看板娘スマイル', cost: 3, type: 'skill', rarity: 'skill',
     text: '並んでいる全員に\n接客(このターン使った\nカードの枚数)\n1ターンに1回',
-    play: (g) => { const n = g.playedThisTurn; g.waiting().forEach(c => g.serve(c, n, false)); },
+    play: (g) => { const n = g.playedThisTurn + g.skillUp(); g.waiting().forEach(c => g.serve(c, n, false)); },
   },
   kousoku: {
     name: '無言の高速レジ', cost: 1, type: 'skill', rarity: 'skill',
@@ -742,7 +743,7 @@ const SKILL_CARDS = {
       g.hand = [];
       g.addLog(`${n}枚まとめて一気にさばく！`);
       g.cardBonus = 0;
-      g.serve(g.front(1)[0], n * 3);
+      g.serve(g.front(1)[0], n * 3 + g.skillUp() * 2);
     },
   },
   veteran: {
@@ -755,7 +756,8 @@ const SKILL_CARDS = {
       const c = (t && isClaim(t)) ? t : g.waiting().find(x => isClaim(x)) || g.waiting().find(x => isBoss(x));
       if (!c) return;
       if (isClaim(c)) { g.cardBonus = 0; g.serve(c, c.rest, false); }
-      else { g.cardBonus = 0; g.serve(c, Math.ceil(c.rest / 2), false); }
+      else { g.cardBonus = 0; g.serve(c, Math.ceil(c.rest / 2) + g.skillUp() * 2, false); }
+      if (g.skillUp()) g.gainGuard(g.skillUp());
     },
   },
 };
@@ -1318,3 +1320,27 @@ const CHARM_ALT = {
 // 家具・持ち込みアイテムの解禁バイトレベル
 const FURN_LV = { yk_register: 50, yk_gym: 50, yk_kakejiku: 50, yk_trophy: 50, f2_yokoyama_1: 22, f2_yokoyama_2: 32, f2_yokoyama_3: 42, in_shift: 40, in_massage: 40, in_candy: 41, in_photo: 41, f2_inari_1: 22, f2_inari_2: 32, f2_inari_3: 42, sk_desk: 30, sk_wine: 30, sk_book: 31, sk_clock: 31, f2_shimokuni_1: 22, f2_shimokuni_2: 32, f2_shimokuni_3: 42, t_bag: 20, t_map: 20, t_names: 20, t_bike: 21, f2_tahara_1: 22, f2_tahara_2: 32, f2_tahara_3: 42, f2_hinata_1: 22, f2_hinata_2: 32, f2_hinata_3: 42, f2_oomoto_1: 22, f2_oomoto_2: 32, f2_oomoto_3: 42, f2_iwataya_1: 22, f2_iwataya_2: 32, f2_iwataya_3: 42, f2_ishimachi_1: 22, f2_ishimachi_2: 32, f2_ishimachi_3: 42, f2_kana_1: 22, f2_kana_2: 32, f2_kana_3: 42, f2_yokohama_1: 22, f2_yokohama_2: 32, f2_yokohama_3: 42, y_bonsai: 15, y_kotatsu: 15, y_radio: 15, y_shogi: 15, k_map: 10, k_rice: 10, k_tv: 11, k_koi: 12, s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
 const BRING_LV = { fue: 2, omamori: 4 };
+
+// ===== キャラごとのレベル（最大10。そのキャラで出勤すると上がる） =====
+const CHAR_LV_XP = [0, 20, 50, 90, 140, 200, 270, 350, 440, 540];
+// キャラLvのボーナス：Lv2〜4でメンタル+1ずつ、Lv5で体力+1、Lv6〜9でスキル強化、Lv10で体力・メンタル+3
+function charLvBonus(lv) {
+  return {
+    mental: Math.max(0, Math.min(lv, 4) - 1) + (lv >= 10 ? 3 : 0),
+    hp: (lv >= 5 ? 1 : 0) + (lv >= 10 ? 3 : 0),
+    skill: Math.max(0, Math.min(lv, 9) - 5),
+  };
+}
+// キャラLvが上がるたびに増えるセリフ（Lv1〜10）
+const CHAR_LINES = {
+  hinata: ['いらっしゃいませー！今日もがんばります！', 'レジ打ち、だいぶ慣れてきたかも！', '常連さんに名前覚えてもらえた〜！', '笑顔は無料、でも効果は抜群！', '推しのライブ代のために、今日も稼ぐぞ〜！', 'スマイルにも磨きがかかってきた気がする！', 'クレーマーさんも、笑顔で包んじゃいます！', '後輩に「海枝さんみたいになりたい」って言われた…！', 'このレジは、わたしのステージ！', '看板娘、ここに極まれり！いらっしゃいませ〜！'],
+  oomoto: ['はいはい、今日もよろしくね', '若い子には負けてられないわよ', 'あら、そのお野菜なら今日は安いわよ', '腰は痛いけど、レジは軽快よ', 'この道20年、だてじゃないのよ', 'クレームなんて、お茶の子さいさい', 'みんなのお母さん、なんて言われちゃって', '店長より店のことは知ってるわよ', 'あと10年は現役でいくわよ', 'ベテランの意地、見せてあげるわ'],
+  iwataya: ['…っす', '…まあ、慣れてきたっす', '…バイト代、ゲームに消えるんで', '…別に、楽しくなくはないっす', '…あざっす（ちょっと笑顔）', '…今日は早く上がれそうっすね', '…先輩に褒められたっす。別にうれしくないっすけど', '…クレーマー、慣れたっす', '…このレジ、わりと好きっす', '…自分、ここで働けてよかったっす'],
+  ishimachi: ['よ、よろしくお願いしますっ！', '今日は転ばないようにします…！', 'お釣り、まちがえませんでした！', '先輩のメモ、ぜんぶ覚えました！', 'ドジっても、くじけません！', '今日は大成功の予感がします！', 'お客さんに「がんばってね」って言われました！', '後輩ができたら、教えてあげたいです！', 'もうドジっ子なんて呼ばせません…たぶん！', '石町、一人前になりました！…ですよね？'],
+  kana: ['よろしくおねがいします！', '「レジ袋はご利用ですか」、言えました！', '日本の「おつかれさま」、好きです', '敬語、すこしずつわかってきました', 'お客さんの顔、ぜんぶ覚えています', '漢字の値札も、もう読めます！', '「とんでもないです」の使い方、覚えました', '国の家族に、この店の話をしました', '日本語検定、合格しました！', 'このお店が、わたしの日本のホームです'],
+  yokohama: ['いやあ、よろしくのう', '新人じゃが、やる気だけはあるぞい', 'ピッとするやつ、だいぶ慣れたわい', '孫にレジの話をしたら喜んでおった', '若いもんと働くのは楽しいのう', '腰はまだまだ大丈夫じゃ', '昔取った杵柄じゃ、なんでも来い', '人生、いくつになっても勉強じゃのう', 'わしの接客、ちょっと評判らしいぞい', '生涯現役じゃ！いらっしゃいませぇ！'],
+  tahara: ['今日からヘルプ入ります、田原です', 'この店のレイアウト、だいたい覚えました', 'よその店より、ここの常連さん優しいっすね', 'うちの店のやり方、ちょっと試していいっすか', 'ヘルプのつもりが、すっかりなじんじゃって', 'どこの店でも、接客の基本は同じっすよ', 'ここの店長、いい人っすね', 'もうここが本店みたいなもんっす', 'どの店から呼ばれても、ここには戻ってきます', 'ヘルプ歴10年、ここが一番好きな店っす'],
+  shimokuni: ['本日もよろしくお願いいたします', '段取りが八分、です', 'レジの流れ、すこし改善しておきました', 'メガネ、新調しました', 'クレーム対応は、論理と誠意です', '数字は、うそをつきませんから', '部下の成長が、なによりの喜びです', '店長候補…いえ、まだまだです', 'すべてのお客様に、最適な一手を', '完ぺきな接客、それが次長の仕事です'],
+  inari: ['はいはい〜、今日もよろしくね〜！', 'レジ、ちゃんと回ってる〜？', 'みんな休憩とった？えらいえらい', 'インカムの電池、満タンよ〜', 'クレーマー？任せときなさい！', '新人さん、困ったらすぐ呼んでね〜', 'このレジ全部、わたしの庭みたいなもんよ', 'あら、今日はみんな動きがいいわね〜', 'チーフ歴15年、まだまだいけるわよ〜', 'みんなで回すレジが、いちばん強いのよ〜！'],
+  yokoyama: ['……横山だ', '……悪くない店だ', '……指が、覚えている', '……レジは、心で打つ', '……客の顔を見れば、次の一手がわかる', '……若いの、いい目をしているな', '……この店の空気、気に入った', '……伝説なんて、ただの積み重ねだ', '……まだ、上がある', '……これが、伝説のレジ打ちだ'],
+};

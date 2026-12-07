@@ -31,6 +31,7 @@ const Save = {
     if (typeof d.coins !== 'number') d.coins = 0;
     for (const k of ['furn', 'bring', 'charms']) if (!Array.isArray(d[k])) d[k] = [];
     if (!d.charmSel || typeof d.charmSel !== 'object') d.charmSel = {};
+    if (!d.charXp || typeof d.charXp !== 'object') d.charXp = {};
     return d;
   },
   store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { /* 保存できない環境 */ } },
@@ -169,6 +170,10 @@ function levelOf(xp) {
   return lv;
 }
 const curLevel = () => levelOf(Save.data.xp);
+// キャラごとのレベル
+const charXp = (id) => { Save.fix(); return Save.data.charXp[id] || 0; };
+const charLevelOf = (xp) => { let lv = 1; CHAR_LV_XP.forEach((need, i) => { if (xp >= need) lv = i + 1; }); return lv; };
+const charLv = (id) => charLevelOf(charXp(id));
 const RANK_ORDER = ['S', 'A', 'B', 'C', 'D'];
 
 let uid = 0;
@@ -209,7 +214,8 @@ const G = {
   // ---------- シフト開始（1日） ----------
   startShift() {
     const c = CHARS[this.charId];
-    this.player = { hp: c.hp, maxHp: c.hp, mental: c.mental, maxMental: c.mental, guard: 0, shield: 0, nextBonus: 0, powers: {} };
+    const cb = charLvBonus(charLv(this.charId));
+    this.player = { hp: c.hp + cb.hp, maxHp: c.hp + cb.hp, mental: c.mental + cb.mental, maxMental: c.mental + cb.mental, guard: 0, shield: 0, nextBonus: 0, powers: {} };
     // 持ち込みアイテムをランダムで1つ
     const ff = furnFx(this.charId);
     this.ff = ff;
@@ -316,6 +322,8 @@ const G = {
     FX.banner(`ターン ${this.turnIdx + 1}`, t.boss ? '伝説のクレーマーが来店…！' : midBoss ? '伝説のクレーマーが下見に来た…！' : `お客さんが ${this.queue.length}人 並んだ`);
     this.target = null;
     this.log = [];
+    // シフトの最初に、キャラLvで増えたセリフを1つ
+    if (this.turnIdx === 0 && CHAR_LINES[this.charId]) this.addLog(`${CHARS[this.charId].name}「${pick(CHAR_LINES[this.charId].slice(0, charLv(this.charId)))}」`);
     if (this.cutLog) { this.addLog('割り込み客「急いでるんで先いい？」 列の先頭に割り込んだ！'); this.cutLog = false; }
     this.extraOffer = (this.player.powers.offer || 0) + (this.turnIdx === 0 && this.charm() === 'helpmemo' ? 1 : 0);
     this.dealOffer();
@@ -612,6 +620,8 @@ const G = {
   },
 
   // スキルカード（1ターンに1回）
+  // キャラLv6〜9のスキル強化（0〜4）
+  skillUp() { return charLvBonus(charLv(this.charId)).skill; },
   // カードの実際のコスト（下国さん：毎ターン最初の2枚はコスト-1）
   cardCost(d) {
     const ch = CHARS[this.charId];
@@ -629,7 +639,7 @@ const G = {
     this.queue.splice(first < 0 ? this.queue.length : first, 0, c);
     this.addLog(`${CUSTOMERS[c.id].name}を先にご案内`);
     this.cardBonus = 0;
-    this.serve(c, 5, false);
+    this.serve(c, 5 + this.skillUp() * 2, false);
     if (this.hand.length === 0 && !this.busy) this.dealOffer();
     render();
   },
@@ -1044,6 +1054,10 @@ const G = {
     const beforeLv = curLevel();
     const xp = st.served + RANK_XP[rank];
     Save.data.xp += xp;
+    Save.fix();
+    const charBefore = charLv(this.charId);
+    Save.data.charXp[this.charId] = charXp(this.charId) + xp;
+    const charAfter = charLv(this.charId);
     Save.data.plays++;
     if (!Save.data.best || RANK_ORDER.indexOf(rank) < RANK_ORDER.indexOf(Save.data.best)) Save.data.best = rank;
     Save.store();
@@ -1056,7 +1070,7 @@ const G = {
     });
     this.history.push({ day: this.day, rank, wage });
     const days = MODES[this.mode].days;
-    this.result = { fainted, rate, rank, lines, wage, xp, beforeLv, afterLv, unlocked, bossReward,
+    this.result = { fainted, rate, rank, lines, wage, xp, beforeLv, afterLv, unlocked, bossReward, charBefore, charAfter,
       bossNote: [st.bossMid ? '下見のクレーマーを撃退！評価1段階アップ' : '', st.boss ? '伝説のクレーマーを撃退！評価1段階アップ' : '',
         st.bossSkips ? `店長に${st.bossSkips}回任せたので評価${st.bossSkips}段階ダウン` : ''].filter(Boolean).join('・'),
       weekOver: fainted || this.day >= days - 1, comment: fainted ? '体力の限界…早退しました' : RANKS.find(r => r.rank === rank).comment };
@@ -1336,6 +1350,27 @@ function eventModal() {
 }
 
 // 持ち物がいっぱいのときの入れかえ画面
+// キャラLvの表示（結果画面）
+function charLvBox(r) {
+  if (!r.charAfter) return '';
+  const ch = CHARS[G.charId];
+  const lv = r.charAfter;
+  const xp = charXp(G.charId);
+  const cur = CHAR_LV_XP[lv - 1], nxt = CHAR_LV_XP[lv];
+  const up = lv > r.charBefore;
+  const gains = [];
+  for (let l = r.charBefore + 1; l <= lv; l++) {
+    if (l <= 4) gains.push('💗メンタル+1');
+    if (l === 5) gains.push('💪体力+1');
+    if (l >= 6 && l <= 9) gains.push('✨スキルカード強化');
+    if (l === 10) gains.push('💪体力+3・💗メンタル+3');
+  }
+  return `<div class="charlv ${up ? 'up' : ''}">${charIcon(ch, 'jicon')}<div>
+    <b>${up ? '🎉 ' : ''}${esc(ch.name)} キャラLv${lv}${up ? ' にアップ！' : ''}</b>
+    ${nxt ? bar(xp - cur, nxt - cur, 'xp') : '<small>キャラLv最大！</small>'}
+    ${up ? `<small>${gains.map(esc).join('・')}</small><small class="newline">💬「${esc(CHAR_LINES[G.charId][lv - 1])}」</small>` : ''}
+  </div></div>`;
+}
 // 横山：指サックで入れるレアを選ぶ画面
 function rareModal() {
   return `<div class="modal"><div class="modal-in evbox">
@@ -1504,6 +1539,7 @@ function renderScreen() {
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる<br>
              🎒 使い切りの<b>アイテムは最大${itemSlots(curLevel())}つ</b>まで（バイトレベルで増える）。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる<br>
+             🏅 <b>キャラLv</b>（最大10）：その店員で出勤するほど上がる。Lv2〜4でメンタル+1ずつ、Lv5で体力+1、Lv6〜9でスキルカードが強化、Lv10で体力・メンタル+3。上がるたびにセリフも増える<br>
              🧴 <b>持ち込みアイテム</b>（水筒・ハンドクリーム・メモ帳など）は、シフトごとにランダムで1つ自動で持っていく。買わなくてもOK</p>
           <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！</p>
           <p>💴 給料は<b>所持金</b>として貯まる。🏪お店で家具や店員アイテムを買って、🏠部屋に置くと店員が強くなるよ。</p>
@@ -1597,7 +1633,7 @@ function renderScreen() {
   if (s === 'char') {
     const tiles = charsInOrder().map(([id, c]) => charLocked(c)
       ? `<div class="ctile locked"><span class="ctlock">🔒</span><b>？？？</b><small>${esc(c.role)}</small><small class="ctst">Lv${c.unlockLv}で加入</small></div>`
-      : `<button class="ctile" onclick="G.charDetail='${id}'; render()">${charIcon(c, 'cticon')}<b>${esc(c.name)}</b><small class="cttype">${esc(c.style || '')}</small><small class="ctst">💪${c.hp} 💗${c.mental}</small></button>`).join('');
+      : `<button class="ctile" onclick="G.charDetail='${id}'; render()">${charIcon(c, 'cticon')}<b>${esc(c.name)}</b><small class="ctlv">キャラLv${charLv(id)}</small><small class="cttype">${esc(c.style || '')}</small><small class="ctst">💪${c.hp} 💗${c.mental}</small></button>`).join('');
     const future = FUTURE_CHARS.map(lv => `<div class="ctile locked"><span class="ctlock">🔒</span><b>？？？</b><small>近日加入予定</small><small class="ctst">Lv${lv}で加入</small></div>`).join('');
     let detail = '';
     const did = G.charDetail;
@@ -1607,10 +1643,13 @@ function renderScreen() {
       const cm = charmDef(did);
       const ff = furnFx(did);
       const bonus = [ff.maxHp ? `💪+${ff.maxHp}` : '', ff.maxMental ? `💗+${ff.maxMental}` : ''].filter(Boolean).join(' ');
+      const clv = charLv(did), cbn = charLvBonus(clv);
+      const cbText = [cbn.hp ? `💪+${cbn.hp}` : '', cbn.mental ? `💗+${cbn.mental}` : '', cbn.skill ? `スキル強化+${cbn.skill}` : ''].filter(Boolean).join(' ');
       detail = `<div class="modal" onclick="if (event.target === this) { G.charDetail = null; render(); }"><div class="modal-in chardetail">
         <div class="chead">${charIcon(c, 'cemoji')}
           <div><div class="cname2">${esc(c.name)}</div><div class="crole">${esc(c.role)}・${esc(c.style || '')}</div>
           <div class="cstat">💪 体力 ${c.hp} ・ 💗 メンタル ${c.mental}${bonus ? `（部屋の家具で ${bonus}）` : ''}</div></div></div>
+        <p class="passive charlvline">🏅 キャラLv${clv}/10${cbText ? `（${cbText}）` : ''}<br><small>💬「${esc(CHAR_LINES[did][clv - 1])}」</small></p>
         <p>${esc(c.desc)}</p>
         ${c.passive ? `<p class="passive">⭐ ${esc(c.passive)}</p>` : ''}
         ${cm ? `<p class="passive charmline">${cm.icon} 店員アイテム「${esc(cm.name)}」：${esc(cm.desc)}</p>` : ''}
@@ -1771,6 +1810,7 @@ function renderScreen() {
       <p>バイト経験値 +${r.xp}</p>
       ${levelBox()}
       ${lvUp}
+      ${charLvBox(r)}
       <button class="btn big" onclick="G.afterResult()">${nextLabel}</button>
       ${r.weekOver && days === 1 ? `<button class="btn" onclick="G.chooseMode('single')">もう一度</button>` : ''}
     </div>`;
