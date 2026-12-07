@@ -218,6 +218,7 @@ const G = {
     this.bring = pick(bringUnlocked());
     this.bringUsed = false;
     this.pendingItem = null;
+    this.pickLeft = 0; this.pendingPick = 0; this.doubleNext = 0;
     // カーナくん：覚えたボーナス
     this.learned = { good: 0, normal: 0, claim: 0 };
     if (charmDef(this.charId).id === 'tangocho') this.learned[pick(['good', 'normal', 'claim'])] = 1;
@@ -250,7 +251,9 @@ const G = {
       const d = CARDS[k];
       // レアカードは同じものを1枚までしか持てない（持っているレアは出てこない）
       if (rarity === 'rare' && this.deck.some(c => c.id === k)) return false;
-      return d.rarity === rarity && (!d.char || d.char === this.charId) && (d.lv || 1) <= lv;
+      // 田原くん：ほかの店員の専用カード（レア以外）も出る
+      const other = CHARS[this.charId] && CHARS[this.charId].helper && rarity !== 'rare' && d.char && !['fukushu'].includes(k);
+      return d.rarity === rarity && (!d.char || d.char === this.charId || other) && (d.lv || 1) <= lv;
     });
   },
 
@@ -305,7 +308,7 @@ const G = {
     this.target = null;
     this.log = [];
     if (this.cutLog) { this.addLog('割り込み客「急いでるんで先いい？」 列の先頭に割り込んだ！'); this.cutLog = false; }
-    this.extraOffer = (this.player.powers.offer || 0);
+    this.extraOffer = (this.player.powers.offer || 0) + (this.turnIdx === 0 && this.charm() === 'helpmemo' ? 1 : 0);
     this.dealOffer();
     this.busy = false;
     this.screen = 'turn';
@@ -414,7 +417,11 @@ const G = {
     FX.flyCard(el && el.getBoundingClientRect(), cardHTML(c.id));
     Sound.play('play');
     this.hand.splice(i, 1);
+    // うっかりダブルスキャン：次に使うカードの効果が2回
+    const twice = this.doubleNext > 0 && c.id !== 'doublescan';
+    if (twice) this.doubleNext--;
     this.resolveCard(d, c);
+    if (twice) { this.addLog('ピピッ…ピッ！ 効果がもう1回！'); this.resolveCard(d, c); }
     // 使ったカードの行き先
     const dest = d.type === 'power' ? 'power' : (d.dest || 'discard');
     const keep = [];
@@ -422,10 +429,18 @@ const G = {
     else if (dest === 'stay') keep.push(c);
     else if (dest === 'deck') this.drawPile.splice(Math.floor(Math.random() * (this.drawPile.length + 1)), 0, c);
     else if (dest === 'discard') this.discard.push(c);
-    // 選ばなかったカードは全部捨て札へ。次の選択肢が出てくる
-    this.discard.push(...this.hand);
-    this.hand = keep;
-    if (this.screen === 'turn' && !this.busy) this.dealOffer();
+    // レジ2台持ち：この選択肢からもう1枚選べる
+    if (this.pickLeft > 0 && this.hand.length) {
+      this.pickLeft--;
+      this.hand = [...keep, ...this.hand];
+    } else {
+      this.pickLeft = 0;
+      // 選ばなかったカードは全部捨て札へ。次の選択肢が出てくる
+      this.discard.push(...this.hand);
+      this.hand = keep;
+      if (this.screen === 'turn' && !this.busy) this.dealOffer();
+    }
+    if (this.pendingPick) { this.pickLeft = (this.pickLeft || 0) + this.pendingPick; this.pendingPick = 0; }
     render();
   },
 
@@ -605,7 +620,7 @@ const G = {
     if (d.type === 'serve' && CHARS[this.charId].learner && this.front(1)[0]) this.cardBonus += this.learned[this.kindGroup(this.front(1)[0])] || 0;
     if (isServe && !this.firstServeDone) {
       this.firstServeDone = true;
-      this.cardBonus += (p.powers.firstPlus || 0) + ((this.ff && this.ff.firstPlus) || 0);
+      this.cardBonus += (p.powers.firstPlus || 0) + ((this.ff && this.ff.firstPlus) || 0) + (this.charm() === 'helpbadge' ? 2 : 0);
     }
     // 石町：ドジっ子（大成功で2回、ドジで効果なし）
     const dj = card && CHARS[this.charId].dojiko;
@@ -942,6 +957,10 @@ const G = {
     if (this.charm() === 'kakeibo') {
       const sub = lines.reduce((s, [, v]) => s + v, 0);
       lines.push(['📔 家計簿でやりくり', Math.round(sub * 0.15)]);
+    }
+    if (this.charm() === 'koutsuuhi') {
+      const sub = lines.reduce((s, [, v]) => s + v, 0);
+      lines.push(['🧾 交通費の精算', Math.round(sub * 0.15)]);
     }
     const lvNow = curLevel();
     if (lvNow > 1) {
@@ -1579,6 +1598,8 @@ function renderScreen() {
           ${p.nextBonus ? `<div class="pw nori">次の接客+${p.nextBonus}</div>` : ''}
           ${G.turnBonus ? `<div class="pw">このターン接客+${G.turnBonus}</div>` : ''}
           ${G.challenge ? `<div class="pw nori">👔店長チェック中</div>` : ''}
+          ${G.pickLeft || G.pendingPick ? `<div class="pw nori">🛒もう1枚えらべる</div>` : ''}
+          ${G.doubleNext ? `<div class="pw nori">🔁次のカード2回発動</div>` : ''}
         </div>
       </div>
       ${G.items.some(Boolean) ? itemBar(true, true) : ''}

@@ -135,6 +135,12 @@ const CARDS = {
     text: '接客4',
     play: (g, t) => g.serve(t, 4),
   },
+  // ----- 2回行動 -----
+  nidaimochi: {
+    name: 'レジ2台持ち', cost: 1, type: 'support', rarity: 'common', lv: 8,
+    text: '次の選択肢では\nカードを2枚選べる',
+    play: (g) => { g.pendingPick = (g.pendingPick || 0) + 1; },
+  },
   // ----- 共通レア（Lv5・10・15・20・30・40・50） -----
   ogori: {
     name: '店長のおごり', cost: 2, type: 'power', rarity: 'rare', lv: 5,
@@ -150,6 +156,11 @@ const CARDS = {
     name: 'お客様感謝デー', cost: 2, type: 'support', rarity: 'rare', lv: 15, dest: 'gone',
     text: '並んでいる全員の\nイライラ0\n体力+2・メンタル+5',
     play: (g) => { g.waiting().forEach(c => { c.irr = 0; }); g.healHp(2); g.gainMental(5); },
+  },
+  doublescan: {
+    name: 'うっかりダブルスキャン', cost: 2, type: 'support', rarity: 'rare', lv: 10,
+    text: '次に使うカードの効果が\n2回発動する\n(コストは1回分)',
+    play: (g) => { g.doubleNext = (g.doubleNext || 0) + 1; },
   },
   kinmuhyou: {
     name: '完ぺきな勤務表', cost: 2, type: 'power', rarity: 'rare', lv: 20,
@@ -479,9 +490,64 @@ const CARDS = {
     text: '並んでいる全員に\n接客5',
     play: (g) => g.waiting().forEach(c => g.serve(c, 5, false)),
   },
+
+  // ===== 田原くん（他店から来たベテランアルバイター・オールラウンダー） =====
+  t_help: { char: 'tahara',
+    name: '「ヘルプ入ります！」', cost: 1, type: 'serve', rarity: 'basic',
+    text: '接客3\n次の選択肢+1',
+    play: (g, t) => { g.serve(t, 3); g.moreOptions(1); },
+  },
+  t_yoso: { char: 'tahara',
+    name: 'よその店の袋詰め', cost: 1, type: 'serve', rarity: 'basic', dest: 'deck',
+    text: '前から2人に接客2',
+    play: (g) => g.front(2).forEach(c => g.serve(c, 2, false)),
+  },
+  t_kizukai: { char: 'tahara',
+    name: '慣れた気づかい', cost: 1, type: 'guard', rarity: 'basic', dest: 'stay',
+    text: 'ガード+3',
+    play: (g) => g.gainGuard(3),
+  },
+  t_dandori: { char: 'tahara',
+    name: '他店仕込みの段取り', cost: 2, type: 'serve', rarity: 'common', lv: 20,
+    text: '接客6\n次の接客+1',
+    play: (g, t) => { g.serve(t, 6); g.player.nextBonus += 1; },
+  },
+  t_kakemochi: { char: 'tahara',
+    name: '掛け持ちのタフさ', cost: 1, type: 'support', rarity: 'common', lv: 20, dest: 'gone',
+    text: '体力+2\nメンタル+2',
+    play: (g) => { g.healHp(2); g.gainMental(2); },
+  },
+  t_kuchikomi: { char: 'tahara',
+    name: '「この店、いい店ですね」', cost: 1, type: 'support', rarity: 'common', lv: 21,
+    text: '並んでいる全員の\nイライラ-1\n次の選択肢+1',
+    play: (g) => { g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); }); g.moreOptions(1); },
+  },
+  t_allround: { char: 'tahara',
+    name: 'オールラウンダー', cost: 3, type: 'power', rarity: 'rare', lv: 21,
+    text: 'このシフト中ずっと\n接客カード+1\n毎ターン開始時ガード+1',
+    play: (g) => { g.player.powers.plus = (g.player.powers.plus || 0) + 1; g.player.powers.guardTurn = (g.player.powers.guardTurn || 0) + 1; },
+  },
+  t_kaeru: { char: 'tahara',
+    name: '「そろそろ自分の店に戻ります」', cost: 2, type: 'serve', rarity: 'rare', lv: 22, dest: 'gone',
+    text: '並んでいる全員に接客5',
+    play: (g) => g.waiting().forEach(c => g.serve(c, 5, false)),
+  },
 };
 
 const SKILL_CARDS = {
+  makasete: {
+    name: 'ここは任せて', cost: 3, type: 'skill', rarity: 'skill',
+    text: '先頭のお客さんを\nすぐにお会計\n(大物クレーマーには接客8)\n2人目に接客3\n1ターンに1回',
+    play: (g) => {
+      g.addLog(`田原「${pick(['ここは任せて。こういうの、慣れてるんで', 'うちの店ではこうやってます', 'はい、次の方どうぞ〜'])}」`);
+      const c = g.front(1)[0];
+      if (!c) return;
+      g.cardBonus = 0;
+      g.serve(c, isBoss(c) ? 8 : c.rest, false);
+      const n = g.front(1)[0];
+      if (n) g.serve(n, 3, false);
+    },
+  },
   mukashi: {
     name: '昔はのう…', cost: 1, type: 'skill', rarity: 'skill',
     text: '長話で並んでいる\n全員のイライラ0\nメンタル+5・ガード+3\n(接客はしない)\n1ターンに1回',
@@ -594,6 +660,17 @@ const CHARS = {
     skillCard: 'keigo',
     charm: { id: 'tangocho', icon: '📗', name: '単語帳', desc: 'シフト開始時、ランダムで1タイプのボーナスが+1から始まる' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'teinei', 'teinei', 'yubisashi', 'benkyou'],
+  },
+  tahara: {
+    name: '田原くん', emoji: '🧢', icon: 'img/tahara.svg', role: '他店から来たヘルプのベテランアルバイター', style: 'オールラウンダータイプ',
+    hp: 11, mental: 22,
+    unlockLv: 20,
+    helper: true,
+    passive: 'よその店のやり方：ターン後の3択やショップに、ほかの店員の専用カード（レア以外）も出てくる',
+    desc: '色んな店を渡り歩いてきたベテラン。どの店員のやり方もこなせる万能型！',
+    skillCard: 'makasete',
+    charm: { id: 'helpmemo', icon: '🗒️', name: 'ヘルプ先のメモ', desc: '1ターン目だけ、選択肢が1枚多い' },
+    deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 't_help', 't_help', 't_yoso', 't_kizukai'],
   },
   yokohama: {
     name: '横浜さん', emoji: '👴', icon: 'img/yokohama.svg', role: '定年後に始めた新人バイト', style: '耐久タイプ',
@@ -721,7 +798,7 @@ const LEVEL_XP = [0, 30, 80, 150, 250, 400, 600, 850, 1150, 1500, 1900, 2350, 28
 // Lv16〜50：1レベルごとに 610, 620, 630…経験値ずつ増える
 for (let lv = 16; lv <= 50; lv++) LEVEL_XP.push(LEVEL_XP[LEVEL_XP.length - 1] + 600 + 10 * (lv - 15));
 // 今後加入する予定の店員（枠だけ表示）
-const FUTURE_CHARS = [20, 30, 40, 50];
+const FUTURE_CHARS = [30, 40, 50];
 // バイトレベルが上がるほどお客さんが手ごわくなる（そのぶん給料も増える）
 const MID_BOSS_LV = 10;    // このバイトレベルから伝説のクレーマーが1シフト2回来る
 const MID_BOSS_TURN = 4;   // 休憩明け（5ターン目）
@@ -931,6 +1008,18 @@ const FURNITURE = {
       f2_ishimachi_3: { icon: '🏆', name: '皆勤賞のトロフィー', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
     },
   },
+  tahara: {
+    wall: '#e6ecf5', floor: '#9fa9b8',
+    items: {
+      t_bag:   { icon: '🎒', name: '遠征用リュック', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [18, 58] },
+      t_map:   { icon: '🗺️', name: '各店舗の地図', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 8000, pos: [34, 20] },
+      t_names: { icon: '📛', name: '歴代の名札コレクション', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 10000, pos: [66, 24] },
+      t_bike:  { icon: '🛵', name: '通勤用の原付', desc: '休憩の体力回復+1', fx: { restHp: 1 }, price: 10000, pos: [82, 60] },
+      f2_tahara_1: { icon: '☕', name: 'コーヒーメーカー', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 9000, pos: [74, 84] },
+      f2_tahara_2: { icon: '🛏️', name: 'いいマットレス', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [90, 22] },
+      f2_tahara_3: { icon: '🏅', name: '全店舗制覇の記念盾', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 15000, pos: [8, 28] },
+    },
+  },
   yokohama: {
     wall: '#efe6d2', floor: '#a88b63',
     items: {
@@ -974,6 +1063,10 @@ const CHARM_ALT = {
     { id: 'clover', icon: '🍀', name: '四つ葉のクローバー', desc: '大成功の確率+10%', price: 4000, lv: 3 },
     { id: 'ichigomilk', icon: '🍓', name: 'いちごミルク', desc: 'ドジってもイライラが増えない', price: 5000, lv: 5 },
   ],
+  tahara: [
+    { id: 'helpbadge', icon: '🎖️', name: 'ヘルプ常連バッジ', desc: '毎ターン最初の接客カード+2', price: 9000, lv: 21 },
+    { id: 'koutsuuhi', icon: '🧾', name: '交通費の精算書', desc: 'シフトの給料+15%', price: 9000, lv: 23 },
+  ],
   yokohama: [
     { id: 'tsue',    icon: '🦯', name: 'おしゃれな杖', desc: '体力最大+2', price: 8000, lv: 15 },
     { id: 'sensu',   icon: '🪭', name: 'ご隠居の扇子', desc: 'いいお客さんをお会計すると、並んでいる全員のイライラ-1', price: 8000, lv: 15 },
@@ -988,5 +1081,5 @@ const CHARM_ALT = {
   ],
 };
 // 家具・持ち込みアイテムの解禁バイトレベル
-const FURN_LV = { f2_hinata_1: 22, f2_hinata_2: 32, f2_hinata_3: 42, f2_oomoto_1: 22, f2_oomoto_2: 32, f2_oomoto_3: 42, f2_iwataya_1: 22, f2_iwataya_2: 32, f2_iwataya_3: 42, f2_ishimachi_1: 22, f2_ishimachi_2: 32, f2_ishimachi_3: 42, f2_kana_1: 22, f2_kana_2: 32, f2_kana_3: 42, f2_yokohama_1: 22, f2_yokohama_2: 32, f2_yokohama_3: 42, y_bonsai: 15, y_kotatsu: 15, y_radio: 15, y_shogi: 15, k_map: 10, k_rice: 10, k_tv: 11, k_koi: 12, s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
+const FURN_LV = { t_bag: 20, t_map: 20, t_names: 20, t_bike: 21, f2_tahara_1: 22, f2_tahara_2: 32, f2_tahara_3: 42, f2_hinata_1: 22, f2_hinata_2: 32, f2_hinata_3: 42, f2_oomoto_1: 22, f2_oomoto_2: 32, f2_oomoto_3: 42, f2_iwataya_1: 22, f2_iwataya_2: 32, f2_iwataya_3: 42, f2_ishimachi_1: 22, f2_ishimachi_2: 32, f2_ishimachi_3: 42, f2_kana_1: 22, f2_kana_2: 32, f2_kana_3: 42, f2_yokohama_1: 22, f2_yokohama_2: 32, f2_yokohama_3: 42, y_bonsai: 15, y_kotatsu: 15, y_radio: 15, y_shogi: 15, k_map: 10, k_rice: 10, k_tv: 11, k_koi: 12, s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
 const BRING_LV = { fue: 2, omamori: 4 };
