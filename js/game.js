@@ -111,6 +111,7 @@ const G = {
     p.shield = 0;
     p.nextBonus = 0;
     this.skillUsed = false;
+    this.cautionUsed = false;
     this.playedThisTurn = 0;
     // お客さんがレジに並ぶ
     const ids = [];
@@ -265,6 +266,47 @@ const G = {
     else this.addLog('アイテムがいっぱいで受け取れなかった…');
   },
 
+  // ---------- 注意する ----------
+  cautionInfo() {
+    const ch = CAUTION.chars[this.charId] || {};
+    const rate = ch.costRate || 1;
+    return {
+      hp: Math.floor(CAUTION.hp * rate), mental: Math.ceil(CAUTION.mental * rate),
+      success: ch.success !== undefined ? ch.success : CAUTION.success, penalty: ch.ratePenalty || 0,
+    };
+  },
+  cautionTarget() {
+    const c = this.front(1)[0];
+    return c && CUSTOMERS[c.id].kind === 'claim' ? c : null;
+  },
+  caution() {
+    if (this.busy || this.cautionUsed) return;
+    const c = this.cautionTarget();
+    if (!c) return;
+    const info = this.cautionInfo();
+    if (this.player.mental < info.mental) { toast('メンタルが足りない…'); return; }
+    this.cautionUsed = true;
+    const def = CUSTOMERS[c.id];
+    if (info.hp) this.takeHit({ hp: info.hp });
+    this.loseMental(info.mental);
+    FX.bubble('player', 'お客様、困ります！', 'angry');
+    if (Math.random() < info.success) {
+      c.done = true; c.left = true; c.cautioned = true; c.justLeft = true;
+      this.stats.came--;
+      this.stats.cautioned = (this.stats.cautioned || 0) + 1;
+      this.stats.ratePenalty = (this.stats.ratePenalty || 0) + info.penalty;
+      this.addLog(`${def.name}に注意した。しぶしぶ帰っていった`);
+      Sound.play('guard');
+    } else {
+      this.addLog(`${def.name}に注意したら逆ギレされた！`);
+      c.irr = (def.patience || 1) - 1;
+      this.tickIrritation();
+    }
+    render();
+    if (this.player.hp <= 0) { this.busy = true; wait(700).then(() => this.endShift(true)); return; }
+    if (this.waiting().length === 0) { this.busy = true; wait(700).then(() => this.allServed()); }
+  },
+
   // ---------- トイレ休憩 ----------
   toiletReady() { return this.turnIdx - this.lastToilet >= TOILET.cooldown; },
   goToilet() {
@@ -343,10 +385,74 @@ const G = {
     // 岩田舎：専用カードを使うと次の選択肢+1
     const ch = CHARS[this.charId];
     if (card && ch.ownCardDraw && d.char === this.charId) this.moreOptions(ch.ownCardDraw);
+    this.tickIrritation();
+    if (p.hp <= 0) {
+      this.busy = true;
+      render();
+      wait(700).then(() => this.endShift(true));
+      return;
+    }
     render();
     if (this.waiting().length === 0) {
       this.busy = true;
       wait(700).then(() => this.allServed());
+    }
+  },
+
+  // 体力・メンタルを削られる（ガードで体力ダメージを防ぐ）
+  takeHit(left) {
+    const p = this.player;
+    if (left.hp) {
+      const blocked = Math.min(p.guard, left.hp);
+      p.guard -= blocked;
+      const dmg = left.hp - blocked;
+      p.hp = Math.max(0, p.hp - dmg);
+      floatText('player', dmg > 0 ? `-${dmg}💪` : 'ガード！', dmg > 0 ? 'dmg' : 'guard');
+      if (dmg > 0) { shake('player'); FX.hit(); Sound.play('hurt'); } else Sound.play('guard');
+    }
+    if (left.mental) {
+      p.mental = Math.max(0, p.mental - left.mental);
+      floatText('player', `-${left.mental}💗`, 'dmg');
+      Sound.play('mental');
+    }
+  },
+
+  // ---------- イライラゲージ ----------
+  // カードを1枚使うたびに、並んでいる全員のイライラが1たまる。満タンになった人はその場で文句を言う
+  tickIrritation() {
+    const p = this.player;
+    for (const c of this.waiting()) {
+      const def = CUSTOMERS[c.id];
+      const max = def.patience;
+      if (!max) continue;
+      c.irr = (c.irr || 0) + 1;
+      if (c.irr < max) continue;
+      c.irr = 0;
+      const snap = def.snap || {};
+      // 割り込み客はキレると先頭に割り込む
+      if (def.cut) {
+        const i = this.queue.indexOf(c);
+        const firstWaiting = this.queue.indexOf(this.front(1)[0]);
+        if (i > firstWaiting) {
+          this.queue.splice(i, 1);
+          this.queue.splice(firstWaiting, 0, c);
+          this.addLog(`${def.name}が列の先頭に割り込んだ！`);
+        }
+      }
+      if (!snap.hp && !snap.mental) continue;
+      const say = def.snapSay || (c.mood ? c.mood.say : def.say);
+      if (p.shield > 0) {
+        p.shield--;
+        floatText('player', 'ちょっと待って！', 'guard');
+        FX.bubble(`cust-${c.key}`, 'しょうがないなぁ', 'happy');
+        Sound.play('guard');
+        continue;
+      }
+      this.addLog(`${def.name}がキレた！「${say}」`);
+      FX.bubble(`cust-${c.key}`, say, 'angry');
+      c.justSnapped = true;
+      this.takeHit(snap);
+      if (p.hp <= 0) break;
     }
   },
 
@@ -453,19 +559,7 @@ const G = {
         continue;
       }
       FX.bubble(`cust-${c.key}`, say, left.hp || left.mental ? 'angry' : '');
-      if (left.hp) {
-        const blocked = Math.min(p.guard, left.hp);
-        p.guard -= blocked;
-        const dmg = left.hp - blocked;
-        p.hp = Math.max(0, p.hp - dmg);
-        floatText('player', dmg > 0 ? `-${dmg}💪` : 'ガード！', dmg > 0 ? 'dmg' : 'guard');
-        if (dmg > 0) { shake('player'); FX.hit(); Sound.play('hurt'); } else Sound.play('guard');
-      }
-      if (left.mental) {
-        p.mental = Math.max(0, p.mental - left.mental);
-        floatText('player', `-${left.mental}💗`, 'dmg');
-        Sound.play('mental');
-      }
+      this.takeHit(left);
       c.done = true;
       c.left = true;
       c.justLeft = true;
@@ -488,7 +582,7 @@ const G = {
   // ---------- 本日の評価 ----------
   endShift(fainted) {
     const st = this.stats;
-    const rate = st.came ? Math.round((st.served / st.came) * 100) : 0;
+    const rate = Math.max(0, (st.came ? Math.round((st.served / st.came) * 100) : 0) - (st.ratePenalty || 0));
     let rank = 'D';
     let bossReward = null;
     if (!fainted) {
@@ -732,6 +826,17 @@ function effectText(def, c) {
   return parts.join('');
 }
 
+// イライラゲージ（たまると、その場で文句を言われる）
+function irrGauge(c) {
+  const def = CUSTOMERS[c.id];
+  const max = def.patience;
+  if (!max) return '';
+  const n = c.irr || 0;
+  let pips = '';
+  for (let i = 0; i < max; i++) pips += `<i class="${i < n ? 'on' : ''}"></i>`;
+  return `<div class="irr ${n >= max - 1 ? 'danger' : ''}" title="イライラ ${n}/${max}"><span>😤</span>${pips}</div>`;
+}
+
 function bar(cur, max, cls) {
   const pct = Math.max(0, Math.min(100, (cur / max) * 100));
   return `<div class="bar ${cls}"><div class="fill" style="width:${pct}%"></div><span>${cur}/${max}</span></div>`;
@@ -792,6 +897,11 @@ function shiftTrack() {
 }
 
 function render() {
+  renderScreen();
+  if (typeof BGM !== 'undefined') BGM.update();
+}
+
+function renderScreen() {
   const s = G.screen;
   const root = document.getElementById('app');
 
@@ -799,7 +909,7 @@ function render() {
     root.innerHTML = `
       <div class="screen title">
         <div class="logo">🛒</div>
-        <h1>レジ前の戦い</h1>
+        <h1>接客無双</h1>
         <p class="sub">スーパーのレジ店員ローグライク・カードゲーム</p>
         <div class="rules">
           <p>レジに次々並ぶお客さんを、カードで<b>接客</b>してお会計しよう！</p>
@@ -807,6 +917,7 @@ function render() {
              💗 カードは<b>メンタル</b>を払って使う（ターン終了時に回復）<br>
              🧾 お客さんの<b>手間</b>を0にするとお会計完了<br>
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
+             😤 カードを使うたびに並んでいる人の<b>イライラ</b>がたまる。満タンになるとその場で文句を言われる<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる</p>
           <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！シフトが終わると評価と給料が出るよ。</p>
         </div>
@@ -851,18 +962,18 @@ function render() {
       // 次のお客さんだけタイプが分かる。後ろの人は伏せておく
       const hidden = !c.done && c !== next;
       const cls = [c.done ? (c.left ? 'gone' : 'paid') : '', tgt === c ? 'target' : '', hidden ? 'hidden' : '', !hidden && def.boss ? 'boss' : '',
-        G.enterAnim ? 'enter' : '', c.justPaid ? 'justpaid' : '', c.justLeft ? 'justleft' : ''].join(' ');
-      c.justPaid = false; c.justLeft = false;
+        G.enterAnim ? 'enter' : '', c.justPaid ? 'justpaid' : '', c.justLeft ? 'justleft' : '', c.justSnapped ? 'justleft' : ''].join(' ');
+      c.justPaid = false; c.justLeft = false; c.justSnapped = false;
       let body;
       if (c.done) {
         body = `<div class="cemo">${c.handed ? '👔' : c.left ? '💨' : '🙆'}</div><div class="cn">${esc(def.name)}</div>
-          <div class="cstate">${c.handed ? '店長が対応中' : c.left ? '帰った' : 'お会計完了'}</div>`;
+          <div class="cstate">${c.handed ? '店長が対応中' : c.cautioned ? '注意されて退場' : c.left ? '帰った' : 'お会計完了'}</div>`;
       } else if (hidden) {
         body = `<div class="cemo">👤</div><div class="cn">？？？</div>
-          ${c.rest < c.need ? bar(c.rest, c.need, 'need') : '<div class="eff">どんな人かな…</div>'}`;
+          ${c.rest < c.need ? bar(c.rest, c.need, 'need') : '<div class="eff">どんな人かな…</div>'}${irrGauge(c)}`;
       } else {
         body = `<div class="cemo">${def.emoji}</div><div class="cn">${esc(def.name)}</div>
-          ${bar(c.rest, c.need, 'need')}<div class="eff">${effectText(def, c)}</div>`;
+          ${bar(c.rest, c.need, 'need')}${irrGauge(c)}<div class="eff">${effectText(def, c)}</div>`;
       }
       return `<div class="cust ${cls}" id="cust-${c.key}" style="--i:${c.key}">${c === next ? '<div class="nexttag">次のお客さん</div>' : ''}${body}</div>`;
     }).join('');
@@ -904,6 +1015,7 @@ function render() {
       ${G.event && !G.eventHidden ? eventModal() : ''}
       <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls)}</div>
       <div class="sidebtns">
+        ${G.cautionTarget() && !G.cautionUsed ? (() => { const ci = G.cautionInfo(); return `<button class="btn caution" onclick="G.caution()" ${G.busy ? 'disabled' : ''}>🗣️ 注意する<small>${ci.hp ? `💪-${ci.hp} ` : ''}💗-${ci.mental}${ci.success < 1 ? `・成功${Math.round(ci.success * 100)}%` : ''}</small></button>`; })() : ''}
         <button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.toiletReady() ? `💗+${TOILET.mental}` : `ターン${G.lastToilet + TOILET.cooldown + 1}から`}</small></button>
         <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ターン終了</button>
       </div></div>

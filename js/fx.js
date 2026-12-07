@@ -3,6 +3,64 @@
 //  画面は毎回まるごと描き直すので、演出は body 直下に重ねて出す
 // =========================================================
 
+// ----- BGM（通常とトラブル時の2曲をループ。🔊でオンオフ） -----
+const BGM = {
+  tracks: { normal: 'audio/perfectly_stocked.mp3', trouble: 'audio/pantry_panic.mp3' },
+  vol: 0.35,
+  els: {},
+  current: null,     // いま鳴らしたい曲
+  unlocked: false,   // ブラウザは最初のタップまで音を出せない
+  el(name) {
+    if (!this.els[name]) {
+      const a = new Audio(this.tracks[name]);
+      a.loop = true; a.preload = 'auto'; a.volume = 0;
+      this.els[name] = a;
+    }
+    return this.els[name];
+  },
+  // いまの状況でどっちの曲を鳴らすか
+  want() {
+    if (typeof G === 'undefined') return 'normal';
+    if (G.event) return 'trouble';
+    if (G.screen === 'turn') {
+      const w = G.waiting();
+      if (w.some(c => c.id === 'boss')) return 'trouble';
+      if (w[0] && CUSTOMERS[w[0].id].kind === 'claim') return 'trouble';
+    }
+    return 'normal';
+  },
+  update() {
+    if (typeof G !== 'undefined' && G.fast) return;
+    const name = Sound.muted || !this.unlocked ? null : this.want();
+    if (name === this.current) return;
+    this.current = name;
+    for (const k of Object.keys(this.tracks)) {
+      if (k === name) this.fadeTo(this.el(k), this.vol, true);
+      else if (this.els[k]) this.fadeTo(this.els[k], 0, false);
+    }
+  },
+  // 曲の切り替えは少しずつ音量を変えてつなぐ
+  fadeTo(a, target, play) {
+    clearInterval(a._fade);
+    if (play && a.paused) { if (a.volume === 0 && a.currentTime > 0 && !a._keep) a.currentTime = 0; const p = a.play(); if (p) p.catch(() => {}); }
+    const step = 0.05;
+    a._fade = setInterval(() => {
+      const d = target - a.volume;
+      if (Math.abs(d) <= step) {
+        a.volume = target; clearInterval(a._fade);
+        if (target === 0) a.pause();
+      } else a.volume = Math.max(0, Math.min(1, a.volume + Math.sign(d) * step));
+    }, 40);
+  },
+  unlock() {
+    if (this.unlocked) return;
+    this.unlocked = true;
+    this.update();
+  },
+};
+document.addEventListener('pointerdown', () => BGM.unlock(), { once: true, capture: true });
+document.addEventListener('keydown', () => BGM.unlock(), { once: true, capture: true });
+
 // ----- 効果音（Web Audio で鳴らす。音声ファイルは使わない） -----
 const Sound = {
   ctx: null,
@@ -15,6 +73,7 @@ const Sound = {
     try { localStorage.setItem('reji-mae-muted', this.muted ? '1' : '0'); } catch (e) { /* 保存できない環境 */ }
     if (!this.muted) this.play('tap');
     render();
+    if (typeof BGM !== 'undefined') BGM.update();
   },
   ac() {
     if (!this.ctx) {

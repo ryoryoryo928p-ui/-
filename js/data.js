@@ -288,24 +288,26 @@ const CHARS = {
 // need: 会計に必要な接客量（手間）
 // left: 会計できずにターンが終わったときに削られるもの / done: 会計できたときのごほうび
 // cut: 列に割り込む
+// patience: 我慢できる量。カードを1枚使うたびにイライラが1たまり、満タンになるとキレて snap の分だけ削ってくる
+//           割り込み客はキレると列の先頭に割り込む
 const CUSTOMERS = {
   // いいお客さん
-  obaachan: { kind: 'good', name: '常連のおばあちゃん', emoji: '👵', need: 3, done: { mental: 3 },
+  obaachan: { kind: 'good', patience: 8, snap: { mental: 1 }, name: '常連のおばあちゃん', emoji: '👵', need: 3, done: { mental: 3 },
     say: 'またね〜', doneSay: 'いつもありがとうねぇ' },
-  gakusei:  { kind: 'good', name: 'ほめてくれる学生', emoji: '🧑‍🎓', need: 2, done: { mental: 2, next: 2 },
+  gakusei: { kind: 'good', patience: 6, snap: { mental: 2 }, name: 'ほめてくれる学生', emoji: '🧑‍🎓', need: 2, done: { mental: 2, next: 2 },
     say: 'また来まーす', doneSay: 'レジ打つの速いっすね！' },
   // 普通のお客さん
-  kaishain: { kind: 'normal', name: '会社員', emoji: '🧑‍💼', need: 4, left: { hp: 1 }, say: '昼休み終わっちゃう…' },
-  shufu:    { kind: 'normal', name: 'カゴいっぱいの主婦', emoji: '🛒', need: 8, left: { hp: 1 }, say: '今日は特売日なのよ' },
-  ojiisan:  { kind: 'normal', name: '小銭で払うおじいさん', emoji: '👴', need: 6, left: { mental: 2 }, say: 'えーと、1円玉が…' },
+  kaishain: { kind: 'normal', patience: 5, snap: { hp: 1 }, name: '会社員', emoji: '🧑‍💼', need: 4, left: { hp: 1 }, say: '昼休み終わっちゃう…' },
+  shufu: { kind: 'normal', patience: 6, snap: { hp: 1 }, name: 'カゴいっぱいの主婦', emoji: '🛒', need: 8, left: { hp: 1 }, say: '今日は特売日なのよ' },
+  ojiisan: { kind: 'normal', patience: 7, snap: { mental: 3 }, name: '小銭で払うおじいさん', emoji: '👴', need: 6, left: { mental: 2 }, say: 'えーと、1円玉が…' },
   // クレーマー
-  pointwasure: { kind: 'claim', name: 'ポイントカード忘れた人', emoji: '💳', need: 6, left: { hp: 1, mental: 3 }, say: '後から付けてよ！' },
-  tenchouyobe: { kind: 'claim', name: '「店長呼べ」おじさん', emoji: '😠', need: 9, left: { hp: 2, mental: 3 }, say: '店長を呼べ！！' },
-  warikomi:    { kind: 'claim', name: '割り込み客', emoji: '🏃', need: 4, left: { hp: 1, mental: 1 }, cut: true, say: '急いでるんで先いい？' },
+  pointwasure: { kind: 'claim', patience: 4, snap: { hp: 1, mental: 3 }, name: 'ポイントカード忘れた人', emoji: '💳', need: 6, left: { hp: 1, mental: 3 }, say: '後から付けてよ！' },
+  tenchouyobe: { kind: 'claim', patience: 3, snap: { hp: 2, mental: 3 }, name: '「店長呼べ」おじさん', emoji: '😠', need: 9, left: { hp: 2, mental: 3 }, say: '店長を呼べ！！' },
+  warikomi: { kind: 'claim', patience: 3, snap: { hp: 1 }, name: '割り込み客', emoji: '🏃', need: 4, left: { hp: 1, mental: 1 }, cut: true, say: '急いでるんで先いい？' },
   // イベント用
   fugou:   { kind: 'special', name: '謎の大富豪', emoji: '🎩', need: 12, done: { money: 2000 }, say: 'また今度にしよう', doneSay: 'うむ、よい接客だった' },
   // 最終ターン
-  boss:    { kind: 'boss', name: '伝説のクレーマー', emoji: '👹', need: 28,
+  boss:    { kind: 'boss', patience: 2, snap: { hp: 2, mental: 5 }, name: '伝説のクレーマー', emoji: '👹', need: 28,
     // 来るたびに行動が変わる（ターン開始時にこの中から1つ選ばれる）
     moods: [
       { label: '大声で怒鳴る', left: { hp: 5, mental: 2 }, say: '責任者を出しなさい！！' },
@@ -352,7 +354,7 @@ const DAY_NAMES = ['月', '火', '水', '木', '金'];
 // 日がたつほどお客さんの手間が増える（1日目=1.0）
 const DAY_NEED_SCALE = [1.0, 1.08, 1.16, 1.24, 1.32];
 // お客さん全体の手間の倍率（3択ルールで何枚でも使えるので高め）
-const NEED_SCALE = 1.8;
+const NEED_SCALE = 1.0;
 
 // ----- 本日の評価と給料 -----
 const WAGE = {
@@ -456,5 +458,18 @@ const EVENTS = {
         run: (g) => { g.challenge = { money: 1500, fail: 4 }; } },
       { label: 'いつも通りやる', desc: '落ち着いていこう。ガード+2', run: (g) => g.gainGuard(2) },
     ],
+  },
+};
+
+// ----- 注意する -----
+// 非常識なお客さん（クレーマー）が列の先頭にいるとき、体力とメンタルを払って注意して帰ってもらう。1ターン1回
+// 会計ではないので給料は増えない（お会計率の計算からは外す）
+const CAUTION = {
+  hp: 1, mental: 3,
+  success: 0.7,           // 成功する確率。失敗するとその人がすぐキレる
+  // キャラごとの違い
+  chars: {
+    oomoto:  { costRate: 0.5 },                  // ベテランなのでコスト半分
+    iwataya: { success: 1.0, ratePenalty: 3 },   // 言い方がきついので必ず成功、でもお会計率が3%下がる
   },
 };
