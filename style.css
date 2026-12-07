@@ -350,3 +350,56 @@ img.cemoji { width: 60px; height: 60px; }
 .btn.redraw { background: #e39b23; box-shadow: 0 3px 0 #a86f12; display: flex; flex-direction: column; line-height: 1.2; padding: 6px 14px; }
 .btn.redraw small { font-size: .7em; font-weight: normal; }
 .btn.redraw:disabled { background: #bbb; box-shadow: 0 3px 0 #888; }
+
+/* ===== プレイ画面をスマホ1画面に収めるレイアウト ===== */
+.screen.turn { padding: 6px 8px 10px; }
+.screen.turn .track { margin: 2px 0 6px; gap: 4px; }
+.screen.turn .tk { width: 24px; height: 24px; line-height: 20px; font-size: .72em; }
+.screen.turn .queue { display: flex; flex-wrap: nowrap; align-items: center; gap: 5px; overflow-x: auto; padding: 10px 2px 4px; grid-template-columns: none; }
+.screen.turn .cust { flex: 0 0 auto; padding: 3px; border-width: 2px; border-radius: 10px; }
+.screen.turn .cust.small { width: 44px; }
+.screen.turn .cust.small .cemo { font-size: 24px; }
+.screen.turn .cust.done { width: 28px; padding: 2px; }
+.screen.turn .cust.done .cemo { font-size: 16px; }
+.screen.turn .cust.front { flex: 1 1 auto; min-width: 190px; display: flex; align-items: center; gap: 6px; text-align: left; padding: 4px 8px; transform: none; }
+.screen.turn .cust.front .cemo { font-size: 38px; }
+.screen.turn .cust.front .cinfo { flex: 1; min-width: 0; }
+.screen.turn .cust.front .cn { min-height: 0; justify-content: flex-start; margin: 0 0 2px; font-size: .78em; }
+.screen.turn .cust.front .irr { justify-content: flex-start; flex-wrap: wrap; }
+.screen.turn .cust.front .eff { margin-top: 2px; font-size: .64em; line-height: 1.3; }
+.screen.turn .cust.front .eff span { display: inline; margin-right: 4px; }
+.screen.turn .nexttag { left: 6px; right: auto; top: -9px; }
+.irrmini { font-size: 9px; font-weight: bold; color: #a08f7a; line-height: 1.1; }
+.irrmini::before { content: '😤'; font-size: 8px; }
+.irrmini.danger { color: var(--accent); animation: blink .6s infinite; }
+.screen.turn .log { min-height: 2.6em; max-height: 2.6em; overflow: hidden; font-size: .74em; margin: 2px 0; }
+.screen.turn .player { padding: 4px 8px; gap: 6px; border-radius: 12px; }
+.screen.turn .pemoji { font-size: 30px; width: 34px; height: 34px; }
+.screen.turn .pbars { gap: 3px; }
+.screen.turn .pbars .bar { height: 14px; }
+.screen.turn .pbars .bar span { line-height: 14px; font-size: 10px; }
+.screen.turn .pside { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 46%; gap: 2px; font-size: .9em; }
+.screen.turn .itembar { margin-top: 4px; }
+.screen.turn .islot { min-height: 0; padding: 2px; }
+.screen.turn .islot .itext { display: none; }
+.screen.turn .piles { margin: 4px 0 2px; font-size: .68em; }
+.frontband { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 2px 8px; background: #fff; border: 2px solid var(--accent); border-radius: 10px; padding: 3px 8px; margin: 4px auto 2px; max-width: 440px; font-size: .78em; }
+.frontband.claim, .frontband.boss { background: #fff0ec; }
+.frontband.empty { border-color: #ddd; color: #999; }
+.fbemo { font-size: 1.3em; line-height: 1; }
+.fbname { font-weight: bold; }
+.fbst.bad { color: var(--accent); }
+.fbst.danger { color: var(--accent); font-weight: bold; animation: blink .6s infinite; }
+.screen.turn .hand { margin: 8px 0 6px; flex-wrap: nowrap; gap: 5px; }
+.screen.turn .hand .card { width: calc((100% - 10px) / 3); max-width: 120px; min-height: 118px; padding-top: 16px; }
+.screen.turn .skillrow { gap: 8px; margin-top: 4px; align-items: stretch; }
+.screen.turn .skillslot .card { width: 128px; padding-top: 16px; }
+.screen.turn .skillslot .card .ctext { font-size: .66em; }
+.screen.turn .sidebtns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; flex: 1; max-width: 230px; align-content: start; }
+.screen.turn .sidebtns .btn { padding: 5px 6px; font-size: .82em; margin: 0; }
+.screen.turn .sidebtns .btn small { font-size: .68em; }
+.screen.turn .sidebtns .btn.endturn { grid-column: 1 / -1; }
+.screen.turn .islot.empty { display: none; }
+.screen.turn .itembar .islot { flex: 0 1 140px; flex-direction: row; gap: 4px; justify-content: center; }
+.screen.turn .log { min-height: 0; max-height: 2.6em; }
+.screen.turn .log:empty, .screen.turn .log.blank { display: none; }

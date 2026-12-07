@@ -898,11 +898,31 @@ function effectText(def, c) {
 }
 
 // イライラゲージ（たまると、その場で文句を言われる）
-function irrGauge(c) {
+// 手札のすぐ上に出す「いまの先頭のお客さん」の帯
+function frontBand(c) {
+  if (!c) return '<div class="frontband empty">列にお客さんはいない</div>';
+  const def = CUSTOMERS[c.id];
+  const left = c.mood ? c.mood.left : def.left;
+  const l = [];
+  if (left && left.hp) l.push(`💪-${left.hp}`);
+  if (left && left.mental) l.push(`💗-${left.mental}`);
+  const max = def.patience;
+  const irr = c.irr || 0;
+  return `<div class="frontband ${def.kind}">
+    <span class="fbemo">${def.emoji}</span>
+    <span class="fbname">先頭：${esc(def.name)}</span>
+    <span class="fbst">🧾${c.rest}/${c.need}</span>
+    ${max ? `<span class="fbst ${irr >= max - 1 ? 'danger' : ''}">😤${irr}/${max}</span>` : ''}
+    ${l.length ? `<span class="fbst bad">残すと${l.join('')}</span>` : ''}
+  </div>`;
+}
+
+function irrGauge(c, mini = false) {
   const def = CUSTOMERS[c.id];
   const max = def.patience;
   if (!max) return '';
   const n = c.irr || 0;
+  if (mini) return `<div class="irrmini ${n >= max - 1 ? 'danger' : ''}">${n}/${max}</div>`;
   let pips = '';
   for (let i = 0; i < max; i++) pips += `<i class="${i < n ? 'on' : ''}"></i>`;
   return `<div class="irr ${n >= max - 1 ? 'danger' : ''}" title="イライラ ${n}/${max}"><span>😤</span>${pips}</div>`;
@@ -1037,18 +1057,19 @@ function renderScreen() {
       const cls = [c.done ? (c.left ? 'gone' : 'paid') : '', tgt === c ? 'target' : '', hidden ? 'hidden' : '', !hidden && def.boss ? 'boss' : '',
         G.enterAnim ? 'enter' : '', c.justPaid ? 'justpaid' : '', c.justLeft ? 'justleft' : '', c.justSnapped ? 'justleft' : ''].join(' ');
       c.justPaid = false; c.justLeft = false; c.justSnapped = false;
+      const isFront = c === next;
       let body;
       if (c.done) {
-        body = `<div class="cemo">${c.handed ? '👔' : c.left ? '💨' : '🙆'}</div><div class="cn">${esc(def.name)}</div>
-          <div class="cstate">${c.handed ? '店長が対応中' : c.cautioned ? '注意されて退場' : c.left ? '帰った' : 'お会計完了'}</div>`;
+        body = `<div class="cemo">${c.handed ? '👔' : c.left ? '💨' : '🙆'}</div>`;
       } else if (hidden) {
-        body = `<div class="cemo">👤</div><div class="cn">？？？</div>
-          ${c.rest < c.need ? bar(c.rest, c.need, 'need') : '<div class="eff">どんな人かな…</div>'}${irrGauge(c)}`;
+        body = `<div class="cemo">👤</div>${irrGauge(c, true)}`;
+      } else if (!isFront) {
+        body = `<div class="cemo">${def.emoji}</div>${irrGauge(c, true)}`;
       } else {
-        body = `<div class="cemo">${def.emoji}</div><div class="cn">${esc(def.name)}</div>
-          ${bar(c.rest, c.need, 'need')}${irrGauge(c)}<div class="eff">${effectText(def, c)}</div>`;
+        body = `<div class="cemo">${def.emoji}</div><div class="cinfo"><div class="cn">${esc(def.name)}</div>
+          ${bar(c.rest, c.need, 'need')}${irrGauge(c)}<div class="eff">${effectText(def, c)}</div></div>`;
       }
-      return `<div class="cust ${cls}" id="cust-${c.key}" style="--i:${c.key}">${c === next ? '<div class="nexttag">次のお客さん</div>' : ''}${body}</div>`;
+      return `<div class="cust ${cls} ${c.done ? 'done' : ''} ${isFront ? 'front' : 'small'}" id="cust-${c.key}" style="--i:${c.key}">${isFront ? '<div class="nexttag">先頭</div>' : ''}${body}</div>`;
     }).join('');
     let drawnIdx = 0;
     const hand = G.hand.map((c, i) => {
@@ -1066,7 +1087,7 @@ function renderScreen() {
     root.innerHTML = `${topbar()}<div class="screen turn">
       ${shiftTrack()}
       <div class="queue">${queue}</div>
-      <div class="log">${G.log.map(esc).join('<br>') || '&nbsp;'}</div>
+      <div class="log ${G.log.length ? '' : 'blank'}">${G.log.slice(0, 2).map(esc).join('<br>')}</div>
       <div class="player" id="player">
         ${charIcon(ch, 'pemoji')}
         <div class="pbars">
@@ -1084,9 +1105,9 @@ function renderScreen() {
           ${G.challenge ? `<div class="pw nori">👔店長チェック中</div>` : ''}
         </div>
       </div>
-      ${itemBar(true)}
-      <div class="piles">山札 ${G.drawPile.length} ・ 捨て札 ${G.discard.length} ・ このターン ${G.playedThisTurn}枚${G.waiting().length ? `・${G.playedThisTurn % IRR_EVERY === IRR_EVERY - 1 ? '<b class="irrwarn">次の1枚で全員イライラ+1</b>' : '次の1枚はクレーマーだけイライラ+1'}` : ''}</div>
-      <div class="hint">${G.hand.length ? '選択肢から1枚えらんで使おう' : ''}</div>
+      ${G.items.some(Boolean) ? itemBar(true) : ''}
+      <div class="piles">山札${G.drawPile.length}・捨て札${G.discard.length}・このターン${G.playedThisTurn}枚${G.waiting().length ? `・${G.playedThisTurn % IRR_EVERY === IRR_EVERY - 1 ? '<b class="irrwarn">次で全員😤+1</b>' : '次はクレーマーだけ😤+1'}` : ''}</div>
+      ${frontBand(next)}
       <div class="hand">${hand}</div>
       ${G.event && !G.eventHidden ? eventModal() : ''}
       <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(sk.cost) : 0)}</div>
