@@ -482,3 +482,4 @@ html, body { overflow-x: hidden; }
 .eqbox { display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; align-items: center; border: 1px solid #e3cfa0; border-radius: 8px; padding: 1px 3px; }
 .eqtag { font-size: .6em; font-weight: bold; color: #8a6d3b; }
 .itag { flex: 0 0 auto; font-size: 10px; font-weight: bold; color: #8a6d3b; line-height: 1.15; text-align: center; align-self: center; }
+.eqkind { font-size: .75em; color: #a08f7a; margin-right: 2px; }

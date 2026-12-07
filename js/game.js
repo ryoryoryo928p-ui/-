@@ -1311,7 +1311,8 @@ function renderScreen() {
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる<br>
-             🎒 使い切りの<b>アイテムは最大${ITEM_SLOTS}つ</b>まで。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる</p>
+             🎒 使い切りの<b>アイテムは最大${ITEM_SLOTS}つ</b>まで。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる<br>
+             🧴 <b>持ち込みアイテム</b>（水筒・ハンドクリーム・メモ帳など）は、シフトごとにランダムで1つ自動で持っていく。買わなくてもOK</p>
           <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！</p>
           <p>💴 給料は<b>所持金</b>として貯まる。🏪お店で家具や店員アイテムを買って、🏠部屋に置くと店員が強くなるよ。</p>
         </div>
@@ -1488,8 +1489,8 @@ function renderScreen() {
         <div class="pside">
           <div class="pguard">🛡️ ${p.guard}</div>
           <div class="eqbox"><span class="eqtag">装備</span>
-          ${G.bring ? `<div class="pw charm" onclick="G.addLog('${BRING[G.bring].icon} ${esc(BRING[G.bring].name)}：${esc(BRING[G.bring].desc)}${G.bringUsed ? '（使用済み）' : ''}'); render()">${BRING[G.bring].icon}${esc(BRING[G.bring].name)}${G.bringUsed ? '✓' : ''}</div>` : ''}
-          ${(() => { const cm = charmDef(G.charId); return cm ? `<div class="pw charm" title="${esc(cm.desc)}" onclick="G.addLog('${cm.icon} ${esc(cm.name)}：${esc(cm.desc)}'); render()">${cm.icon}${esc(cm.name)}</div>` : ''; })()}
+          ${G.bring ? `<div class="pw charm" onclick="G.addLog('${BRING[G.bring].icon} ${esc(BRING[G.bring].name)}：${esc(BRING[G.bring].desc)}${G.bringUsed ? '（使用済み）' : ''}'); render()"><small class="eqkind">今日の持込</small>${BRING[G.bring].icon}${esc(BRING[G.bring].name)}${G.bringUsed ? '✓' : ''}</div>` : ''}
+          ${(() => { const cm = charmDef(G.charId); return cm ? `<div class="pw charm" title="${esc(cm.desc)}" onclick="G.addLog('${cm.icon} ${esc(cm.name)}：${esc(cm.desc)}'); render()"><small class="eqkind">固有</small>${cm.icon}${esc(cm.name)}</div>` : ''; })()}
           </div>
           ${ch.learner ? `<div class="pw learnbox" title="覚えたボーナス">📗 い+${G.learned.good} 普+${G.learned.normal} ク+${G.learned.claim}</div>` : ''}
           ${p.shield ? `<div class="pw">✋ふせぐ×${p.shield}</div>` : ''}
