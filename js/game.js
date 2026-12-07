@@ -310,6 +310,16 @@ const G = {
     for (const [id, w] of Object.entries(t.pool)) pool[id] = CUSTOMERS[id].kind === 'claim' ? w * df.claim : w;
     const count = t.count + (!t.boss && this.turnIdx >= 4 ? df.extra : 0);
     for (let i = 0; i < count; i++) ids.push(weighted(pool));
+    // バイトLv5〜：後半の道中はクレーマー系が必ず混ざる（ふつうのお客さんと入れかえ）
+    if (!t.boss) {
+      const claimPool = {};
+      for (const [id, w] of Object.entries(t.pool)) if (CUSTOMERS[id].kind === 'claim') claimPool[id] = w;
+      let need = midClaimMin(curLevel(), this.turnIdx) - ids.filter(id => CUSTOMERS[id].kind === 'claim').length;
+      for (let i = ids.length - 1; i >= 0 && need > 0 && Object.keys(claimPool).length; i--) {
+        if (CUSTOMERS[ids[i]].kind === 'claim') continue;
+        ids[i] = weighted(claimPool); need--;
+      }
+    }
     const midBoss = !t.boss && this.turnIdx === MID_BOSS_TURN && curLevel() >= MID_BOSS_LV;
     if (t.boss) ids.push(t.boss);
     if (midBoss) ids.push('bossMid');

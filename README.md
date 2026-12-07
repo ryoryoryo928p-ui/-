@@ -69,3 +69,4 @@
 - お店画面BGM sunday_market_stroll.mp3、結果画面（本日の評価・週のまとめ）BGM stage_clear_bonus.mp3、メニュー画面（タイトル・モード・キャラ選択・部屋・あそびかた）BGM sunlight_through_the_blinds.mp3
 - Claudeのページで開いたときはページ自身の保存場所（自分専用）にもセーブ（js/cloud.js）。GitHub Pagesでは今までどおりブラウザに保存
 - 休憩ターンで店長の差し入れ：使い切りアイテムを1つ必ずもらえる（いっぱいなら入れかえ/受け取らない）
+- バイトLv5〜：6・7ターン目にクレーマー系が最低1人（Lv12〜は5ターン目にも1人・7ターン目は2人）（data.js midClaimMin）

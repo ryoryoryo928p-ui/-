@@ -1003,6 +1003,13 @@ const LV_DIFF = {
   wageLate: 0.05,      // Lv16〜50は1レベルごとに+5%
   maxLv: 50,
 };
+// 道中のきつさ（バイトLv5〜）：後半ターンに最低これだけクレーマー系が並ぶ。[ターン番号(0始まり)]: 人数
+// Lv4以下はなし。Lv5〜は6・7ターン目に1人ずつ、Lv12〜は5ターン目にも1人・7ターン目は2人
+function midClaimMin(lv, turnIdx) {
+  if (lv < 5) return 0;
+  const t = lv >= 12 ? { 4: 1, 5: 1, 6: 2 } : { 5: 1, 6: 1 };
+  return t[turnIdx] || 0;
+}
 // バイトレベルごとの難しさ（手間の倍率・クレーマーの倍率・後半の追加人数・給料の倍率）
 function lvDiff(lv) {
   const a = Math.min(lv, LV_DIFF.softLv) - 1;
