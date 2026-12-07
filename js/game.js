@@ -33,6 +33,8 @@ const Save = {
     if (!d.charmSel || typeof d.charmSel !== 'object') d.charmSel = {};
     if (!d.charXp || typeof d.charXp !== 'object') d.charXp = {};
     if (!d.hints || typeof d.hints !== 'object') d.hints = {};
+    if (!d.zukan || typeof d.zukan !== 'object') d.zukan = {};
+    for (const k of ['cust', 'card', 'item']) if (!d.zukan[k] || typeof d.zukan[k] !== 'object') d.zukan[k] = {};
     return d;
   },
   store() {
@@ -306,6 +308,8 @@ const G = {
     if (p.shield) Hint.show('shield');
     p.nextBonus = 0;
     this.skillUsed = false;
+    this.turnCostUp = 0;
+    this.blackout = false;
     this.stallActive = (this.stall || 0) > 0;
     if (this.stallActive) this.stall--;
     this.cautionUsed = false;
@@ -548,6 +552,16 @@ const G = {
     floatText('player', `-${n}💗`, 'dmg');
     Sound.play('mental');
   },
+  // まかない：持っていないレアを1枚デッキへ
+  giveRandomRare() {
+    const rares = this.cardPool('rare');
+    if (!rares.length) { this.gainMental(this.player.maxMental); this.addLog('もう教わることはない！（メンタル全回復）'); return; }
+    const id = pick(rares);
+    const card = makeCard(id);
+    this.deck.push(card);
+    this.discard.push({ ...card });
+    this.addLog(`🍛 先輩のコツ「${CARDS[id].name}」をデッキに入れた！`);
+  },
   giveRandomItem() {
     const id = pick(itemPool(curLevel()));
     if (this.giveItem(id)) this.addLog(`${ITEMS[id].icon}${ITEMS[id].name}をもらった！`);
@@ -678,8 +692,9 @@ const G = {
   // カードの実際のコスト（下国さん：毎ターン最初の2枚はコスト-1）
   cardCost(d) {
     const ch = CHARS[this.charId];
-    if (ch && ch.smart && this.playedThisTurn < (this.charm() === 'yobimegane' ? 3 : 2)) return Math.max(0, d.cost - 1);
-    return d.cost;
+    const up = this.turnCostUp || 0;   // レジ故障・停電
+    if (ch && ch.smart && this.playedThisTurn < (this.charm() === 'yobimegane' ? 3 : 2)) return Math.max(0, d.cost - 1) + up;
+    return d.cost + up;
   },
   // 下国さんのスキル：先頭にするお客さんを選ぶ
   pickFront(key) {
@@ -1088,11 +1103,11 @@ const G = {
     if (this.challenge) {
       if (this.waiting().length === 0) {
         this.stats.bonus += this.challenge.money;
-        this.addLog(`店長「いい接客だね！」 給料+${this.challenge.money}円`);
+        this.addLog(`${this.challenge.ok || '店長「いい接客だね！」'} 給料+${this.challenge.money}円`);
         Sound.play('rank');
       } else {
-        this.addLog('店長「うーん、まだまだだね」');
-        this.loseMental(this.challenge.fail);
+        this.addLog(this.challenge.ng || '店長「うーん、まだまだだね」');
+        if (this.challenge.fail) this.loseMental(this.challenge.fail);
       }
       this.challenge = null;
       render();
@@ -1176,6 +1191,10 @@ const G = {
     if (this.charm() === 'koutsuuhi') {
       const sub = lines.reduce((s, [, v]) => s + v, 0);
       lines.push(['🧾 交通費の精算', Math.round(sub * 0.15)]);
+    }
+    if (this.stats.wageUp) {
+      const sub = lines.reduce((s, [, v]) => s + v, 0);
+      lines.push(['😊 店長ごきげん手当', Math.round(sub * this.stats.wageUp)]);
     }
     if (this.night && !fainted) {
       const sub = lines.reduce((s, [, v]) => s + v, 0);
@@ -1459,6 +1478,7 @@ function effectText(def, c) {
 // 手札のすぐ上に出す「いまの先頭のお客さん」の帯
 function frontBand(c) {
   if (!c) return '<div class="frontband empty">列にお客さんはいない</div>';
+  if (G.blackout) return `<div class="frontband"><span class="fbemo">👤</span><span class="fbname">先頭：？？？（停電中）</span><span class="fbst">🧾残り${c.rest}/${c.need}</span></div>`;
   const def = CUSTOMERS[c.id];
   const left = c.mood ? c.mood.left : def.left;
   const l = [];
@@ -1666,7 +1686,31 @@ const Run = {
   },
 };
 
+// ===== 図鑑（出会ったお客さん・手に入れたカードやアイテムを記録） =====
+const Zukan = {
+  dirty: false,
+  note(kind, id) {
+    const z = Save.data.zukan;
+    if (!z || !z[kind] || z[kind][id]) return;
+    z[kind][id] = 1;
+    this.dirty = true;
+  },
+  // シフト中の画面を描くたびに、見えているものを記録
+  scan() {
+    if (G.fast || !['turn', 'reward', 'rest', 'shop', 'result'].includes(G.screen)) return;
+    const front = G.screen === 'turn' && !G.blackout ? G.front(1)[0] : null;
+    (G.queue || []).forEach(c => { if ((c.done && !c.handed) || c === front) this.note('cust', c.id); });   // 顔を見たお客さんだけ
+    (G.deck || []).forEach(c => this.note('card', c.id));
+    if (G.charId && CHARS[G.charId]) this.note('card', CHARS[G.charId].skillCard);
+    (G.items || []).forEach(id => this.note('item', id));
+    if (G.bring) this.note('item', 'b_' + G.bring);
+    if (this.dirty) { this.dirty = false; Save.store(); }
+  },
+};
+const KIND_LABEL = { good: 'いいお客さん', normal: 'ふつう', claim: 'クレーマー', boss: 'ボス', special: 'イベント' };
+
 function render() {
+  Zukan.scan();
   document.body.classList.toggle('night', !!G.night && ['turn', 'reward', 'rest', 'result'].includes(G.screen));
   renderScreen();
   Run.autosave();
@@ -1691,7 +1735,7 @@ function renderScreen() {
           <button class="modebtn room" onclick="G.roomChar = G.roomChar || 'hinata'; G.screen='room'; render()"><b>🏠 部屋</b></button>
           <button class="modebtn store" onclick="G.screen='store'; render()"><b>🏪 お店</b></button>
         </div>
-        <div class="titlesub"><button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button><button class="btn ghost small howtobtn" onclick="G.saveModal = true; render()">💾 セーブコード</button></div>
+        <div class="titlesub"><button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button><button class="btn ghost small howtobtn" onclick="G.saveModal = true; render()">💾 セーブコード</button><button class="btn ghost small howtobtn" onclick="G.screen='zukan'; render()">📖 図鑑</button></div>
       </div>${SaveCode.modal()}`;
     return;
   }
@@ -1706,6 +1750,37 @@ function renderScreen() {
           <button class="modebtn" onclick="G.chooseMode('${k}')"><b>${m.name}</b><small>${m.desc}</small></button>`).join('')}
         </div>
         <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button>
+      </div>`;
+    return;
+  }
+
+  if (s === 'zukan') {
+    const z = Save.data.zukan;
+    const tab = G.zukanTab || 'cust';
+    const custIds = Object.keys(CUSTOMERS).filter(k => CUSTOMERS[k].kind !== 'boss');
+    const bossIds = Object.keys(CUSTOMERS).filter(k => CUSTOMERS[k].kind === 'boss');
+    const cardIds = [...Object.keys(CARDS), ...Object.keys(SKILL_CARDS)];
+    const itemIds = [...Object.keys(ITEMS), ...Object.keys(BRING).map(k => 'b_' + k)];
+    const tile = (found, icon, name, sub, desc) => found
+      ? `<div class="ztile"><span class="zicon">${icon}</span><div><b>${esc(name)}</b>${sub ? `<small class="zsub">${esc(sub)}</small>` : ''}<small>${esc(desc)}</small></div></div>`
+      : '<div class="ztile unknown"><span class="zicon">❔</span><div><b>？？？</b><small>まだ出会っていない</small></div></div>';
+    const custTile = k => { const d = CUSTOMERS[k]; return tile(z.cust[k], d.emoji, d.name, `${KIND_LABEL[d.kind] || ''}・手間${d.need}`, d.say ? `「${d.say}」` : (d.moods ? `「${d.moods[0].say}」` : '')); };
+    const lists = {
+      cust: { label: '🧑 お客さん', ids: custIds, html: custIds.map(custTile) },
+      boss: { label: '👹 ボス', ids: bossIds, html: bossIds.map(custTile) },
+      card: { label: '🃏 カード', ids: cardIds, html: cardIds.map(k => { const d = CARDS[k] || SKILL_CARDS[k]; const owner = d.char ? CHARS[d.char].name + '専用' : d.rarity === 'skill' ? '必殺' : '共通'; return tile(z.card[k], d.rarity === 'rare' ? '🌟' : d.rarity === 'skill' ? '💥' : '🃏', d.name, `${owner}・コスト${d.cost}${d.rarity === 'rare' ? '・レア' : ''}`, d.text.replace(/\n/g, ' ')); }) },
+      item: { label: '🎒 アイテム', ids: itemIds, html: itemIds.map(k => { if (k.startsWith('b_')) { const b = BRING[k.slice(2)]; return tile(z.item[k], b.icon, b.name, '持ち込み', b.desc); } const it = ITEMS[k]; return tile(z.item[k], it.icon, it.name, '使い切り', it.text); }) },
+    };
+    const zk = { cust: 'cust', boss: 'cust', card: 'card', item: 'item' };
+    const count = t => lists[t].ids.filter(k => z[zk[t]][k]).length;
+    const tabs = Object.entries(lists).map(([k, l]) => `<button class="rtab ${k === tab ? 'on' : ''}" onclick="G.zukanTab='${k}'; render()">${l.label} ${count(k)}/${l.ids.length}</button>`).join('');
+    root.innerHTML = `
+      <div class="screen title zukanscreen">
+        <h2>📖 図鑑</h2>
+        <p class="hint">出会ったお客さん、手に入れたカードやアイテムが記録されるよ</p>
+        <div class="rtabs">${tabs}</div>
+        <div class="zlist">${lists[tab].html.join('')}</div>
+        <div class="rowbtns"><button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
       </div>`;
     return;
   }
@@ -1868,7 +1943,7 @@ function renderScreen() {
     const custHTML = c => {
       const def = CUSTOMERS[c.id];
       // 次のお客さんだけタイプが分かる。後ろの人は伏せておく
-      const hidden = !c.done && c !== next && c !== next2 && G.charm() !== 'incom';
+      const hidden = !c.done && ((c !== next && c !== next2 && G.charm() !== 'incom') || G.blackout);
       const cls = [c.done ? (c.left ? 'gone' : 'paid') : '', tgt === c ? 'target' : '', hidden ? 'hidden' : '', !hidden && def.kind === 'boss' ? 'boss' : '',
         G.enterAnim ? 'enter' : '', c.justPaid ? 'justpaid' : '', c.justLeft ? 'justleft' : '', c.justSnapped ? 'justleft' : '', c.justCut ? 'cutin' : ''].join(' ');
       c.justPaid = false; c.justLeft = false; c.justSnapped = false; c.justCut = false;
@@ -1876,7 +1951,7 @@ function renderScreen() {
       let body;
       if (c.done) {
         body = `<div class="cemo">${c.handed ? '👔' : c.left ? '💨' : '🙆'}</div>`;
-      } else if (!isFront) {
+      } else if (!isFront || hidden) {
         const pct = Math.max(0, Math.min(100, (c.rest / c.need) * 100));
         body = `<div class="cemo">${hidden ? '👤' : def.emoji}</div><div class="minibar"><i style="width:${pct}%"></i></div>${restMini(c)}${irrGauge(c, true)}`;
       } else {
@@ -1933,7 +2008,9 @@ function renderScreen() {
           ${p.powers.plus ? `<div class="pw">✨接客+${p.powers.plus}</div>` : ''}
           ${p.nextBonus ? `<div class="pw nori">次の接客+${p.nextBonus}</div>` : ''}
           ${G.turnBonus ? `<div class="pw">このターン接客+${G.turnBonus}</div>` : ''}
-          ${G.challenge ? `<div class="pw nori">👔店長チェック中</div>` : ''}
+          ${G.challenge ? `<div class="pw nori">${G.challenge.label || '👔店長チェック中'}</div>` : ''}
+          ${G.turnCostUp ? `<div class="pw stallpw">🧾このターンコスト+${G.turnCostUp}</div>` : ''}
+          ${G.blackout ? `<div class="pw stallpw">🔦停電中</div>` : ''}
           ${G.pickLeft || G.pendingPick ? `<div class="pw nori">🛒もう1枚えらべる</div>` : ''}
           ${G.doubleNext ? `<div class="pw nori">🔁次のカード2回発動</div>` : ''}
           ${G.stallActive ? `<div class="pw stallpw">🧔レジ停止中（次の接客が空振り）</div>` : ''}

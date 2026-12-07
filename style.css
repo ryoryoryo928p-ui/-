@@ -521,3 +521,10 @@ h1.gold { color: #d49a00; text-shadow: 0 2px 0 #fff3b0, 0 4px 0 #a87400; }
 /* 深夜シフト */
 body.night { background: #2b2f4a; background-image: repeating-linear-gradient(90deg, #30355a 0 40px, #2b2f4a 40px 80px); }
 body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.night .log, body.night .piles { color: #eef; }
+.zlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; text-align: left; margin: 8px 0; }
+.ztile { display: flex; gap: 6px; align-items: flex-start; background: #fff; border-radius: 10px; padding: 6px; box-shadow: 0 1px 4px #0002; }
+.ztile.unknown { background: #eee8de; color: #a09080; }
+.ztile b { display: block; font-size: 12px; }
+.ztile small { display: block; font-size: 10px; line-height: 1.35; }
+.ztile .zsub { color: #8a6d3b; font-weight: bold; }
+.zicon { font-size: 24px; line-height: 1; }

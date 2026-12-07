@@ -1207,6 +1207,49 @@ const EVENTS = {
         run: (g) => { g.turnBonus += 1; } },
     ],
   },
+  rejikoshou: {
+    emoji: '🧾', name: 'レジ故障', text: 'ピーーー…レジの調子がおかしい！',
+    choices: [
+      { label: 'その場で直す', desc: '体力-1。レジは元どおり', run: (g) => g.takeHit({ hp: 1 }) },
+      { label: 'だましだまし使う', desc: 'このターン、カードのコスト+1', run: (g) => { g.turnCostUp = 1; } },
+    ],
+  },
+  timesale: {
+    emoji: '⏰', name: 'タイムセール開始！', text: '「ただいまよりタイムセールでーす！」お客さんが押し寄せてくる！',
+    choices: [
+      { label: '受けて立つ', desc: 'お客さん+2。このターン全員お会計できたら給料+2,000円',
+        run: (g) => { for (let i = 0; i < 2; i++) g.addCustomer(weighted(SHIFT[g.turnIdx].pool)); g.challenge = { money: 2000, fail: 0, label: '⏰タイムセール中', ok: 'タイムセールを乗り切った！', ng: 'タイムセール、さばききれなかった…' }; } },
+      { label: '隣のレジに応援を頼む', desc: 'お客さん+1だけ。ボーナスはなし', run: (g) => g.addCustomer(weighted(SHIFT[g.turnIdx].pool)) },
+    ],
+  },
+  makanai: {
+    emoji: '🍛', name: '先輩のまかない', text: '「休憩中に食べな〜」先輩がまかないを作ってくれた。',
+    choices: [
+      { label: 'いただきます！', desc: 'メンタル全回復', run: (g) => g.gainMental(g.player.maxMental) },
+      { label: 'コツを教えてもらう', desc: 'レアカードを1枚もらう（デッキに入る）', run: (g) => g.giveRandomRare() },
+    ],
+  },
+  saifu: {
+    emoji: '👛', name: '落とし物の財布', text: 'レジの前に財布が落ちている…',
+    choices: [
+      { label: 'サービスカウンターに届ける', desc: '店長に褒められる。お会計率+5%', run: (g) => { g.stats.ratePenalty = (g.stats.ratePenalty || 0) - 5; } },
+      { label: '交番まで走って届ける', desc: '体力-1。持ち主からお礼で給料+1,500円', run: (g) => { g.takeHit({ hp: 1 }); g.stats.bonus += 1500; } },
+    ],
+  },
+  teiden: {
+    emoji: '🔦', name: '停電', text: 'バチン！店内が真っ暗に…！',
+    choices: [
+      { label: '手さぐりで接客', desc: 'このターン、列のお客さんのタイプが全部見えない', run: (g) => { g.blackout = true; } },
+      { label: '非常用レジを使う', desc: 'お客さんは見えるけど、このターンのカードのコスト+1', run: (g) => { g.turnCostUp = 1; } },
+    ],
+  },
+  kigen: {
+    emoji: '😊', name: '店長の機嫌がいい日', text: '「今日は気分がいいなぁ！みんな頑張ってるねぇ」',
+    choices: [
+      { label: '張り切って見せる', desc: 'このシフトの給料+20%。そのかわり評価きびしめ（お会計率-10%）', run: (g) => { g.stats.wageUp = 0.2; g.stats.ratePenalty = (g.stats.ratePenalty || 0) + 10; } },
+      { label: 'いつも通りやる', desc: 'メンタル+3', run: (g) => g.gainMental(3) },
+    ],
+  },
   tenchou: {
     emoji: '👔', name: '店長の抜き打ちチェック', text: '「今日の接客、ちょっと見させてもらうよ」',
     choices: [

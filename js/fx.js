@@ -24,7 +24,7 @@ const BGM = {
     if (G.event) return 'trouble';
     if (G.screen === 'store' || G.screen === 'shop') return 'shop';
     if (G.screen === 'result' || G.screen === 'weekend') return 'result';
-    if (['title', 'modes', 'char', 'room', 'howto'].includes(G.screen)) return 'menu';
+    if (['title', 'modes', 'char', 'room', 'howto', 'zukan'].includes(G.screen)) return 'menu';
     if (G.screen === 'turn') {
       const w = G.waiting();
       if (w.some(c => CUSTOMERS[c.id].kind === 'boss')) return 'trouble';
