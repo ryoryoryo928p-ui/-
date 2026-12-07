@@ -422,8 +422,8 @@ const G = {
       p.mental = Math.min(p.maxMental, p.mental + 1);
       floatText('player', '+1💗 推し！', 'heal');
     }
-    // カード2枚ごとに並んでいる全員のイライラ+1
-    if (this.playedThisTurn % IRR_EVERY === 0) this.tickIrritation();
+    // クレーマーは毎回、ほかのお客さんはカード2枚ごとにイライラ+1
+    this.tickIrritation(this.playedThisTurn % IRR_EVERY !== 0);
     if (p.hp <= 0) {
       this.busy = true;
       render();
@@ -475,8 +475,9 @@ const G = {
     render();
   },
   charm() { const c = CHARS[this.charId] && CHARS[this.charId].charm; return c ? c.id : null; },
-  tickIrritation() {
+  tickIrritation(claimOnly = false) {
     const p = this.player;
+    const isClaimer = c => ['claim', 'boss'].includes(CUSTOMERS[c.id].kind);
     // 大元さん：腕カバー。クレーマーのイライラが1ターンに1回だけたまらない
     let armSkip = false;
     if (this.charm() === 'udecover' && !this.charmUsed && this.waiting().some(c => ['claim', 'boss'].includes(CUSTOMERS[c.id].kind))) {
@@ -489,6 +490,7 @@ const G = {
       const max = def.patience;
       if (!max) continue;
       if (armSkip && ['claim', 'boss'].includes(def.kind)) continue;
+      if (claimOnly && !isClaimer(c)) continue;
       c.irr = (c.irr || 0) + 1;
       if (c.irr < max) continue;
       c.irr = 0;
@@ -986,7 +988,7 @@ function renderScreen() {
              💗 カードは<b>メンタル</b>を払って使う（ターン終了時に回復）<br>
              🧾 お客さんの<b>手間</b>を0にするとお会計完了<br>
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
-             😤 カードを2枚使うたびに並んでいる人の<b>イライラ</b>がたまる。満タンになるとその場で文句を言われる<br>
+             😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる</p>
           <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！シフトが終わると評価と給料が出るよ。</p>
         </div>
@@ -1083,7 +1085,7 @@ function renderScreen() {
         </div>
       </div>
       ${itemBar(true)}
-      <div class="piles">山札 ${G.drawPile.length} ・ 捨て札 ${G.discard.length} ・ このターン ${G.playedThisTurn}枚${G.waiting().length ? `・${G.playedThisTurn % IRR_EVERY === IRR_EVERY - 1 ? '<b class="irrwarn">次の1枚でイライラ+1</b>' : 'あと2枚でイライラ+1'}` : ''}</div>
+      <div class="piles">山札 ${G.drawPile.length} ・ 捨て札 ${G.discard.length} ・ このターン ${G.playedThisTurn}枚${G.waiting().length ? `・${G.playedThisTurn % IRR_EVERY === IRR_EVERY - 1 ? '<b class="irrwarn">次の1枚で全員イライラ+1</b>' : '次の1枚はクレーマーだけイライラ+1'}` : ''}</div>
       <div class="hint">${G.hand.length ? '選択肢から1枚えらんで使おう' : ''}</div>
       <div class="hand">${hand}</div>
       ${G.event && !G.eventHidden ? eventModal() : ''}
