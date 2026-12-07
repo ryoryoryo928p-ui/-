@@ -185,6 +185,13 @@ const FX = {
       <div class="ci-sparkles">${'<i></i>'.repeat(12)}</div>`, 'fx-cutin skippable', 750);
   },
 
+  // 石町の超大成功：画面がピカッと光る
+  superFlash() {
+    if (G.fast) return;
+    Sound.play('skill');
+    this.add('<div class="sf-text">🌟 超大成功！！</div>', 'fx-super', 900);
+  },
+
   // シャッフル（カードが広がって集まる）
   shuffle() {
     if (G.fast) return;
