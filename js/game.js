@@ -164,6 +164,7 @@ const G = {
     this.player.maxMental += ff.maxMental; this.player.mental = this.player.maxMental;
     this.bring = pick(bringUnlocked());
     this.bringUsed = false;
+    this.pendingItem = null;
     // カーナくん：覚えたボーナス
     this.learned = { good: 0, normal: 0, claim: 0 };
     if (charmDef(this.charId).id === 'tangocho') this.learned[pick(['good', 'normal', 'claim'])] = 1;
@@ -402,7 +403,24 @@ const G = {
   giveRandomItem() {
     const id = pick(Object.keys(ITEMS));
     if (this.giveItem(id)) this.addLog(`${ITEMS[id].icon}${ITEMS[id].name}をもらった！`);
-    else this.addLog('アイテムがいっぱいで受け取れなかった…');
+    else this.pendingItem = id;   // 持ち物がいっぱい → 入れかえを選ぶ
+  },
+  // 持ち物がいっぱいのときの入れかえ
+  swapItem(i) {
+    const id = this.pendingItem;
+    if (!id) return;
+    const old = this.items[i];
+    this.items[i] = id;
+    this.pendingItem = null;
+    this.addLog(`${ITEMS[old].icon}${ITEMS[old].name}を手放して、${ITEMS[id].icon}${ITEMS[id].name}をもらった`);
+    Sound.play('buy');
+    render();
+  },
+  skipItem() {
+    if (!this.pendingItem) return;
+    this.addLog(`${ITEMS[this.pendingItem].name}は受け取らなかった`);
+    this.pendingItem = null;
+    render();
   },
 
   // ---------- 注意する ----------
@@ -625,6 +643,16 @@ const G = {
     }
   },
   learn(c, n) { this.learnKind(this.kindGroup(c), n); },
+  // あと何枚カードを使うとこのお客さんがキレるか
+  cardsUntilSnap(c) {
+    const def = CUSTOMERS[c.id];
+    if (!def.patience) return null;
+    const left = def.patience - (c.irr || 0);
+    if (['claim', 'boss'].includes(def.kind)) return left;
+    // ほかのお客さんは2枚に1回たまる
+    const odd = this.playedThisTurn % IRR_EVERY;   // 次の1枚でたまるなら1
+    return IRR_EVERY * left - odd;
+  },
   charm() { const c = this.charId && charmDef(this.charId); return c ? c.id : null; },
   tickIrritation(claimOnly = false) {
     const p = this.player;
@@ -1082,8 +1110,8 @@ function frontBand(c) {
   return `<div class="frontband ${def.kind}">
     <span class="fbemo">${def.emoji}</span>
     <span class="fbname">先頭：${esc(def.name)}</span>
-    <span class="fbst">🧾${c.rest}/${c.need}</span>
-    ${max ? `<span class="fbst ${irr >= max - 1 ? 'danger' : ''}">😤${irr}/${max}</span>` : ''}
+    <span class="fbst">🧾残り${c.rest}/${c.need}</span>
+    ${max ? (() => { const u = G.cardsUntilSnap(c); return `<span class="fbst ${u <= 1 ? 'danger' : ''}">😤あと${u}枚でキレる</span>`; })() : ''}
     ${l.length ? `<span class="fbst bad">残すと${l.join('')}</span>` : ''}
     ${CHARS[G.charId].learner && G.learned[G.kindGroup(c)] ? `<span class="fbst learnt">📗接客+${G.learned[G.kindGroup(c)]}</span>` : ''}
   </div>`;
@@ -1094,10 +1122,11 @@ function irrGauge(c, mini = false) {
   const max = def.patience;
   if (!max) return '';
   const n = c.irr || 0;
-  if (mini) return `<div class="irrmini ${n >= max - 1 ? 'danger' : ''}">${n}/${max}</div>`;
+  const until = G.cardsUntilSnap(c);
+  if (mini) return `<div class="irrmini ${until <= 1 ? 'danger' : ''}" title="あと${until}枚でキレる">あと${until}</div>`;
   let pips = '';
   for (let i = 0; i < max; i++) pips += `<i class="${i < n ? 'on' : ''}"></i>`;
-  return `<div class="irr ${n >= max - 1 ? 'danger' : ''}" title="イライラ ${n}/${max}"><span>😤</span>${pips}</div>`;
+  return `<div class="irr ${until <= 1 ? 'danger' : ''}" title="イライラ ${n}/${max}"><span>😤</span>${pips}<em>あと${until}枚でキレる</em></div>`;
 }
 
 function bar(cur, max, cls) {
@@ -1131,7 +1160,19 @@ function eventModal() {
     <h2>${esc(ev.name)}</h2>
     <p>${esc(ev.text)}</p>
     <div class="evchoices">${ev.choices.map((c, i) => `
-      <button class="evbtn" onclick="G.chooseEvent(${i})"><b>${esc(c.label)}</b><small>${esc(c.desc)}</small></button>`).join('')}</div>
+      <button class="evbtn" onclick="G.chooseEvent(${i})"><b>${esc(c.label)}</b><small>${esc(c.desc)}</small>${c.givesItem && G.items.length >= ITEM_SLOTS ? '<small class="fullwarn">⚠️ 持ち物がいっぱい（もらうときに入れかえるか選べる）</small>' : ''}</button>`).join('')}</div>
+  </div></div>`;
+}
+
+// 持ち物がいっぱいのときの入れかえ画面
+function swapModal() {
+  const nw = ITEMS[G.pendingItem];
+  return `<div class="modal"><div class="modal-in evbox">
+    <h2>🎒 持ち物がいっぱい！</h2>
+    <p>${nw.icon} <b>${esc(nw.name)}</b>：${esc(nw.text)}</p>
+    <p class="hint">どれと入れかえる？</p>
+    <div class="evchoices">${G.items.map((id, i) => `<button class="evbtn" onclick="G.swapItem(${i})"><b>${ITEMS[id].icon} ${esc(ITEMS[id].name)}を手放す</b><small>${esc(ITEMS[id].text)}</small></button>`).join('')}
+    <button class="evbtn ghostbtn" onclick="G.skipItem()"><b>受け取らない</b></button></div>
   </div></div>`;
 }
 
@@ -1206,7 +1247,8 @@ function renderScreen() {
         <div class="rules">
           <p>レジに次々並ぶお客さんを、カードで<b>接客</b>してお会計しよう！</p>
           <p>🃏 毎回<b>3枚の選択肢</b>から1枚選んで使う。使うと次の3枚が出てくる<br>
-             💗 カードは<b>メンタル</b>を払って使う（ターン終了時に回復。足りない分は体力で払う）<br>
+             💗 カード<b>左上のピンクの数字</b>は、使うのに必要な<b>メンタル</b>（ターン終了時に回復。足りない分は体力で払う）<br>
+             🔄 <b>引き直し</b>：お客さん1人につき1回、無料で3枚を入れかえられる<br>
              🧾 お客さんの<b>手間</b>を0にするとお会計完了<br>
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
@@ -1398,13 +1440,15 @@ function renderScreen() {
       </div>
       ${G.items.some(Boolean) ? itemBar(true) : ''}
       <div class="piles">山札${G.drawPile.length}・捨て札${G.discard.length}・このターン${G.playedThisTurn}枚${G.waiting().length ? `・${G.playedThisTurn % IRR_EVERY === IRR_EVERY - 1 ? '<b class="irrwarn">次で全員😤+1</b>' : '次はクレーマーだけ😤+1'}` : ''}</div>
+      ${Save.data.plays < 2 && G.turnIdx === 0 ? '<div class="costhint">💡 カード左上の数字＝必要なメンタル💗。「😤あと◯」＝キレるまでのカード枚数</div>' : ''}
       ${frontBand(next)}
       <div class="hand">${hand}</div>
       ${G.event && !G.eventHidden ? eventModal() : ''}
+      ${!G.event && G.pendingItem ? swapModal() : ''}
       <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(G.skillCost()) : 0, G.skillCost())}</div>
       <div class="sidebtns">
         ${G.cautionTarget() && !G.cautionUsed ? (() => { const ci = G.cautionInfo(); return `<button class="btn caution" onclick="G.caution()" ${G.busy ? 'disabled' : ''}>🗣️ 注意する<small>${ci.hp ? `💪-${ci.hp} ` : ''}💗-${ci.mental}${ci.success < 1 ? `・成功${Math.round(ci.success * 100)}%` : ''}</small></button>`; })() : ''}
-        ${G.front(1)[0] ? `<button class="btn redraw" onclick="G.redraw()" ${G.canRedraw() ? '' : 'disabled'}>🔄 引き直し<small>${(G.front(1)[0].redrawn || 0) >= G.redrawMax() ? 'このお客さんには使った' : G.redrawMax() > 1 ? `のこり${G.redrawMax() - (G.front(1)[0].redrawn || 0)}回` : 'お客さん1人に1回'}</small></button>` : ''}
+        ${G.front(1)[0] ? `<button class="btn redraw" onclick="G.redraw()" ${G.canRedraw() ? '' : 'disabled'}>🔄 引き直し<small>${(G.front(1)[0].redrawn || 0) >= G.redrawMax() ? 'このお客さんには使った' : `3枚入れかえ・無料・${G.redrawMax() > 1 ? `のこり${G.redrawMax() - (G.front(1)[0].redrawn || 0)}回` : '1人1回'}`}</small></button>` : ''}
         ${G.bring === 'fue' && !G.bringUsed ? `<button class="btn fue" onclick="G.useFue()" ${G.busy ? 'disabled' : ''}>📯 笛<small>イライラ全員0</small></button>` : ''}
         <button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.toiletReady() ? `💗+${TOILET.mental}` : `ターン${G.lastToilet + G.toiletCd() + 1}から`}</small></button>
         <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ターン終了</button>

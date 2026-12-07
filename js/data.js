@@ -571,7 +571,7 @@ const EVENTS = {
   maigo: {
     emoji: '🧒', name: '迷子の子ども', text: '「ママがいないの…」レジの前で子どもが泣いている。',
     choices: [
-      { label: '一緒にママを探す', desc: 'メンタル-3。見つかったらお礼にアイテムをもらえる',
+      { label: '一緒にママを探す', desc: 'メンタル-3。見つかったらお礼にアイテムをもらえる', givesItem: true,
         run: (g) => { g.loseMental(3); g.giveRandomItem(); } },
       { label: '店内放送をかける', desc: '放送のあいだ列が止まる（並んでいる全員の手間+1）',
         run: (g) => g.waiting().forEach(c => { c.need++; c.rest++; }) },
