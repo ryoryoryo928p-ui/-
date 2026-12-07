@@ -326,3 +326,5 @@ img.cemoji { width: 60px; height: 60px; }
 .evbtn:active { transform: translateY(2px); }
 .evbtn small { opacity: .75; }
 .passive { background: #fff4d6; border-radius: 8px; padding: 4px 8px; font-size: .9em; font-weight: bold; }
+.eff .mood { color: #7a2aa8; display: block; font-weight: bold; }
+.bossnote { font-weight: bold; color: #7a2aa8; }
