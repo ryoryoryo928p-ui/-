@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="50" fill="#eef0f2"/>
+  <!-- からだ：ワイシャツ＋ネクタイ＋ベスト -->
+  <path d="M16 100 C18 80 32 72 50 72 C68 72 82 80 84 100 Z" fill="#fff"/>
+  <path d="M26 100 L30 80 C36 77 42 76 46 76 L50 92 L54 76 C58 76 64 77 70 80 L74 100 Z" fill="#3b4252"/>
+  <path d="M47 74 L50 78 L53 74 L52 92 L50 95 L48 92 Z" fill="#2f8f5b"/>
+  <path d="M43 72 L50 78 L57 72" fill="none" stroke="#ddd" stroke-width="2"/>
+  <!-- 名札（次長） -->
+  <rect x="56" y="84" width="14" height="8" rx="1.5" fill="#fff" stroke="#c9a46a" stroke-width="1"/>
+  <rect x="58" y="86.5" width="10" height="2" rx="1" fill="#3b4252"/>
+  <!-- 首と顔 -->
+  <rect x="45" y="62" width="10" height="11" rx="4" fill="#e8bb98"/>
+  <ellipse cx="50" cy="45" rx="18.5" ry="21" fill="#f2cba8"/>
+  <!-- きっちり七三の髪 -->
+  <path d="M31 42 C29 24 40 17 51 17 C63 17 71 25 69 42 C68 33 64 28 57 26 C50 27 42 26 37 30 C34 33 32 37 31 42 Z" fill="#2a2a30"/>
+  <path d="M42 22 C47 21 52 22 57 26" fill="none" stroke="#55555f" stroke-width="1.2"/>
+  <!-- きりっとしたまゆ -->
+  <path d="M36 38 L46 37 M54 37 L64 38" stroke="#2a2a30" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- メガネ（スクエア・反射） -->
+  <g fill="#ffffff66" stroke="#1d1d22" stroke-width="2">
+    <rect x="34" y="41" width="13.5" height="9" rx="1.5"/><rect x="52.5" y="41" width="13.5" height="9" rx="1.5"/>
+  </g>
+  <path d="M47.5 45 L52.5 45" stroke="#1d1d22" stroke-width="2"/>
+  <path d="M36.5 43 L40 43 M55 43 L58.5 43" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- 目 -->
+  <circle cx="41" cy="46.5" r="1.9" fill="#2b2b2b"/>
+  <circle cx="59" cy="46.5" r="1.9" fill="#2b2b2b"/>
+  <!-- 口（クールな微笑み） -->
+  <path d="M45 57 Q50 59.5 55 57" fill="none" stroke="#7a3d2c" stroke-width="2" stroke-linecap="round"/>
+</svg>
