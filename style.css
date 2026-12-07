@@ -485,3 +485,7 @@ html, body { overflow-x: hidden; }
 .eqkind { font-size: .75em; color: #a08f7a; margin-right: 2px; }
 .modebtn.resume { background: #2f8f5b; box-shadow: 0 3px 0 #1f6640; }
 .modebtn.resume small { display: block; font-size: .75em; opacity: .9; }
+/* バイトレベルのごほうび */
+.perks { text-align: left; margin: 6px auto; padding-left: 1.2em; font-size: .9em; max-width: 360px; }
+.legend { display: inline-block; background: linear-gradient(90deg, #f6d365, #fda085); color: #5a3b00; font-weight: bold; border-radius: 999px; padding: 2px 12px; font-size: .9em; box-shadow: 0 2px 0 #c98a2a; }
+h1.gold { color: #d49a00; text-shadow: 0 2px 0 #fff3b0, 0 4px 0 #a87400; }

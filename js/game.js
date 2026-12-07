@@ -223,12 +223,18 @@ const G = {
     if (charmDef(this.charId).id === 'tangocho') this.learned[pick(['good', 'normal', 'claim'])] = 1;
     if (charmDef(this.charId).id === 'tsue') { this.player.maxHp += 2; this.player.hp = this.player.maxHp; }
     if (charmDef(this.charId).id === 'tegami') { this.player.maxMental += 4; this.player.mental = this.player.maxMental; }
+    // Lv25からは持ち込みアイテムを2つから選べる
+    this.bringChoice = null;
+    if (curLevel() >= PERK_LV.bringChoice && bringUnlocked().length > 1) {
+      this.bringChoice = shuffle(bringUnlocked()).slice(0, 2);
+      this.bring = this.bringChoice[0];
+    }
     if (this.bring === 'cream') { this.player.maxMental += BRING_CREAM_MENTAL; this.player.mental = this.player.maxMental; }
     this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
     this.hand = []; this.discard = []; this.exhausted = [];
     this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0 };
     this.eventsSeen = [];
-    FX.banner(this.dayLabel(), `シフトスタート！ 持ち込み：${BRING[this.bring].icon}${BRING[this.bring].name}`);
+    FX.banner(this.dayLabel(), this.bringChoice ? 'シフトスタート！ 持ち込みアイテムを選ぼう' : `シフトスタート！ 持ち込み：${BRING[this.bring].icon}${BRING[this.bring].name}`);
     this.turnIdx = 0;
     this.lastToilet = -99;
     this.log = [];
@@ -336,7 +342,7 @@ const G = {
   moreOptions(n) { this.extraOffer = (this.extraOffer || 0) + n; },
   // 今の選択肢を全部捨てて引き直す（アイテム）
   // 引き直し：お客さん1人につき1回、コストなしで今の3択を入れ替える
-  redrawMax() { return 1 + ((this.ff && this.ff.redraw) || 0); },
+  redrawMax() { return 1 + ((this.ff && this.ff.redraw) || 0) + (curLevel() >= PERK_LV.redraw2 ? 1 : 0); },
   canRedraw() {
     const c = this.front(1)[0];
     return !!c && (c.redrawn || 0) < this.redrawMax() && this.hand.length > 0 && !this.busy;
@@ -457,7 +463,7 @@ const G = {
     Sound.play('mental');
   },
   giveRandomItem() {
-    const id = pick(Object.keys(ITEMS));
+    const id = pick(itemPool(curLevel()));
     if (this.giveItem(id)) this.addLog(`${ITEMS[id].icon}${ITEMS[id].name}をもらった！`);
     else this.pendingItem = id;   // 持ち物がいっぱい → 入れかえを選ぶ
   },
@@ -479,13 +485,25 @@ const G = {
     render();
   },
 
+  // 持ち込みアイテムを2つから選ぶ（Lv25〜）
+  pickBring(id) {
+    if (!this.bringChoice || !this.bringChoice.includes(id)) return;
+    const p = this.player;
+    if (this.bring === 'cream' && id !== 'cream') { p.maxMental -= BRING_CREAM_MENTAL; p.mental = Math.min(p.mental, p.maxMental); }
+    if (this.bring !== 'cream' && id === 'cream') { p.maxMental += BRING_CREAM_MENTAL; p.mental += BRING_CREAM_MENTAL; }
+    this.bring = id;
+    this.bringChoice = null;
+    this.addLog(`持ち込み：${BRING[id].icon}${BRING[id].name}`);
+    render();
+  },
+
   // ---------- 注意する ----------
   cautionInfo() {
     const ch = CAUTION.chars[this.charId] || {};
     const rate = ch.costRate || 1;
     return {
       hp: Math.floor(CAUTION.hp * rate), mental: Math.ceil(CAUTION.mental * rate),
-      success: Math.min(1, (ch.success !== undefined ? ch.success : CAUTION.success) + ((this.ff && this.ff.cautionPlus) || 0)), penalty: ch.ratePenalty || 0,
+      success: Math.min(1, (ch.success !== undefined ? ch.success : CAUTION.success) + ((this.ff && this.ff.cautionPlus) || 0) + (curLevel() >= PERK_LV.caution ? 0.15 : 0)), penalty: ch.ratePenalty || 0,
     };
   },
   cautionTarget() {
@@ -535,7 +553,7 @@ const G = {
 
   // ---------- アイテム ----------
   giveItem(id) {
-    if (this.items.length >= ITEM_SLOTS) return false;
+    if (this.items.length >= itemSlots(curLevel())) return false;
     this.items.push(id);
     return true;
   },
@@ -977,7 +995,7 @@ const G = {
       const id = pick(pool);
       if (!items.some(x => x.id === id)) items.push({ id, price: SHOP.price[rarity], sold: false });
     }
-    const goods = shuffle(Object.keys(ITEMS)).slice(0, 3).map(id => ({ id, price: ITEMS[id].price, sold: false }));
+    const goods = shuffle(itemPool(curLevel())).slice(0, 3).map(id => ({ id, price: ITEMS[id].price, sold: false }));
     this.shop = { items, goods, removed: false, removing: false };
     this.screen = 'shop';
     render();
@@ -995,7 +1013,7 @@ const G = {
   buyItem(i) {
     const it = this.shop.goods[i];
     if (it.sold) return;
-    if (this.items.length >= ITEM_SLOTS) { toast(`アイテムは${ITEM_SLOTS}個までしか持てない`); return; }
+    if (this.items.length >= itemSlots(curLevel())) { toast(`アイテムは${itemSlots(curLevel())}個までしか持てない`); return; }
     if (this.money < it.price) { toast('お金が足りない…'); return; }
     this.money -= it.price;
     it.sold = true;
@@ -1036,7 +1054,7 @@ const G = {
     }
     let item = null;
     if (!title && Math.random() < ITEM_DROP_CHANCE) {
-      item = pick(Object.keys(ITEMS));
+      item = pick(itemPool(curLevel()));
       if (!this.giveItem(item)) { this.pendingItem = item; item = null; }   // いっぱい → 入れかえを選ぶ
     }
     this.reward = { choices, title, item };
@@ -1224,11 +1242,19 @@ function eventModal() {
     <h2>${esc(ev.name)}</h2>
     <p>${esc(ev.text)}</p>
     <div class="evchoices">${ev.choices.map((c, i) => `
-      <button class="evbtn" onclick="G.chooseEvent(${i})"><b>${esc(c.label)}</b><small>${esc(c.desc)}</small>${c.givesItem && G.items.length >= ITEM_SLOTS ? '<small class="fullwarn">⚠️ 持ち物がいっぱい（もらうときに入れかえるか選べる）</small>' : ''}</button>`).join('')}</div>
+      <button class="evbtn" onclick="G.chooseEvent(${i})"><b>${esc(c.label)}</b><small>${esc(c.desc)}</small>${c.givesItem && G.items.length >= itemSlots(curLevel()) ? '<small class="fullwarn">⚠️ 持ち物がいっぱい（もらうときに入れかえるか選べる）</small>' : ''}</button>`).join('')}</div>
   </div></div>`;
 }
 
 // 持ち物がいっぱいのときの入れかえ画面
+// 持ち込みアイテムを2つから選ぶ画面（Lv25〜）
+function bringModal() {
+  return `<div class="modal"><div class="modal-in evbox">
+    <h2>🎁 今日の持ち込みアイテム</h2>
+    <p class="hint">どっちを持っていく？</p>
+    <div class="evchoices">${G.bringChoice.map(id => `<button class="evbtn" onclick="G.pickBring('${id}')"><b>${BRING[id].icon} ${esc(BRING[id].name)}</b><small>${esc(BRING[id].desc)}</small></button>`).join('')}</div>
+  </div></div>`;
+}
 function swapModal() {
   const nw = ITEMS[G.pendingItem];
   return `<div class="modal"><div class="modal-in evbox">
@@ -1242,8 +1268,8 @@ function swapModal() {
 
 // 持っているアイテム
 function itemBar(usable, label) {
-  const slots = label ? [`<div class="itag">🎒持ち物<br>${G.items.length}/${ITEM_SLOTS}</div>`] : [];
-  for (let i = 0; i < ITEM_SLOTS; i++) {
+  const slots = label ? [`<div class="itag">🎒持ち物<br>${G.items.length}/${itemSlots(curLevel())}</div>`] : [];
+  for (let i = 0; i < itemSlots(curLevel()); i++) {
     const id = G.items[i];
     if (!id) { slots.push('<div class="islot empty"></div>'); continue; }
     const it = ITEMS[id];
@@ -1325,7 +1351,8 @@ function renderScreen() {
       <div class="screen title">
         <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${(Save.data.coins || 0).toLocaleString()}円</span><span class="tlv">⭐ バイトLv${curLevel()}</span></div>
         <div class="logo">🛒</div>
-        <h1>接客無双</h1>
+        ${curLevel() >= PERK_LV.legend ? '<div class="legend">👑 伝説のレジ係</div>' : ''}
+        <h1 class="${curLevel() >= PERK_LV.legend ? 'gold' : ''}">接客無双</h1>
         <p class="sub">スーパーのレジ店員ローグライク・カードゲーム</p>
         <div class="titlebtns">
           ${Run.peek() ? `<button class="modebtn resume" onclick="Run.resume()"><b>▶ 続きから</b><small>${esc(Run.label())}</small></button>` : ''}
@@ -1365,7 +1392,7 @@ function renderScreen() {
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる<br>
-             🎒 使い切りの<b>アイテムは最大${ITEM_SLOTS}つ</b>まで。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる<br>
+             🎒 使い切りの<b>アイテムは最大${itemSlots(curLevel())}つ</b>まで（バイトレベルで増える）。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる<br>
              🧴 <b>持ち込みアイテム</b>（水筒・ハンドクリーム・メモ帳など）は、シフトごとにランダムで1つ自動で持っていく。買わなくてもOK</p>
           <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！</p>
           <p>💴 給料は<b>所持金</b>として貯まる。🏪お店で家具や店員アイテムを買って、🏠部屋に置くと店員が強くなるよ。</p>
@@ -1561,6 +1588,7 @@ function renderScreen() {
       <div class="hand">${hand}</div>
       ${G.event && !G.eventHidden ? eventModal() : ''}
       ${!G.event && G.pendingItem ? swapModal() : ''}
+      ${!G.event && G.bringChoice ? bringModal() : ''}
       <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(G.skillCost()) : 0, G.skillCost())}</div>
       <div class="sidebtns">
         ${G.cautionTarget() && !G.cautionUsed ? (() => { const ci = G.cautionInfo(); return `<button class="btn caution" onclick="G.caution()" ${G.busy ? 'disabled' : ''}>🗣️ 注意する<small>${ci.hp ? `💪-${ci.hp} ` : ''}💗-${ci.mental}${ci.success < 1 ? `・成功${Math.round(ci.success * 100)}%` : ''}</small></button>`; })() : ''}
@@ -1611,6 +1639,7 @@ function renderScreen() {
     const joined = Object.values(CHARS).filter(c => c.unlockLv && c.unlockLv > r.beforeLv && c.unlockLv <= r.afterLv);
     const joinHtml = joined.map(c => `<div class="joined">${charIcon(c, 'jicon')}<div><b>🎉 新しい店員「${esc(c.name)}」が加入！</b><small>🏠 ${esc(c.name)}の部屋が増えたよ。お店に家具も並んだ</small></div></div>`).join('');
     const lvUp = r.afterLv > r.beforeLv ? `${joinHtml}<div class="levelup">🎊 バイトレベルが ${r.afterLv} に上がった！
+      ${(() => { const ps = []; for (let l = r.beforeLv + 1; l <= r.afterLv; l++) (LV_PERKS[l] || []).forEach(t => ps.push(t)); return ps.length ? `<ul class="perks">${ps.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''; })()}
       ${r.unlocked.length ? `<div class="hint">新しく出るようになったカード</div><div class="choices">${r.unlocked.map(id => cardHTML(id, '', 'mini')).join('')}</div>` : ''}</div>` : '';
     const days = MODES[G.mode].days;
     const nextLabel = r.weekOver ? (days > 1 ? '1週間のまとめへ' : 'タイトルへ') : 'ショップへ';
@@ -1644,10 +1673,10 @@ function renderScreen() {
       <h2>給料でカードを買おう</h2>
       <p class="hint">次は ${DAY_NAMES[G.day + 1]}曜日のシフト。買ったカードはこの1週間ずっと使える</p>
       <div class="choices">${items}</div>
-      <h3>🎒 アイテム（${G.items.length}/${ITEM_SLOTS}）</h3>
-      <div class="goods">${sh.goods.map((it, i) => `<button class="shopgood ${it.sold ? 'sold' : ''}" onclick="G.buyItem(${i})" ${it.sold || G.items.length >= ITEM_SLOTS ? 'disabled' : ''}>
+      <h3>🎒 アイテム（${G.items.length}/${itemSlots(curLevel())}）</h3>
+      <div class="goods">${sh.goods.map((it, i) => `<button class="shopgood ${it.sold ? 'sold' : ''}" onclick="G.buyItem(${i})" ${it.sold || G.items.length >= itemSlots(curLevel()) ? 'disabled' : ''}>
         <span class="gicon">${ITEMS[it.id].icon}</span><b>${esc(ITEMS[it.id].name)}</b><small>${esc(ITEMS[it.id].text)}</small>
-        <span class="price">${it.sold ? '売り切れ' : G.items.length >= ITEM_SLOTS ? '持ち物いっぱい' : it.price.toLocaleString() + '円'}</span></button>`).join('')}</div>
+        <span class="price">${it.sold ? '売り切れ' : G.items.length >= itemSlots(curLevel()) ? '持ち物いっぱい' : it.price.toLocaleString() + '円'}</span></button>`).join('')}</div>
       ${itemBar(false)}
       <button class="btn ghost" onclick="G.startRemove()" ${sh.removed ? 'disabled' : ''}>
         ${sh.removed ? 'カードを外した' : sh.removing ? 'やめる' : `カードを1枚外す（${SHOP.removePrice.toLocaleString()}円）`}</button>
