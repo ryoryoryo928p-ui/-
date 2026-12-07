@@ -242,6 +242,8 @@ const G = {
     const lv = curLevel();
     return Object.keys(CARDS).filter(k => {
       const d = CARDS[k];
+      // レアカードは同じものを1枚までしか持てない（持っているレアは出てこない）
+      if (rarity === 'rare' && this.deck.some(c => c.id === k)) return false;
       return d.rarity === rarity && (!d.char || d.char === this.charId) && (d.lv || 1) <= lv;
     });
   },
@@ -907,7 +909,7 @@ const G = {
     // 伝説のクレーマーをさばいたらレアカード
     if (st.boss || st.bossMid) {
       // バイトレベルに関係なく、このキャラが使えるレアカードから1枚
-      const rares = Object.keys(CARDS).filter(k => CARDS[k].rarity === 'rare' && (!CARDS[k].char || CARDS[k].char === this.charId));
+      const rares = Object.keys(CARDS).filter(k => CARDS[k].rarity === 'rare' && (!CARDS[k].char || CARDS[k].char === this.charId) && !this.deck.some(c => c.id === k));
       if (rares.length) { bossReward = pick(rares); this.deck.push(makeCard(bossReward)); }
     }
     const lines = [
@@ -1024,7 +1026,7 @@ const G = {
   makeReward(title = null) {
     const commons = this.cardPool('common');
     const rares = this.cardPool('rare');
-    const rareChance = 0.08 + this.turnIdx * 0.03;
+    const rareChance = 0.04 + this.turnIdx * 0.01;   // 1枠ごとのレア率（4%→最大11%）
     const choices = [];
     let guard = 0;
     while (choices.length < 3 && guard++ < 100) {

@@ -257,7 +257,7 @@ const CARDS = {
     text: 'このシフト中ずっと\n大成功の確率+15%',
     play: (g) => { g.player.powers.luck = (g.player.powers.luck || 0) + 0.15; },
   },
-  zenryoku: { char: 'ishimachi',
+  zendash: { char: 'ishimachi',
     name: '全力ダッシュ', cost: 3, type: 'serve', rarity: 'rare', lv: 4,
     text: '前から3人に接客4',
     play: (g) => g.front(3).forEach(c => g.serve(c, 4, false)),
