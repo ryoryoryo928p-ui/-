@@ -5,7 +5,7 @@
 
 // ----- BGM（通常とトラブル時の2曲をループ。🔊でオンオフ） -----
 const BGM = {
-  tracks: { normal: 'audio/perfectly_stocked.mp3', trouble: 'audio/pantry_panic.mp3', shop: 'audio/sunday_market_stroll.mp3' },
+  tracks: { normal: 'audio/perfectly_stocked.mp3', trouble: 'audio/pantry_panic.mp3', shop: 'audio/sunday_market_stroll.mp3', result: 'audio/stage_clear_bonus.mp3' },
   vol: 0.35,
   els: {},
   current: null,     // いま鳴らしたい曲
@@ -23,6 +23,7 @@ const BGM = {
     if (typeof G === 'undefined') return 'normal';
     if (G.event) return 'trouble';
     if (G.screen === 'store' || G.screen === 'shop') return 'shop';
+    if (G.screen === 'result' || G.screen === 'weekend') return 'result';
     if (G.screen === 'turn') {
       const w = G.waiting();
       if (w.some(c => CUSTOMERS[c.id].kind === 'boss')) return 'trouble';
