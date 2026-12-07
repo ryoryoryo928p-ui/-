@@ -111,12 +111,12 @@ const CARDS = {
   jouren: { char: 'hinata',
     name: '常連さんの味方', cost: 1, type: 'serve', rarity: 'common', lv: 3,
     text: '接客3\nいいお客さんなら\nさらにメンタル+3',
-    play: (g, t) => { const c = t || g.front(1)[0]; const ii = c && c.id === 'ii'; g.serve(c, 3); if (ii) g.gainMental(3); },
+    play: (g, t) => { const c = t || g.front(1)[0]; const ii = c && isGood(c); g.serve(c, 3); if (ii) g.gainMental(3); },
   },
   kotsu: { char: 'hinata',
     name: 'クレーム対応のコツ', cost: 2, type: 'serve', rarity: 'common', lv: 5,
     text: '接客5\nクレーマーなら接客10',
-    play: (g, t) => { const c = t || g.front(1)[0]; g.serve(c, c && (c.id === 'claimer' || c.id === 'boss') ? 10 : 5); },
+    play: (g, t) => { const c = t || g.front(1)[0]; g.serve(c, c && (isClaim(c) || c.id === 'boss') ? 10 : 5); },
   },
 
   // ===== 大元さん（ベテランパート・安定型） =====
@@ -153,7 +153,7 @@ const CARDS = {
   kaomishiri: { char: 'oomoto',
     name: '顔なじみ', cost: 1, type: 'serve', rarity: 'common', lv: 2,
     text: '接客3\nいいお客さんならメンタル+4',
-    play: (g, t) => { const c = t || g.front(1)[0]; const ii = c && c.id === 'ii'; g.serve(c, 3); if (ii) g.gainMental(4); },
+    play: (g, t) => { const c = t || g.front(1)[0]; const ii = c && isGood(c); g.serve(c, 3); if (ii) g.gainMental(4); },
   },
   nenkou: { char: 'oomoto',
     name: '年の功', cost: 2, type: 'power', rarity: 'rare', lv: 3,
@@ -239,12 +239,12 @@ const SKILL_CARDS = {
     name: 'ベテラン接客', cost: 3, type: 'skill', rarity: 'skill',
     text: 'クレーマー1人を\nすぐにおとなしくさせる\n(大物には手間半分)\n1ターンに1回',
     // 使えるかどうか（クレーマーがいないと使えない）
-    canUse: (g) => g.waiting().some(c => c.id === 'claimer' || c.id === 'boss'),
+    canUse: (g) => g.waiting().some(c => isClaim(c) || c.id === 'boss'),
     play: (g) => {
       const t = g.currentTarget();
-      const c = (t && t.id === 'claimer') ? t : g.waiting().find(x => x.id === 'claimer') || g.waiting().find(x => x.id === 'boss');
+      const c = (t && isClaim(t)) ? t : g.waiting().find(x => isClaim(x)) || g.waiting().find(x => x.id === 'boss');
       if (!c) return;
-      if (c.id === 'claimer') { g.cardBonus = 0; g.serve(c, c.rest, false); }
+      if (isClaim(c)) { g.cardBonus = 0; g.serve(c, c.rest, false); }
       else { g.cardBonus = 0; g.serve(c, Math.ceil(c.rest / 2), false); }
     },
   },
@@ -281,30 +281,49 @@ const CHARS = {
 };
 
 // ----- お客さん -----
+// kind: good(いいお客さん) / normal(普通) / claim(クレーマー) / boss
 // need: 会計に必要な接客量（手間）
 // left: 会計できずにターンが終わったときに削られるもの / done: 会計できたときのごほうび
+// cut: 列に割り込む
 const CUSTOMERS = {
-  futsuu:  { name: '普通のお客さん',     emoji: '🧑', need: 4, left: { hp: 1 },            say: 'まだかな…' },
-  ii:      { name: 'いいお客さん',       emoji: '😊', need: 3, done: { mental: 3 },        say: 'また来ますね〜', doneSay: 'いつもありがとう！' },
-  isogi:   { name: '急いでるお客さん',   emoji: '🏃', need: 3, left: { hp: 2 },            say: '急いでるんだけど！' },
-  tairyou: { name: '大量買いのお客さん', emoji: '🛒', need: 8, left: { hp: 2 },            say: 'カゴ3つあるんで' },
-  sekenbanashi: { name: '世間話好き',    emoji: '🗣️', need: 6, left: { mental: 4 },        say: 'でね、うちの孫がね…' },
-  claimer: { name: 'クレーマー',         emoji: '😠', need: 10, left: { hp: 2, mental: 4 }, say: '責任者を出しなさい！' },
-  fugou:   { name: '謎の大富豪',         emoji: '🎩', need: 12, done: { money: 2000 },     say: 'また今度にしよう', doneSay: 'うむ、よい接客だった', special: true },
-  boss:    { name: '伝説のクレーマー',   emoji: '👹', need: 28, left: { hp: 5, mental: 8 }, say: '本社に電話するわよ！！', boss: true },
+  // いいお客さん
+  obaachan: { kind: 'good', name: '常連のおばあちゃん', emoji: '👵', need: 3, done: { mental: 3 },
+    say: 'またね〜', doneSay: 'いつもありがとうねぇ' },
+  gakusei:  { kind: 'good', name: 'ほめてくれる学生', emoji: '🧑‍🎓', need: 2, done: { mental: 2, next: 2 },
+    say: 'また来まーす', doneSay: 'レジ打つの速いっすね！' },
+  // 普通のお客さん
+  kaishain: { kind: 'normal', name: '会社員', emoji: '🧑‍💼', need: 4, left: { hp: 1 }, say: '昼休み終わっちゃう…' },
+  shufu:    { kind: 'normal', name: 'カゴいっぱいの主婦', emoji: '🛒', need: 8, left: { hp: 1 }, say: '今日は特売日なのよ' },
+  ojiisan:  { kind: 'normal', name: '小銭で払うおじいさん', emoji: '👴', need: 6, left: { mental: 2 }, say: 'えーと、1円玉が…' },
+  // クレーマー
+  pointwasure: { kind: 'claim', name: 'ポイントカード忘れた人', emoji: '💳', need: 6, left: { hp: 1, mental: 3 }, say: '後から付けてよ！' },
+  tenchouyobe: { kind: 'claim', name: '「店長呼べ」おじさん', emoji: '😠', need: 9, left: { hp: 2, mental: 3 }, say: '店長を呼べ！！' },
+  warikomi:    { kind: 'claim', name: '割り込み客', emoji: '🏃', need: 4, left: { hp: 1, mental: 1 }, cut: true, say: '急いでるんで先いい？' },
+  // イベント用
+  fugou:   { kind: 'special', name: '謎の大富豪', emoji: '🎩', need: 12, done: { money: 2000 }, say: 'また今度にしよう', doneSay: 'うむ、よい接客だった' },
+  // 最終ターン
+  boss:    { kind: 'boss', name: '伝説のクレーマー', emoji: '👹', need: 28,
+    // 来るたびに行動が変わる（ターン開始時にこの中から1つ選ばれる）
+    moods: [
+      { label: '大声で怒鳴る', left: { hp: 5, mental: 2 }, say: '責任者を出しなさい！！' },
+      { label: 'ネチネチ説教', left: { hp: 1, mental: 10 }, say: 'だいたい最近の店員はねぇ…' },
+      { label: '本社に電話する', left: { hp: 3, mental: 6 }, say: '本社に電話するわよ！！' },
+    ] },
 };
+const isGood = (c) => c && CUSTOMERS[c.id].kind === 'good';
+const isClaim = (c) => c && CUSTOMERS[c.id].kind === 'claim';
 
 // ----- 1シフトの流れ（8ターン） -----
 // rest: 休憩ターン / pool: このターンに来やすいお客さん（数字が大きいほど来やすい）
 const SHIFT = [
-  { count: 4, pool: { futsuu: 5, ii: 3, isogi: 1 } },
-  { count: 5, pool: { futsuu: 5, ii: 2, isogi: 2, sekenbanashi: 1 } },
-  { count: 5, pool: { futsuu: 4, ii: 2, isogi: 2, tairyou: 1, sekenbanashi: 1, claimer: 1 } },
+  { count: 4, pool: { obaachan: 3, gakusei: 2, kaishain: 4, shufu: 1, ojiisan: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 4, shufu: 2, ojiisan: 2, pointwasure: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 1, warikomi: 1, tenchouyobe: 1 } },
   { rest: true },
-  { count: 5, pool: { futsuu: 3, ii: 2, isogi: 2, tairyou: 2, sekenbanashi: 2, claimer: 1 } },
-  { count: 5, pool: { futsuu: 3, ii: 2, isogi: 2, tairyou: 2, sekenbanashi: 2, claimer: 2 } },
-  { count: 6, pool: { futsuu: 3, ii: 2, isogi: 3, tairyou: 2, sekenbanashi: 2, claimer: 2 } },
-  { count: 4, pool: { futsuu: 3, ii: 2, isogi: 2, claimer: 1 }, boss: 'boss' },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 2, warikomi: 1, tenchouyobe: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
+  { count: 6, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
+  { count: 4, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 1, pointwasure: 1 }, boss: 'boss' },
 ];
 
 const MENTAL_REGEN = 5; // 毎ターン終了時に回復するメンタル
@@ -335,12 +354,12 @@ const WAGE = {
   base: 3000,        // 基本給
   perServe: 100,     // お会計1人あたり
   perClaimer: 300,   // クレーマーをお会計できたら
-  boss: 1000,        // 伝説のクレーマーをお会計できたら
+  boss: 2000,        // 伝説のクレーマーをお会計できたら
   rankBonus: { S: 2000, A: 1000, B: 500, C: 0, D: 0 },
 };
-// お会計率（%）でランクが決まる。S は伝説のクレーマーのお会計も必要
+// お会計率（%）でランクが決まる。伝説のクレーマーをさばくと1段階アップ、店長に任せると1段階ダウン
 const RANKS = [
-  { rank: 'S', rate: 90, needBoss: true, comment: '伝説の店員！店長も感動！' },
+  { rank: 'S', rate: 90, comment: '伝説の店員！店長も感動！' },
   { rank: 'A', rate: 80, comment: 'すばらしい接客でした' },
   { rank: 'B', rate: 65, comment: 'いい感じ！' },
   { rank: 'C', rate: 50, comment: 'まあまあかな' },
@@ -381,6 +400,17 @@ const ITEMS = {
 const EVENT_CHANCE = 0.35;      // 1ターンで起きる確率（1ターン目とボスのターンは起きない）
 const EVENT_MAX_PER_SHIFT = 2;  // 1シフトで起きる最大回数
 const EVENTS = {
+  // 最終ターンに伝説のクレーマーが来たときの2択（ランダムでは起きない）
+  bossChoice: {
+    bossOnly: true,
+    emoji: '👹', name: '伝説のクレーマー来店！', text: '「ちょっと！この店の責任者はどこ！？」…どうする？',
+    choices: [
+      { label: '店長に任せる', desc: '伝説のクレーマーとは戦わない。そのかわり本日の評価が1段階ダウン',
+        run: (g) => g.handOffBoss() },
+      { label: '自分で対応する', desc: '手ごわいけど、さばけたら評価1段階アップ＋給料ボーナス＋レアカード1枚！',
+        run: (g) => { g.stats.bossFight = true; } },
+    ],
+  },
   maigo: {
     emoji: '🧒', name: '迷子の子ども', text: '「ママがいないの…」レジの前で子どもが泣いている。',
     choices: [

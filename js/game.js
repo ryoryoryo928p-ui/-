@@ -121,20 +121,36 @@ const G = {
       const need = Math.round(CUSTOMERS[id].need * scale);
       return { key: i, id, need, rest: need, done: false };
     });
+    // 割り込み客は先頭に割り込む
+    const cutIdx = this.queue.findIndex(c => CUSTOMERS[c.id].cut);
+    if (cutIdx > 0) {
+      const [cut] = this.queue.splice(cutIdx, 1);
+      this.queue.unshift(cut);
+      this.queue.forEach((c, i) => { c.key = i; });
+      this.cutLog = true;
+    }
+    // 伝説のクレーマーは来るたびに行動が変わる
+    this.queue.forEach(c => { const def = CUSTOMERS[c.id]; if (def.moods) c.mood = pick(def.moods); });
     this.stats.came += this.queue.length;
     this.enterAnim = true;
     Sound.play('turn');
     FX.banner(`ターン ${this.turnIdx + 1}`, t.boss ? '伝説のクレーマーが来店…！' : `お客さんが ${this.queue.length}人 並んだ`);
     this.target = null;
     this.log = [];
+    if (this.cutLog) { this.addLog('割り込み客「急いでるんで先いい？」 列の先頭に割り込んだ！'); this.cutLog = false; }
     this.draw(HAND_SIZE + (CHARS[this.charId].extraDraw || 0));
     this.busy = false;
     this.screen = 'turn';
     // 接客イベント
-    const evIds = Object.keys(EVENTS).filter(k => !this.eventsSeen.includes(k));
-    if (this.turnIdx > 0 && !t.boss && evIds.length && this.eventsSeen.length < EVENT_MAX_PER_SHIFT && Math.random() < EVENT_CHANCE) {
-      const id = pick(evIds);
-      this.eventsSeen.push(id);
+    const evIds = Object.keys(EVENTS).filter(k => !EVENTS[k].bossOnly && !this.eventsSeen.includes(k));
+    let evId = null;
+    if (t.boss) evId = 'bossChoice';
+    else if (this.turnIdx > 0 && evIds.length && this.eventsSeen.length < EVENT_MAX_PER_SHIFT && Math.random() < EVENT_CHANCE) {
+      evId = pick(evIds);
+      this.eventsSeen.push(evId);
+    }
+    if (evId) {
+      const id = evId;
       this.event = id;
       this.busy = true;
       if (!this.fast) {
@@ -203,6 +219,16 @@ const G = {
     this.busy = false;
     ev.choices[i].run(this);
     render();
+  },
+  // 伝説のクレーマーを店長に任せる
+  handOffBoss() {
+    const b = this.queue.find(c => c.id === 'boss' && !c.done);
+    if (!b) return;
+    b.done = true;
+    b.handed = true;
+    this.stats.came--;
+    this.stats.bossSkipped = true;
+    this.addLog('店長「ここは私が対応するよ」');
   },
   addCustomer(id) {
     const need = Math.round(CUSTOMERS[id].need * (DAY_NEED_SCALE[this.day] || 1));
@@ -317,7 +343,7 @@ const G = {
     FX.burst(`cust-${c.key}`);
     this.stats.served++;
     const def = CUSTOMERS[c.id];
-    if (c.id === 'claimer') this.stats.claimers++;
+    if (def.kind === 'claim') this.stats.claimers++;
     if (c.id === 'boss') this.stats.boss = true;
     if (def.done && def.done.money) {
       this.stats.bonus += def.done.money;
@@ -327,7 +353,8 @@ const G = {
       // 岩田舎は愛想がないので回復が半分
       const m = CHARS[this.charId].iiHalf ? Math.ceil(def.done.mental / 2) : def.done.mental;
       this.gainMental(m);
-      this.addLog(`${def.name}「${def.doneSay}」 メンタル+${m}`);
+      if (def.done.next) this.player.nextBonus += def.done.next;
+      this.addLog(`${def.name}「${def.doneSay}」 メンタル+${m}${def.done.next ? `・次の接客+${def.done.next}` : ''}`);
       FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
     } else {
       FX.bubble(`cust-${c.key}`, pick(['ありがとう！', 'どうも〜', 'また来るね']), 'happy');
@@ -381,8 +408,9 @@ const G = {
     for (const c of this.waiting()) {
       await wait(500);
       const def = CUSTOMERS[c.id];
-      const left = def.left || {};
-      this.addLog(`${def.name}「${def.say}」`);
+      const left = (c.mood ? c.mood.left : def.left) || {};
+      const say = c.mood ? c.mood.say : def.say;
+      this.addLog(`${def.name}「${say}」`);
       if (p.shield > 0 && (left.hp || left.mental)) {
         p.shield--;
         floatText('player', 'ちょっと待って！', 'guard');
@@ -393,7 +421,7 @@ const G = {
         render();
         continue;
       }
-      FX.bubble(`cust-${c.key}`, def.say, left.hp || left.mental ? 'angry' : '');
+      FX.bubble(`cust-${c.key}`, say, left.hp || left.mental ? 'angry' : '');
       if (left.hp) {
         const blocked = Math.min(p.guard, left.hp);
         p.guard -= blocked;
@@ -431,10 +459,20 @@ const G = {
     const st = this.stats;
     const rate = st.came ? Math.round((st.served / st.came) * 100) : 0;
     let rank = 'D';
+    let bossReward = null;
     if (!fainted) {
       for (const r of RANKS) {
-        if (rate >= r.rate && (!r.needBoss || st.boss)) { rank = r.rank; break; }
+        if (rate >= r.rate) { rank = r.rank; break; }
       }
+      const i = RANK_ORDER.indexOf(rank);
+      if (st.boss) rank = RANK_ORDER[Math.max(0, i - 1)];
+      else if (st.bossSkipped) rank = RANK_ORDER[Math.min(RANK_ORDER.length - 1, i + 1)];
+    }
+    // 伝説のクレーマーをさばいたらレアカード
+    if (st.boss) {
+      // バイトレベルに関係なく、このキャラが使えるレアカードから1枚
+      const rares = Object.keys(CARDS).filter(k => CARDS[k].rarity === 'rare' && (!CARDS[k].char || CARDS[k].char === this.charId));
+      if (rares.length) { bossReward = pick(rares); this.deck.push(makeCard(bossReward)); }
     }
     const lines = [
       ['基本給', fainted ? Math.floor(WAGE.base / 2) : WAGE.base],
@@ -460,7 +498,8 @@ const G = {
     });
     this.history.push({ day: this.day, rank, wage });
     const days = MODES[this.mode].days;
-    this.result = { fainted, rate, rank, lines, wage, xp, beforeLv, afterLv, unlocked,
+    this.result = { fainted, rate, rank, lines, wage, xp, beforeLv, afterLv, unlocked, bossReward,
+      bossNote: st.boss ? '伝説のクレーマーを撃退！評価1段階アップ' : st.bossSkipped ? '店長に任せたので評価1段階ダウン' : '',
       weekOver: fainted || this.day >= days - 1, comment: fainted ? '体力の限界…早退しました' : RANKS.find(r => r.rank === rank).comment };
     this.screen = 'result';
     render();
@@ -639,15 +678,24 @@ function cardHTML(id, attrs = '', extraCls = '') {
   </div>`;
 }
 
-function effectText(def) {
+function effectText(def, c) {
   const parts = [];
-  if (def.left) {
+  if (c && c.mood) parts.push(`<span class="mood">今日は「${esc(c.mood.label)}」</span>`);
+  const left = c && c.mood ? c.mood.left : def.left;
+  if (left) {
     const l = [];
-    if (def.left.hp) l.push(`💪-${def.left.hp}`);
-    if (def.left.mental) l.push(`💗-${def.left.mental}`);
+    if (left.hp) l.push(`💪-${left.hp}`);
+    if (left.mental) l.push(`💗-${left.mental}`);
     parts.push(`<span class="bad">残すと ${l.join(' ')}</span>`);
   }
-  if (def.done) parts.push(`<span class="good">会計で 💗+${def.done.mental}</span>`);
+  if (def.cut) parts.push('<span class="bad">列に割り込む</span>');
+  if (def.done) {
+    const d = [];
+    if (def.done.mental) d.push(`💗+${def.done.mental}`);
+    if (def.done.next) d.push(`次の接客+${def.done.next}`);
+    if (def.done.money) d.push(`給料+${def.done.money}円`);
+    parts.push(`<span class="good">会計で ${d.join(' ')}</span>`);
+  }
   return parts.join('');
 }
 
@@ -773,14 +821,14 @@ function render() {
       c.justPaid = false; c.justLeft = false;
       let body;
       if (c.done) {
-        body = `<div class="cemo">${c.left ? '💨' : '🙆'}</div><div class="cn">${esc(def.name)}</div>
-          <div class="cstate">${c.left ? '帰った' : 'お会計完了'}</div>`;
+        body = `<div class="cemo">${c.handed ? '👔' : c.left ? '💨' : '🙆'}</div><div class="cn">${esc(def.name)}</div>
+          <div class="cstate">${c.handed ? '店長が対応中' : c.left ? '帰った' : 'お会計完了'}</div>`;
       } else if (hidden) {
         body = `<div class="cemo">👤</div><div class="cn">？？？</div>
           ${c.rest < c.need ? bar(c.rest, c.need, 'need') : '<div class="eff">どんな人かな…</div>'}`;
       } else {
         body = `<div class="cemo">${def.emoji}</div><div class="cn">${esc(def.name)}</div>
-          ${bar(c.rest, c.need, 'need')}<div class="eff">${effectText(def)}</div>`;
+          ${bar(c.rest, c.need, 'need')}<div class="eff">${effectText(def, c)}</div>`;
       }
       return `<div class="cust ${cls}" id="cust-${c.key}" style="--i:${c.key}">${c === next ? '<div class="nexttag">次のお客さん</div>' : ''}${body}</div>`;
     }).join('');
@@ -871,6 +919,8 @@ function render() {
       <h2>📋 本日の評価 <small>${G.dayLabel()}</small></h2>
       <div class="rank rank-${r.rank}">${r.rank}</div>
       <p class="comment">${esc(r.comment)}</p>
+      ${r.bossNote ? `<p class="bossnote">${esc(r.bossNote)}</p>` : ''}
+      ${r.bossReward ? `<div class="levelup">🎁 ごほうびのレアカード${G.mode === 'week' ? '（デッキに入った）' : ''}<div class="choices">${cardHTML(r.bossReward, '', 'mini')}</div></div>` : ''}
       <div class="score">お会計：<b>${G.stats.served}</b> / ${G.stats.came} 人（${r.rate}%）</div>
       <div class="wage">${lines}<div class="wl total"><span>本日の給料</span><span>${r.wage.toLocaleString()}円</span></div></div>
       <p>バイト経験値 +${r.xp}</p>
