@@ -143,6 +143,7 @@ const SKILL_CARDS = {
 const CHARS = {
   hinata: {
     name: 'ひなた', emoji: '👩‍🎓', role: '元気な女子大生バイト',
+    img: 'img/hinata.jpg', face: 'img/hinata-face.jpg',
     hp: 10, mental: 20,
     desc: '愛想をふりまいて、安いカードで次々さばくアグロ型！',
     skillCard: 'kanban',

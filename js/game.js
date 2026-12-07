@@ -182,7 +182,8 @@ const G = {
     this.skillUsed = true;
     this.busy = true;
     render();
-    FX.cutin(CHARS[this.charId].emoji, d.name);
+    const ch = CHARS[this.charId];
+    FX.cutin(ch.img ? `<img src="${ch.img}" alt="">` : ch.emoji, d.name);
     wait(950).then(() => { this.busy = false; this.resolveCard(d); });
   },
 
@@ -543,6 +544,10 @@ function topbar() {
     ${muteBtn()}
   </div>`;
 }
+// キャラの顔（画像があれば画像、なければ絵文字）
+function charFace(ch, cls) {
+  return ch.face ? `<img class="${cls} face" src="${ch.face}" alt="${esc(ch.name)}">` : `<span class="${cls}">${ch.emoji}</span>`;
+}
 function muteBtn() {
   return `<button class="btn small mute" onclick="Sound.toggle()" aria-label="音のオンオフ">${Sound.muted ? '🔇' : '🔊'}</button>`;
 }
@@ -588,8 +593,9 @@ function render() {
           <div><div class="cname2">${c.name}</div><div class="crole">${c.role}</div></div></div></div>`;
       }
       const sig = [...new Set(c.deck)].filter(k => CARDS[k].char).map(k => cardHTML(k, '', 'mini')).join('');
-      return `<div class="char" onclick="G.chooseChar('${id}')">
-        <div class="chead"><span class="cemoji">${c.emoji}</span>
+      return `<div class="char ${c.img ? 'hasimg' : ''}" onclick="G.chooseChar('${id}')">
+        ${c.img ? `<img class="cportrait" src="${c.img}" alt="${esc(c.name)}">` : ''}
+        <div class="chead">${charFace(c, 'cemoji')}
           <div><div class="cname2">${esc(c.name)}</div><div class="crole">${esc(c.role)}</div>
           <div class="cstat">💪 体力 ${c.hp} ・ 💗 メンタル ${c.mental}</div></div></div>
         <p>${esc(c.desc)}</p>
@@ -646,7 +652,7 @@ function render() {
       <div class="hint">お客さんをタップすると接客する相手を選べるよ</div>
       <div class="log">${G.log.map(esc).join('<br>') || '&nbsp;'}</div>
       <div class="player" id="player">
-        <span class="pemoji">${ch.emoji}</span>
+        ${charFace(ch, 'pemoji')}
         <div class="pbars">
           ${bar(p.hp, p.maxHp, 'hp')}
           ${bar(p.mental, p.maxMental, 'mental')}
