@@ -50,7 +50,7 @@ const CARDS = {
     text: '接客3',
     play: (g, t) => g.serve(t, 3),
   },
-  // ===== ひなた（元気な女子大生・アグロ） =====
+  // ===== 海枝（元気な女子大生・アグロ） =====
   speed: { char: 'hinata',
     name: 'スピード袋詰め', cost: 1, type: 'serve', rarity: 'basic', dest: 'stay',
     text: '接客2\n次に使う接客カード+2',
@@ -215,11 +215,66 @@ const CARDS = {
     text: '接客(このターン使った\nカードの枚数×3)',
     play: (g, t) => g.serve(t, g.playedThisTurn * 3),
   },
+
+  // ===== 石町（ドジっ子新人・運まかせ） =====
+  awawa: { char: 'ishimachi',
+    name: 'あわあわ袋詰め', cost: 1, type: 'serve', rarity: 'basic',
+    text: '接客4',
+    play: (g, t) => g.serve(t, 4),
+  },
+  ganbarimasu: { char: 'ishimachi',
+    name: '「がんばります！」', cost: 2, type: 'serve', rarity: 'basic',
+    text: '接客5',
+    play: (g, t) => g.serve(t, 5),
+  },
+  sumimasen: { char: 'ishimachi',
+    name: '「すみませんっ！」', cost: 1, type: 'guard', rarity: 'basic', dest: 'stay',
+    text: 'ガード+3',
+    play: (g) => g.gainGuard(3),
+  },
+  korobu: { char: 'ishimachi',
+    name: '転んでもただでは起きない', cost: 1, type: 'serve', rarity: 'common', lv: 1,
+    text: '接客2\nガード+2',
+    play: (g, t) => { g.serve(t, 2); g.gainGuard(2); },
+  },
+  hisshi: { char: 'ishimachi',
+    name: '必死のレジ打ち', cost: 2, type: 'serve', rarity: 'common', lv: 1,
+    text: '接客3を2回\n(前のお客さんから)',
+    play: (g) => { g.serve(g.front(1)[0], 3); g.serve(g.front(1)[0], 3); },
+  },
+  tamatensai: { char: 'ishimachi',
+    name: 'たまに天才', cost: 1, type: 'serve', rarity: 'common', lv: 2,
+    text: '接客1\n50%で接客7',
+    play: (g, t) => g.serve(t, Math.random() < 0.5 ? 7 : 1),
+  },
+  senpaimemo: { char: 'ishimachi',
+    name: '先輩のメモ', cost: 1, type: 'support', rarity: 'common', lv: 2, dest: 'gone',
+    text: '次の接客+3\nメンタル+2',
+    play: (g) => { g.player.nextBonus += 3; g.gainMental(2); },
+  },
+  kiseki: { char: 'ishimachi',
+    name: '奇跡のレジさばき', cost: 2, type: 'power', rarity: 'rare', lv: 3,
+    text: 'このシフト中ずっと\n大成功の確率+15%',
+    play: (g) => { g.player.powers.luck = (g.player.powers.luck || 0) + 0.15; },
+  },
+  zenryoku: { char: 'ishimachi',
+    name: '全力ダッシュ', cost: 3, type: 'serve', rarity: 'rare', lv: 4,
+    text: '前から3人に接客4',
+    play: (g) => g.front(3).forEach(c => g.serve(c, 4, false)),
+  },
 };
 
-// ----- スキルカード（キャラ固有の必殺技） -----
-// デッキには入らず、いつでも使える。1ターンに1回まで
 const SKILL_CARDS = {
+  nantoka: {
+    name: 'なんとかなれ〜！', cost: 2, type: 'skill', rarity: 'skill',
+    text: 'ランダムで1つ起きる\n・全員に接客4\n・メンタル全回復\n・ずっこけて全員の\nイライラ0\n1ターンに1回',
+    play: (g) => {
+      const r = Math.floor(Math.random() * 3);
+      if (r === 0) { g.addLog('なんとかなった！ 全員まとめてさばいた'); g.waiting().forEach(c => g.serve(c, 4, false)); }
+      else if (r === 1) { g.addLog('なんとかなった！ 気持ちがスッキリ（メンタル全回復）'); g.gainMental(g.player.maxMental); }
+      else { g.addLog('ずっこけた！ みんな笑って許してくれた（イライラ全員0）'); g.waiting().forEach(c => { c.irr = 0; }); }
+    },
+  },
   kanban: {
     name: '看板娘スマイル', cost: 3, type: 'skill', rarity: 'skill',
     text: '並んでいる全員に\n接客(このターン使った\nカードの枚数)\n1ターンに1回',
@@ -256,7 +311,7 @@ const SKILL_CARDS = {
 // ----- キャラクター（全員レジ店員） -----
 const CHARS = {
   hinata: {
-    name: 'ひなた', emoji: '🙋‍♀️', icon: 'img/hinata.svg', role: '元気な女子大生バイト',
+    name: '海枝', emoji: '🙋‍♀️', icon: 'img/hinata.svg', role: '元気な女子大生バイト',
     hp: 10, mental: 20,
     desc: '愛想をふりまいて、安いカードで次々さばくアグロ型！',
     skillCard: 'kanban',
@@ -283,6 +338,17 @@ const CHARS = {
     skillCard: 'kousoku',
     charm: { id: 'earphone', icon: '🎧', name: 'イヤホン（片耳）', desc: 'お客さんにキレられてもメンタルは減らない' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'tebayaku', 'tebayaku', 'unazuku', 'mendou'],
+  },
+  ishimachi: {
+    name: '石町', emoji: '🙇‍♀️', icon: 'img/ishimachi.svg', role: 'ドジっ子新人バイト',
+    hp: 10, mental: 20,
+    unlockLv: 3,
+    dojiko: { crit: 0.25, doji: 0.1 },
+    passive: 'ドジ：カードを使うたびに25%で大成功（効果2倍）、10%でドジ（効果なし＋全員のイライラ+1）',
+    desc: 'まだ入ったばかりの新人。運が良ければ大活躍、悪ければ大ピンチの運まかせ型！',
+    skillCard: 'nantoka',
+    charm: { id: 'bansoukou', icon: '🩹', name: 'ばんそうこう', desc: 'ドジったときメンタル+2' },
+    deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'awawa', 'awawa', 'ganbarimasu', 'sumimasen'],
   },
 };
 
@@ -529,6 +595,15 @@ const FURNITURE = {
       i_phones: { icon: '🎧', name: 'いいヘッドホン', desc: '引き直しがお客さん1人につき+1回', fx: { redraw: 1 }, price: 5000, pos: [38, 26] },
     },
   },
+  ishimachi: {
+    wall: '#fff3d6', floor: '#d9c2a0',
+    items: {
+      s_plant:  { icon: '🪴', name: '観葉植物', desc: 'メンタル最大+2', fx: { maxMental: 2 }, price: 3000, pos: [16, 56] },
+      s_futon:  { icon: '🛌', name: 'ふかふか布団', desc: '体力最大+1', fx: { maxHp: 1 }, price: 3500, pos: [78, 64] },
+      s_manual: { icon: '📚', name: 'レジのマニュアル本', desc: 'ドジの確率-5%', fx: { dojiDown: 0.05 }, price: 4500, pos: [52, 40] },
+      s_kusu:   { icon: '🪅', name: 'くす玉', desc: '大成功の確率+5%', fx: { crit: 0.05 }, price: 6000, pos: [34, 18] },
+    },
+  },
 };
 // 持ち込みアイテムのうち、最初から使えるもの。残りはお店で解禁
 const BRING_START = ['suitou', 'cream', 'memo2'];
@@ -544,11 +619,15 @@ const CHARM_ALT = {
     { id: 'ame',     icon: '🍬', name: '飴ちゃん', desc: 'クレーマーをお会計するとメンタル+3', price: 4000, lv: 3 },
     { id: 'kakeibo', icon: '📔', name: '家計簿', desc: 'シフトの給料+15%', price: 5000, lv: 5 },
   ],
+  ishimachi: [
+    { id: 'clover', icon: '🍀', name: '四つ葉のクローバー', desc: '大成功の確率+10%', price: 4000, lv: 3 },
+    { id: 'ichigomilk', icon: '🍓', name: 'いちごミルク', desc: 'ドジってもイライラが増えない', price: 5000, lv: 5 },
+  ],
   iwataya: [
     { id: 'cap',    icon: '🧢', name: 'まぶかなキャップ', desc: '毎ターン、キレたお客さんを1回だけ防ぐ', price: 4000, lv: 3 },
     { id: 'enedori', icon: '🥫', name: 'エナドリ', desc: 'ターン終了時のメンタル回復+2。でも体力最大-1', price: 5000, lv: 5 },
   ],
 };
 // 家具・持ち込みアイテムの解禁バイトレベル
-const FURN_LV = { h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 1, o_glasses: 1, o_massage: 2, o_kyusu: 4, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
+const FURN_LV = { s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 1, o_glasses: 1, o_massage: 2, o_kyusu: 4, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
 const BRING_LV = { fue: 2, omamori: 4 };

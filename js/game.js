@@ -40,7 +40,7 @@ Save.fix();
 // 家具の効果をまとめる
 function furnFx(charId) {
   Save.fix();
-  const out = { maxHp: 0, maxMental: 0, skillCost: 0, firstPlus: 0, restHp: 0, cautionPlus: 0, regen: 0, redraw: 0, toiletCd: 0 };
+  const out = { maxHp: 0, maxMental: 0, skillCost: 0, firstPlus: 0, restHp: 0, cautionPlus: 0, regen: 0, redraw: 0, toiletCd: 0, crit: 0, dojiDown: 0 };
   const room = FURNITURE[charId];
   if (!room) return out;
   for (const [id, f] of Object.entries(room.items)) {
@@ -103,6 +103,8 @@ function equipCharm(charId, id) {
   Sound.play('tap');
   render();
 }
+// バイトレベルで加入するキャラ
+const charLocked = (c) => !!c.unlockLv && curLevel() < c.unlockLv;
 function levelOf(xp) {
   let lv = 1;
   LEVEL_XP.forEach((need, i) => { if (xp >= need) lv = i + 1; });
@@ -136,7 +138,7 @@ const G = {
 
   chooseChar(id) {
     const c = CHARS[id];
-    if (c.locked) return;
+    if (charLocked(c)) return;
     this.charId = id;
     this.deck = c.deck.map(makeCard);
     this.items = [];
@@ -499,7 +501,30 @@ const G = {
       this.firstServeDone = true;
       this.cardBonus += (p.powers.firstPlus || 0) + ((this.ff && this.ff.firstPlus) || 0);
     }
-    d.play(this, this.currentTarget());
+    // 石町：ドジっ子（大成功で2回、ドジで効果なし）
+    const dj = card && CHARS[this.charId].dojiko;
+    let luck = null;
+    if (dj) {
+      const ff = this.ff || {};
+      const crit = dj.crit + (ff.crit || 0) + (p.powers.luck || 0) + (this.charm() === 'clover' ? 0.1 : 0);
+      const doji = Math.max(0, dj.doji - (ff.dojiDown || 0));
+      const r = Math.random();
+      luck = r < doji ? 'doji' : r < doji + crit ? 'crit' : null;
+    }
+    if (luck === 'doji') {
+      floatText('player', 'ドジ…！', 'dmg');
+      this.addLog(`あっ…！「${d.name}」失敗しちゃった`);
+      shake('player');
+      if (this.charm() === 'bansoukou') this.gainMental(2);
+      if (this.charm() !== 'ichigomilk') this.tickIrritation();
+    } else {
+      d.play(this, this.currentTarget());
+      if (luck === 'crit') {
+        floatText('player', '大成功！', 'heal');
+        this.addLog(`✨ 大成功！「${d.name}」が2回分！`);
+        d.play(this, this.currentTarget());
+      }
+    }
     if (isServe && pending) p.nextBonus -= pending;
     this.playedThisTurn++;
     // ゾーン突入：カードを使うたびに接客
@@ -510,7 +535,7 @@ const G = {
     // 岩田舎：専用カードを使うと次の選択肢+1
     const ch = CHARS[this.charId];
     if (card && ch.ownCardDraw && d.char === this.charId) this.moreOptions(ch.ownCardDraw);
-    // ひなた：推しのキーホルダー（3枚ごとにメンタル+1）
+    // 海枝：推しのキーホルダー（3枚ごとにメンタル+1）
     if (this.charm() === 'oshi' && this.playedThisTurn % 3 === 0 && p.mental < p.maxMental) {
       p.mental = Math.min(p.maxMental, p.mental + 1);
       floatText('player', '+1💗 推し！', 'heal');
@@ -1160,7 +1185,7 @@ function renderScreen() {
     const ids = Object.keys(room.items);
     const owned = ids.filter(k => Save.data.furn.includes(k));
     const complete = owned.length === ids.length;
-    const tabs = Object.entries(CHARS).filter(([, c]) => !c.locked).map(([k, c]) =>
+    const tabs = Object.entries(CHARS).filter(([, c]) => !charLocked(c)).map(([k, c]) =>
       `<button class="rtab ${k === cid ? 'on' : ''}" onclick="G.roomChar='${k}'; render()">${charIcon(c, 'rticon')}${esc(c.name)}</button>`).join('');
     const pieces = ids.map(k => {
       const f = room.items[k];
@@ -1235,9 +1260,9 @@ function renderScreen() {
 
   if (s === 'char') {
     const list = Object.entries(CHARS).map(([id, c]) => {
-      if (c.locked) {
-        return `<div class="char locked"><div class="chead"><span class="cemoji">${c.emoji}</span>
-          <div><div class="cname2">${c.name}</div><div class="crole">${c.role}</div></div></div></div>`;
+      if (charLocked(c)) {
+        return `<div class="char locked"><div class="chead"><span class="cemoji">🔒</span>
+          <div><div class="cname2">？？？</div><div class="crole">${esc(c.role)}</div><div class="cstat">バイトレベル${c.unlockLv}で加入</div></div></div></div>`;
       }
       const sig = [...new Set(c.deck)].filter(k => CARDS[k].char).map(k => cardHTML(k, '', 'mini')).join('');
       return `<div class="char" onclick="G.chooseChar('${id}')">
