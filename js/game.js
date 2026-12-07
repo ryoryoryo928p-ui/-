@@ -180,6 +180,18 @@ const G = {
   // 次の選択肢を増やす（カード効果）
   moreOptions(n) { this.extraOffer = (this.extraOffer || 0) + n; },
   // 今の選択肢を全部捨てて引き直す（アイテム）
+  // 引き直し：お客さん1人につき1回、コストなしで今の3択を入れ替える
+  canRedraw() {
+    const c = this.front(1)[0];
+    return !!c && !c.redrawn && this.hand.length > 0 && !this.busy;
+  },
+  redraw() {
+    if (!this.canRedraw()) return;
+    this.front(1)[0].redrawn = true;
+    Sound.play('shuffle');
+    this.rerollOffer();
+    render();
+  },
   rerollOffer() {
     this.discard.push(...this.hand);
     this.hand = [];
@@ -1078,6 +1090,7 @@ function renderScreen() {
       <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(sk.cost) : 0)}</div>
       <div class="sidebtns">
         ${G.cautionTarget() && !G.cautionUsed ? (() => { const ci = G.cautionInfo(); return `<button class="btn caution" onclick="G.caution()" ${G.busy ? 'disabled' : ''}>🗣️ 注意する<small>${ci.hp ? `💪-${ci.hp} ` : ''}💗-${ci.mental}${ci.success < 1 ? `・成功${Math.round(ci.success * 100)}%` : ''}</small></button>`; })() : ''}
+        ${G.front(1)[0] ? `<button class="btn redraw" onclick="G.redraw()" ${G.canRedraw() ? '' : 'disabled'}>🔄 引き直し<small>${G.front(1)[0].redrawn ? 'このお客さんには使った' : 'お客さん1人に1回'}</small></button>` : ''}
         ${G.bring === 'fue' && !G.bringUsed ? `<button class="btn fue" onclick="G.useFue()" ${G.busy ? 'disabled' : ''}>📯 笛<small>イライラ全員0</small></button>` : ''}
         <button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.toiletReady() ? `💗+${TOILET.mental}` : `ターン${G.lastToilet + TOILET.cooldown + 1}から`}</small></button>
         <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ターン終了</button>
