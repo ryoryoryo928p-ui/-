@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="50" fill="#dde7f5"/>
+  <!-- からだ：白シャツ＋緑のエプロン -->
+  <path d="M16 100 C18 79 32 71 50 71 C68 71 82 79 84 100 Z" fill="#fff"/>
+  <path d="M29 100 L31 79 C37 76 44 75 50 75 C56 75 63 76 69 79 L71 100 Z" fill="#2f8f5b"/>
+  <path d="M37 75 L35 69 M63 75 L65 69" stroke="#2f8f5b" stroke-width="4" stroke-linecap="round"/>
+  <path d="M43 71 L50 79 L57 71" fill="none" stroke="#ddd" stroke-width="2"/>
+  <!-- 名札 -->
+  <rect x="54" y="83" width="13" height="7" rx="1.5" fill="#fff" stroke="#c9a46a" stroke-width="1"/>
+  <rect x="56" y="85.5" width="9" height="2" rx="1" fill="#3f7fe8"/>
+  <!-- 首と顔 -->
+  <rect x="45" y="61" width="10" height="11" rx="4" fill="#ecc6a2"/>
+  <ellipse cx="50" cy="45" rx="19" ry="21" fill="#f4d3b4"/>
+  <!-- ぼさぼさの黒髪 -->
+  <path d="M30 46 C26 26 38 15 52 16 C66 17 75 27 70 46 L67 36 L62 40 L60 31 L54 37 L50 29 L45 37 L40 30 L37 39 L33 35 Z" fill="#222a33"/>
+  <path d="M52 16 L56 9 L58 17 M44 17 L41 10 L48 16" fill="#222a33"/>
+  <!-- 眉（ちょっとだるそう） -->
+  <path d="M37 41 L46 42 M54 42 L63 41" stroke="#222a33" stroke-width="2" stroke-linecap="round"/>
+  <!-- 目（半目） -->
+  <path d="M38 47 L46 47" stroke="#2b2b2b" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M54 47 L62 47" stroke="#2b2b2b" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M39 48.5 Q42 50.5 45 48.5 M55 48.5 Q58 50.5 61 48.5" fill="#2b2b2b"/>
+  <!-- 口（無表情） -->
+  <path d="M45 58 L55 58" stroke="#8a4a3a" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- 汗 -->
+  <path d="M70 40 Q73 45 70 47 Q67 45 70 40 Z" fill="#8cc6ff"/>
+</svg>
