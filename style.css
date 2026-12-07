@@ -483,3 +483,5 @@ html, body { overflow-x: hidden; }
 .eqtag { font-size: .6em; font-weight: bold; color: #8a6d3b; }
 .itag { flex: 0 0 auto; font-size: 10px; font-weight: bold; color: #8a6d3b; line-height: 1.15; text-align: center; align-self: center; }
 .eqkind { font-size: .75em; color: #a08f7a; margin-right: 2px; }
+.modebtn.resume { background: #2f8f5b; box-shadow: 0 3px 0 #1f6640; }
+.modebtn.resume small { display: block; font-size: .75em; opacity: .9; }
