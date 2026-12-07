@@ -221,6 +221,7 @@ const G = {
     // カーナくん：覚えたボーナス
     this.learned = { good: 0, normal: 0, claim: 0 };
     if (charmDef(this.charId).id === 'tangocho') this.learned[pick(['good', 'normal', 'claim'])] = 1;
+    if (charmDef(this.charId).id === 'tsue') { this.player.maxHp += 2; this.player.hp = this.player.maxHp; }
     if (charmDef(this.charId).id === 'tegami') { this.player.maxMental += 4; this.player.mental = this.player.maxMental; }
     if (this.bring === 'cream') { this.player.maxMental += BRING_CREAM_MENTAL; this.player.mental = this.player.maxMental; }
     this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
@@ -580,7 +581,7 @@ const G = {
     const isServe = d.type === 'serve' || d.type === 'skill';
     const pending = p.nextBonus;
     if (isServe && pending) { this.cardBonus += pending; }
-    if (isServe && CHARS[this.charId].servePlus && d.type === 'serve') this.cardBonus += CHARS[this.charId].servePlus;
+    if (isServe && CHARS[this.charId].servePlus && d.type === 'serve' && !(CHARS[this.charId].servePlus < 0 && d.char === this.charId)) this.cardBonus += CHARS[this.charId].servePlus;   // 横浜さんの-1は自分専用カードには付かない
     if (d.type === 'serve' && CHARS[this.charId].learner && this.front(1)[0]) this.cardBonus += this.learned[this.kindGroup(this.front(1)[0])] || 0;
     if (isServe && !this.firstServeDone) {
       this.firstServeDone = true;
@@ -793,7 +794,10 @@ const G = {
       FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
     } else if (def.done && def.done.mental) {
       // 岩田舎は愛想がないので回復が半分
-      const m = (CHARS[this.charId].iiHalf ? Math.ceil(def.done.mental / 2) : def.done.mental) + (this.charm() === 'lip' ? 2 : 0);
+      // 横浜さんは好かれるので回復が2倍
+      const ch = CHARS[this.charId];
+      const m = (ch.iiHalf ? Math.ceil(def.done.mental / 2) : ch.iiDouble ? def.done.mental * 2 : def.done.mental) + (this.charm() === 'lip' ? 2 : 0);
+      if (def.kind === 'good' && this.charm() === 'sensu') { this.waiting().forEach(x => { x.irr = Math.max(0, (x.irr || 0) - 1); }); this.addLog('🪭 扇子でひとあおぎ。みんな少し落ち着いた（イライラ-1）'); }
       this.gainMental(m);
       if (def.done.next) this.player.nextBonus += def.done.next;
       this.addLog(`${def.name}「${def.doneSay}」 メンタル+${m}${def.done.next ? `・次の接客+${def.done.next}` : ''}`);
@@ -876,7 +880,7 @@ const G = {
       }
     }
     // ターン終了時にメンタル回復
-    const regen = MENTAL_REGEN + ((this.ff && this.ff.regen) || 0) + (this.charm() === 'enedori' ? 2 : 0);
+    const regen = MENTAL_REGEN + ((this.ff && this.ff.regen) || 0) + (this.charm() === 'enedori' ? 2 : 0) + (CHARS[this.charId].regenPlus || 0);
     p.mental = Math.min(p.maxMental, p.mental + regen);
     floatText('player', `+${regen}💗`, 'mental');
     render();
@@ -1141,7 +1145,7 @@ function effectText(def, c) {
   if (def.cut) parts.push('<span class="bad">列に割り込む</span>');
   if (def.done) {
     const d = [];
-    if (def.done.mental) d.push(`💗+${def.done.mental}`);
+    if (def.done.mental) { const ch = CHARS[G.charId] || {}; d.push(`💗+${ch.iiHalf ? Math.ceil(def.done.mental / 2) : ch.iiDouble ? def.done.mental * 2 : def.done.mental}`); }
     if (def.done.next) d.push(`次の接客+${def.done.next}`);
     if (def.done.money) d.push(`給料+${def.done.money}円`);
     parts.push(`<span class="good">会計で ${d.join(' ')}</span>`);
@@ -1235,8 +1239,8 @@ function swapModal() {
 }
 
 // 持っているアイテム
-function itemBar(usable) {
-  const slots = [];
+function itemBar(usable, label) {
+  const slots = label ? [`<div class="itag">🎒持ち物<br>${G.items.length}/${ITEM_SLOTS}</div>`] : [];
   for (let i = 0; i < ITEM_SLOTS; i++) {
     const id = G.items[i];
     if (!id) { slots.push('<div class="islot empty"></div>'); continue; }
@@ -1311,7 +1315,8 @@ function renderScreen() {
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる<br>
-             🎒 使い切りの<b>アイテムは最大${ITEM_SLOTS}つ</b>まで。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる</p>
+             🎒 使い切りの<b>アイテムは最大${ITEM_SLOTS}つ</b>まで。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる<br>
+             🧴 <b>持ち込みアイテム</b>（水筒・ハンドクリーム・メモ帳など）は、シフトごとにランダムで1つ自動で持っていく。買わなくてもOK</p>
           <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！</p>
           <p>💴 給料は<b>所持金</b>として貯まる。🏪お店で家具や店員アイテムを買って、🏠部屋に置くと店員が強くなるよ。</p>
         </div>
@@ -1440,7 +1445,7 @@ function renderScreen() {
     const p = G.player;
     const tgt = G.currentTarget();
     const next = G.front(1)[0];
-    const next2 = G.bring === 'memo2' ? G.front(2)[1] : null;
+    const next2 = (G.bring === 'memo2' || G.charm() === 'rougankyo') ? G.front(2)[1] : null;
     const queue = G.queue.map(c => {
       const def = CUSTOMERS[c.id];
       // 次のお客さんだけタイプが分かる。後ろの人は伏せておく
@@ -1487,8 +1492,10 @@ function renderScreen() {
         </div>
         <div class="pside">
           <div class="pguard">🛡️ ${p.guard}</div>
-          ${G.bring ? `<div class="pw charm" onclick="G.addLog('${BRING[G.bring].icon} ${esc(BRING[G.bring].name)}：${esc(BRING[G.bring].desc)}${G.bringUsed ? '（使用済み）' : ''}'); render()">${BRING[G.bring].icon}${esc(BRING[G.bring].name)}${G.bringUsed ? '✓' : ''}</div>` : ''}
-          ${(() => { const cm = charmDef(G.charId); return cm ? `<div class="pw charm" title="${esc(cm.desc)}" onclick="G.addLog('${cm.icon} ${esc(cm.name)}：${esc(cm.desc)}'); render()">${cm.icon}${esc(cm.name)}</div>` : ''; })()}
+          <div class="eqbox"><span class="eqtag">装備</span>
+          ${G.bring ? `<div class="pw charm" onclick="G.addLog('${BRING[G.bring].icon} ${esc(BRING[G.bring].name)}：${esc(BRING[G.bring].desc)}${G.bringUsed ? '（使用済み）' : ''}'); render()"><small class="eqkind">今日の持込</small>${BRING[G.bring].icon}${esc(BRING[G.bring].name)}${G.bringUsed ? '✓' : ''}</div>` : ''}
+          ${(() => { const cm = charmDef(G.charId); return cm ? `<div class="pw charm" title="${esc(cm.desc)}" onclick="G.addLog('${cm.icon} ${esc(cm.name)}：${esc(cm.desc)}'); render()"><small class="eqkind">固有</small>${cm.icon}${esc(cm.name)}</div>` : ''; })()}
+          </div>
           ${ch.learner ? `<div class="pw learnbox" title="覚えたボーナス">📗 い+${G.learned.good} 普+${G.learned.normal} ク+${G.learned.claim}</div>` : ''}
           ${p.shield ? `<div class="pw">✋ふせぐ×${p.shield}</div>` : ''}
           ${p.powers.plus ? `<div class="pw">✨接客+${p.powers.plus}</div>` : ''}
@@ -1497,7 +1504,7 @@ function renderScreen() {
           ${G.challenge ? `<div class="pw nori">👔店長チェック中</div>` : ''}
         </div>
       </div>
-      ${G.items.some(Boolean) ? itemBar(true) : ''}
+      ${G.items.some(Boolean) ? itemBar(true, true) : ''}
       <div class="piles">山札${G.drawPile.length}・捨て札${G.discard.length}・このターン${G.playedThisTurn}枚${G.waiting().length ? `・${G.playedThisTurn % IRR_EVERY === IRR_EVERY - 1 ? '<b class="irrwarn">次で全員😤+1</b>' : '次はクレーマーだけ😤+1'}` : ''}</div>
       ${Save.data.plays < 2 && G.turnIdx === 0 ? '<div class="costhint">💡 カード左上の数字＝必要なメンタル💗。「😤あと◯」＝キレるまでのカード枚数</div>' : ''}
       ${frontBand(next)}

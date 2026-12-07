@@ -478,3 +478,8 @@ html, body { overflow-x: hidden; }
 .savebox hr { width: 100%; border: none; border-top: 1px dashed #8886; }
 .restmini { font-size: 9px; font-weight: bold; color: #6b5a45; line-height: 1.1; white-space: nowrap; }
 .restmini.hit { color: #2f8f5b; }
+/* 装備（店員アイテム・持ち込み）と持ち物（使い切り）を分けて見せる */
+.eqbox { display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; align-items: center; border: 1px solid #e3cfa0; border-radius: 8px; padding: 1px 3px; }
+.eqtag { font-size: .6em; font-weight: bold; color: #8a6d3b; }
+.itag { flex: 0 0 auto; font-size: 10px; font-weight: bold; color: #8a6d3b; line-height: 1.15; text-align: center; align-self: center; }
+.eqkind { font-size: .75em; color: #a08f7a; margin-right: 2px; }

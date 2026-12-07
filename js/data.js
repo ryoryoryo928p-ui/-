@@ -304,9 +304,61 @@ const CARDS = {
     text: 'このシフト中ずっと\n接客カード+1',
     play: (g) => { g.player.powers.plus = (g.player.powers.plus || 0) + 1; },
   },
+
+  // ===== 横浜さん（定年後の新人おじいちゃん・耐久型） =====
+  y_irasshai: { char: 'yokohama',
+    name: '「いらっしゃいませぇ」', cost: 1, type: 'serve', rarity: 'basic',
+    text: '接客5',
+    play: (g, t) => g.serve(t, 5),
+  },
+  y_seken: { char: 'yokohama',
+    name: '世間話', cost: 1, type: 'support', rarity: 'basic',
+    text: '先頭のお客さんの\nイライラ-3\nメンタル+1',
+    play: (g) => { const c = g.front(1)[0]; if (c) c.irr = Math.max(0, (c.irr || 0) - 3); g.gainMental(1); },
+  },
+  y_koshi: { char: 'yokohama',
+    name: '腰をさすりながら', cost: 1, type: 'guard', rarity: 'basic',
+    text: 'ガード+4',
+    play: (g) => g.gainGuard(4),
+  },
+  y_mago: { char: 'yokohama',
+    name: '孫の話', cost: 2, type: 'support', rarity: 'common', lv: 15,
+    text: '並んでいる全員の\nイライラ-2\nメンタル+3',
+    play: (g) => { g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 2); }); g.gainMental(3); },
+  },
+  y_soroban: { char: 'yokohama',
+    name: 'そろばん仕込みの暗算', cost: 3, type: 'serve', rarity: 'common', lv: 15,
+    text: '接客(いまのメンタル÷4)',
+    play: (g, t) => g.serve(t, Math.floor(g.player.mental / 4)),
+  },
+  y_taisou: { char: 'yokohama',
+    name: 'ラジオ体操', cost: 2, type: 'support', rarity: 'common', lv: 15, dest: 'gone',
+    text: '体力+1\nメンタル+4',
+    play: (g) => { g.healHp(1); g.gainMental(4); },
+  },
+  y_makenai: { char: 'yokohama',
+    name: '若い者には負けん！', cost: 3, type: 'power', rarity: 'rare', lv: 15,
+    text: 'このシフト中ずっと\n接客カード+1',
+    play: (g) => { g.player.powers.plus = (g.player.powers.plus || 0) + 1; },
+  },
+  y_ikkatsu: { char: 'yokohama',
+    name: '昭和の一喝', cost: 4, type: 'serve', rarity: 'rare', lv: 15,
+    text: '並んでいる全員に\n接客5',
+    play: (g) => g.waiting().forEach(c => g.serve(c, 5, false)),
+  },
 };
 
 const SKILL_CARDS = {
+  mukashi: {
+    name: '昔はのう…', cost: 1, type: 'skill', rarity: 'skill',
+    text: '長話で並んでいる\n全員のイライラ0\nメンタル+5・ガード+3\n(接客はしない)\n1ターンに1回',
+    play: (g) => {
+      g.addLog(`横浜「${pick(['わしが若いころはのう、レジなんてものは…', '昔はこの辺り一面田んぼでのう…', '孫がのう、この前なあ…'])}」 みんな聞き入っている`);
+      g.waiting().forEach(c => { c.irr = 0; });
+      g.gainMental(5);
+      g.gainGuard(3);
+    },
+  },
   keigo: {
     name: 'おぼえたてのケイゴ', cost: 2, type: 'skill', rarity: 'skill',
     text: '覚えたボーナスの合計\nだけ前から接客\n1ターンに1回',
@@ -409,6 +461,18 @@ const CHARS = {
     skillCard: 'keigo',
     charm: { id: 'tangocho', icon: '📗', name: '単語帳', desc: 'シフト開始時、ランダムで1タイプのボーナスが+1から始まる' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'teinei', 'teinei', 'yubisashi', 'benkyou'],
+  },
+  yokohama: {
+    name: '横浜さん', emoji: '👴', icon: 'img/yokohama.svg', role: '定年後に始めた新人バイト', style: '耐久タイプ',
+    hp: 8, mental: 30,
+    unlockLv: 15,
+    servePlus: -1,
+    iiDouble: true,
+    passive: 'のんびり接客：接客カードの効果がいつも-1（横浜さん専用カードは慣れているので-1なし）。でもお客さんに好かれるので、いいお客さんからのメンタル回復は2倍',
+    desc: '定年してから始めた新人。手は遅いけど、人生経験でどんなお客さんにも動じない耐久型！',
+    skillCard: 'mukashi',
+    charm: { id: 'rougankyo', icon: '👓', name: '老眼鏡', desc: '列の2人目のお客さんのタイプも見える' },
+    deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'y_irasshai', 'y_irasshai', 'y_seken', 'y_koshi'],
   },
 };
 
@@ -522,7 +586,7 @@ const SHOP = {
 // 経験値 = お会計人数 + ランクボーナス。上がるとカードが解放される
 const LEVEL_XP = [0, 30, 80, 150, 250, 400, 600, 850, 1150, 1500, 1900, 2350, 2850, 3400, 4000];
 // 今後加入する予定の店員（枠だけ表示）
-const FUTURE_CHARS = [15];
+const FUTURE_CHARS = [];
 // バイトレベルが上がるほどお客さんが手ごわくなる（そのぶん給料も増える）
 const MID_BOSS_LV = 10;    // このバイトレベルから伝説のクレーマーが1シフト2回来る
 const MID_BOSS_TURN = 4;   // 休憩明け（5ターン目）
@@ -678,6 +742,15 @@ const FURNITURE = {
       s_kusu:   { icon: '🪅', name: 'くす玉', desc: '大成功の確率+5%', fx: { crit: 0.05 }, price: 6000, pos: [34, 18] },
     },
   },
+  yokohama: {
+    wall: '#efe6d2', floor: '#a88b63',
+    items: {
+      y_bonsai:  { icon: '🪴', name: '自慢の盆栽', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [20, 54] },
+      y_kotatsu: { icon: '🍵', name: 'こたつと湯のみ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 6000, pos: [62, 66] },
+      y_radio:   { icon: '📻', name: '古いラジオ', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 7000, pos: [80, 40] },
+      y_shogi:   { icon: '♟️', name: '将棋盤', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 8000, pos: [40, 22] },
+    },
+  },
   kana: {
     wall: '#e3f0e6', floor: '#bba58a',
     items: {
@@ -706,6 +779,10 @@ const CHARM_ALT = {
     { id: 'clover', icon: '🍀', name: '四つ葉のクローバー', desc: '大成功の確率+10%', price: 4000, lv: 3 },
     { id: 'ichigomilk', icon: '🍓', name: 'いちごミルク', desc: 'ドジってもイライラが増えない', price: 5000, lv: 5 },
   ],
+  yokohama: [
+    { id: 'tsue',    icon: '🦯', name: 'おしゃれな杖', desc: '体力最大+2', price: 8000, lv: 15 },
+    { id: 'sensu',   icon: '🪭', name: 'ご隠居の扇子', desc: 'いいお客さんをお会計すると、並んでいる全員のイライラ-1', price: 8000, lv: 15 },
+  ],
   kana: [
     { id: 'denshijisho', icon: '📟', name: '電子辞書', desc: '覚えられるボーナスの上限+2', price: 7000, lv: 11 },
     { id: 'tegami', icon: '✉️', name: '家族からの手紙', desc: 'メンタル最大+4', price: 6000, lv: 12 },
@@ -716,5 +793,5 @@ const CHARM_ALT = {
   ],
 };
 // 家具・持ち込みアイテムの解禁バイトレベル
-const FURN_LV = { k_map: 10, k_rice: 10, k_tv: 11, k_koi: 12, s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
+const FURN_LV = { y_bonsai: 15, y_kotatsu: 15, y_radio: 15, y_shogi: 15, k_map: 10, k_rice: 10, k_tv: 11, k_koi: 12, s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
 const BRING_LV = { fue: 2, omamori: 4 };
