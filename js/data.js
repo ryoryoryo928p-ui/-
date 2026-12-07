@@ -10,20 +10,10 @@
 // play(g, target, card) で効果を実行する
 const CARDS = {
   // ===== 共通 =====
-  irasshai: {
-    name: 'いらっしゃいませ', cost: 1, type: 'serve', rarity: 'basic',
-    text: '接客3',
-    play: (g, t) => g.serve(t, 3),
-  },
-  ojigi: {
-    name: 'ていねいにお辞儀', cost: 1, type: 'guard', rarity: 'basic',
-    text: 'ガード+2',
-    play: (g) => g.gainGuard(2),
-  },
   fukuro: {
     name: '袋詰めヘルプ', cost: 1, type: 'serve', rarity: 'common', lv: 1,
     text: '前から2人に接客2',
-    play: (g) => g.front(2).forEach(c => g.serve(c, 2)),
+    play: (g) => g.front(2).forEach(c => g.serve(c, 2, false)),
   },
   shinkokyu: {
     name: '深呼吸', cost: 1, type: 'support', rarity: 'common', lv: 2, exhaust: true,
@@ -43,7 +33,7 @@ const CARDS = {
   ouen: {
     name: 'レジ応援', cost: 2, type: 'serve', rarity: 'common', lv: 3,
     text: '並んでいる全員に接客2',
-    play: (g) => g.waiting().forEach(c => g.serve(c, 2)),
+    play: (g) => g.waiting().forEach(c => g.serve(c, 2, false)),
   },
   sumimasen: {
     name: '申し訳ございません', cost: 1, type: 'guard', rarity: 'common', lv: 1,
@@ -51,18 +41,19 @@ const CARDS = {
     play: (g) => g.gainGuard(4),
   },
 
-  // ===== ひなた（元気な女子大生・アグロ） =====
-  egao: { char: 'hinata',
+  // ===== 全員の初期デッキに入る基本カード =====
+  egao: {
     name: '笑顔であいさつ', cost: 1, type: 'serve', rarity: 'basic',
     text: '接客3',
     play: (g, t) => g.serve(t, 3),
   },
+  // ===== ひなた（元気な女子大生・アグロ） =====
   speed: { char: 'hinata',
     name: 'スピード袋詰め', cost: 1, type: 'serve', rarity: 'basic',
     text: '接客2\n次に使う接客カード+2',
     play: (g, t) => { g.serve(t, 2); g.player.nextBonus += 2; },
   },
-  chotto: { char: 'hinata',
+  chotto: {
     name: 'ちょっと待ってくださいね', cost: 1, type: 'guard', rarity: 'basic',
     text: 'お客さんの文句を\n1回ふせぐ',
     play: (g) => g.addShield(1),
@@ -70,7 +61,7 @@ const CARDS = {
   genkismile: { char: 'hinata',
     name: '元気いっぱいスマイル', cost: 2, type: 'serve', rarity: 'basic',
     text: '前から3人に接客2',
-    play: (g) => g.front(3).forEach(c => g.serve(c, 2)),
+    play: (g) => g.front(3).forEach(c => g.serve(c, 2, false)),
   },
   genki: { char: 'hinata',
     name: '元気100%', cost: 2, type: 'serve', rarity: 'common', lv: 1,
@@ -84,8 +75,8 @@ const CARDS = {
   },
   ikioi: { char: 'hinata',
     name: '勢いあまって', cost: 1, type: 'serve', rarity: 'common', lv: 2,
-    text: '接客5\n余った分は次のお客さんへ',
-    play: (g, t) => g.serve(t, 5, true),
+    text: '接客5',
+    play: (g, t) => g.serve(t, 5),
   },
   dash: { char: 'hinata',
     name: 'ダッシュで袋詰め', cost: 1, type: 'serve', rarity: 'common', lv: 1,
@@ -95,7 +86,7 @@ const CARDS = {
   aisou: { char: 'hinata',
     name: '愛想ふりまき', cost: 1, type: 'serve', rarity: 'common', lv: 2,
     text: '並んでいる全員に接客1\nガード+1',
-    play: (g) => { g.waiting().forEach(c => g.serve(c, 1)); g.gainGuard(1); },
+    play: (g) => { g.waiting().forEach(c => g.serve(c, 1, false)); g.gainGuard(1); },
   },
   zenryoku: { char: 'hinata',
     name: '全力スマイル', cost: 1, type: 'power', rarity: 'rare', lv: 3,
@@ -129,11 +120,6 @@ const CARDS = {
   },
 
   // ===== 大元さん（ベテランパート・安定型） =====
-  teinei: { char: 'oomoto',
-    name: '丁寧なレジ打ち', cost: 1, type: 'serve', rarity: 'basic',
-    text: '接客3',
-    play: (g, t) => g.serve(t, 3),
-  },
   ochitsuki: { char: 'oomoto',
     name: '落ち着いて対応', cost: 1, type: 'guard', rarity: 'basic',
     text: 'ガード+3',
@@ -147,7 +133,7 @@ const CARDS = {
   bagging: { char: 'oomoto',
     name: '袋詰め名人', cost: 2, type: 'serve', rarity: 'basic',
     text: '前から3人に接客3',
-    play: (g) => g.front(3).forEach(c => g.serve(c, 3)),
+    play: (g) => g.front(3).forEach(c => g.serve(c, 3, false)),
   },
   nagare: { char: 'oomoto',
     name: '流れるような会計', cost: 1, type: 'serve', rarity: 'common', lv: 1,
@@ -177,15 +163,10 @@ const CARDS = {
   densetsu: { char: 'oomoto',
     name: '伝説のパートさん', cost: 3, type: 'serve', rarity: 'rare', lv: 4,
     text: '前から3人に接客5',
-    play: (g) => g.front(3).forEach(c => g.serve(c, 5)),
+    play: (g) => g.front(3).forEach(c => g.serve(c, 5, false)),
   },
 
   // ===== 岩田舎（ぶっきらぼうな男子高校生・コンボ型） =====
-  mugon: { char: 'iwataya',
-    name: '無言でレジ打ち', cost: 1, type: 'serve', rarity: 'basic',
-    text: '接客3',
-    play: (g, t) => g.serve(t, 3),
-  },
   unazuku: { char: 'iwataya',
     name: '黙ってうなずく', cost: 1, type: 'guard', rarity: 'basic',
     text: 'ガード+2\nカードを1枚引く',
@@ -199,7 +180,7 @@ const CARDS = {
   mendou: { char: 'iwataya',
     name: 'めんどくさそうに袋詰め', cost: 1, type: 'serve', rarity: 'basic',
     text: '前から2人に接客2',
-    play: (g) => g.front(2).forEach(c => g.serve(c, 2)),
+    play: (g) => g.front(2).forEach(c => g.serve(c, 2, false)),
   },
   katate: { char: 'iwataya',
     name: '片手スキャン', cost: 1, type: 'serve', rarity: 'common', lv: 1,
@@ -239,11 +220,11 @@ const SKILL_CARDS = {
   kanban: {
     name: '看板娘スマイル', cost: 3, type: 'skill', rarity: 'skill',
     text: '並んでいる全員に\n接客(このターン使った\nカードの枚数)\n1ターンに1回',
-    play: (g) => { const n = g.playedThisTurn; g.waiting().forEach(c => g.serve(c, n)); },
+    play: (g) => { const n = g.playedThisTurn; g.waiting().forEach(c => g.serve(c, n, false)); },
   },
   kousoku: {
     name: '無言の高速レジ', cost: 1, type: 'skill', rarity: 'skill',
-    text: '手札を全部捨てて\n接客(捨てた枚数×3)を\n前から順に。余りは次へ\n1ターンに1回',
+    text: '手札を全部捨てて\n接客(捨てた枚数×3)\n1ターンに1回',
     canUse: (g) => g.hand.length > 0,
     play: (g) => {
       const n = g.hand.length;
@@ -251,7 +232,7 @@ const SKILL_CARDS = {
       g.hand = [];
       g.addLog(`手札${n}枚を一気にさばく！`);
       g.cardBonus = 0;
-      g.serve(g.front(1)[0], n * 3, true);
+      g.serve(g.front(1)[0], n * 3);
     },
   },
   veteran: {
@@ -263,8 +244,8 @@ const SKILL_CARDS = {
       const t = g.currentTarget();
       const c = (t && t.id === 'claimer') ? t : g.waiting().find(x => x.id === 'claimer') || g.waiting().find(x => x.id === 'boss');
       if (!c) return;
-      if (c.id === 'claimer') { g.cardBonus = 0; g.serve(c, c.rest); }
-      else { g.cardBonus = 0; g.serve(c, Math.ceil(c.rest / 2)); }
+      if (c.id === 'claimer') { g.cardBonus = 0; g.serve(c, c.rest, false); }
+      else { g.cardBonus = 0; g.serve(c, Math.ceil(c.rest / 2), false); }
     },
   },
 };
@@ -276,7 +257,7 @@ const CHARS = {
     hp: 10, mental: 20,
     desc: '愛想をふりまいて、安いカードで次々さばくアグロ型！',
     skillCard: 'kanban',
-    deck: ['egao', 'egao', 'egao', 'egao', 'speed', 'speed', 'speed', 'chotto', 'chotto', 'genkismile'],
+    deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'speed', 'speed', 'speed', 'genkismile'],
   },
   oomoto: {
     name: '大元さん', emoji: '👵', icon: 'img/oomoto.svg', role: 'ベテランパート',
@@ -285,7 +266,7 @@ const CHARS = {
     passive: '接客上手：接客カードの効果がいつも+1',
     desc: '長年の経験で落ち着いてさばく安定型。歳のせいで体力は少なめ、でもメンタルは強い！',
     skillCard: 'veteran',
-    deck: ['teinei', 'teinei', 'teinei', 'teinei', 'ochitsuki', 'ochitsuki', 'ochitsuki', 'aizuchi', 'aizuchi', 'bagging'],
+    deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'ochitsuki', 'aizuchi', 'aizuchi', 'bagging'],
   },
   iwataya: {
     name: '岩田舎', emoji: '🧑', icon: 'img/iwataya.svg', role: 'ぶっきらぼうな男子高校生バイト',
@@ -295,7 +276,7 @@ const CHARS = {
     passive: '手際がいい：毎ターン1枚多く引く。でも愛想がないので、いいお客さんからのメンタル回復は半分',
     desc: '無口だけど手は速い。カードをどんどん引いて一気にさばくコンボ型！',
     skillCard: 'kousoku',
-    deck: ['mugon', 'mugon', 'mugon', 'mugon', 'unazuku', 'unazuku', 'tebayaku', 'tebayaku', 'tebayaku', 'mendou'],
+    deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'tebayaku', 'tebayaku', 'unazuku', 'mendou'],
   },
 };
 

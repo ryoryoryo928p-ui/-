@@ -174,16 +174,9 @@ const G = {
 
   waiting() { return this.queue.filter(c => !c.done); },
   front(n) { return this.waiting().slice(0, n); },
+  // 接客カードはいつも列の先頭のお客さんに効く
   currentTarget() {
-    if (this.target && !this.target.done) return this.target;
     return this.front(1)[0] || null;
-  },
-
-  tapCustomer(key) {
-    const c = this.queue.find(x => x.key === key);
-    if (!c || c.done || this.busy) return;
-    this.target = c;
-    render();
   },
 
   tapCard(i) {
@@ -301,7 +294,8 @@ const G = {
   },
 
   // --- カード効果用 ---
-  serve(c, amount, overflow = false) {
+  // 手間が余ったら次のお客さんへ回る（overflow=false で回さない）
+  serve(c, amount, overflow = true) {
     if (!c || c.done) c = this.front(1)[0];
     if (!c) return;
     let total = amount + (this.cardBonus || 0);
@@ -788,7 +782,7 @@ function render() {
         body = `<div class="cemo">${def.emoji}</div><div class="cn">${esc(def.name)}</div>
           ${bar(c.rest, c.need, 'need')}<div class="eff">${effectText(def)}</div>`;
       }
-      return `<div class="cust ${cls}" id="cust-${c.key}" style="--i:${c.key}" onclick="G.tapCustomer(${c.key})">${c === next ? '<div class="nexttag">次のお客さん</div>' : ''}${body}</div>`;
+      return `<div class="cust ${cls}" id="cust-${c.key}" style="--i:${c.key}">${c === next ? '<div class="nexttag">次のお客さん</div>' : ''}${body}</div>`;
     }).join('');
     let drawnIdx = 0;
     const hand = G.hand.map((c, i) => {
@@ -805,7 +799,6 @@ function render() {
     root.innerHTML = `${topbar()}<div class="screen turn">
       ${shiftTrack()}
       <div class="queue">${queue}</div>
-      <div class="hint">お客さんをタップすると接客する相手を選べるよ</div>
       <div class="log">${G.log.map(esc).join('<br>') || '&nbsp;'}</div>
       <div class="player" id="player">
         ${charIcon(ch, 'pemoji')}
