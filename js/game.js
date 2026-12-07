@@ -1262,8 +1262,55 @@ function shiftTrack() {
   }).join('')}</div>`;
 }
 
+// ===== シフト途中の自動保存（閉じても「続きから」で再開） =====
+const RUN_KEY = 'sekkyaku-run-v1';
+const Run = {
+  SKIP: new Set(['busy', 'justDrawn', 'eventHidden', 'enterAnim', 'fast', 'charDetail', 'saveModal', 'roomChar']),
+  SCREENS: ['turn', 'reward', 'rest', 'shop', 'result'],
+  autosave() {
+    if (!this.SCREENS.includes(G.screen)) return;
+    if (G.screen === 'result' && G.result && G.result.weekOver) { this.clear(); return; }   // シフト（週）が終わったら消す
+    if (G.screen === 'turn' && G.busy && !G.event) return;   // ターン中の演出の途中は保存しない
+    const g = {};
+    for (const k of Object.keys(G)) {
+      const v = G[k];
+      if (typeof v === 'function' || this.SKIP.has(k)) continue;
+      g[k] = v;
+    }
+    try { localStorage.setItem(RUN_KEY, JSON.stringify({ v: 1, at: Date.now(), uid, g })); } catch (e) { /* 保存できない環境 */ }
+  },
+  peek() {
+    try {
+      const r = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
+      if (!r || r.v !== 1 || !r.g || !CHARS[r.g.charId] || !this.SCREENS.includes(r.g.screen)) return null;
+      return r;
+    } catch (e) { return null; }
+  },
+  label() {
+    const r = this.peek();
+    if (!r) return '';
+    const g = r.g;
+    const where = g.screen === 'shop' ? 'ショップ' : g.screen === 'result' ? 'シフト結果' : `${(g.turnIdx || 0) + 1}ターン目`;
+    const day = MODES[g.mode] && MODES[g.mode].days > 1 ? `${DAY_NAMES[g.day]}曜日・` : '';
+    return `${CHARS[g.charId].name}・${day}${where}`;
+  },
+  resume() {
+    const r = this.peek();
+    if (!r) { toast('続きのデータがない…'); render(); return; }
+    Object.assign(G, r.g);
+    uid = Math.max(uid, r.uid || 0);
+    G.busy = !!G.event;
+    G.justDrawn = new Set();
+    G.eventHidden = false;
+    G.enterAnim = false;
+    render();
+  },
+  clear() { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* */ } },
+};
+
 function render() {
   renderScreen();
+  Run.autosave();
   if (typeof BGM !== 'undefined') BGM.update();
 }
 
@@ -1279,6 +1326,7 @@ function renderScreen() {
         <h1>接客無双</h1>
         <p class="sub">スーパーのレジ店員ローグライク・カードゲーム</p>
         <div class="titlebtns">
+          ${Run.peek() ? `<button class="modebtn resume" onclick="Run.resume()"><b>▶ 続きから</b><small>${esc(Run.label())}</small></button>` : ''}
           <button class="modebtn go" onclick="G.screen='modes'; render()"><b>🏃 出勤する</b></button>
           <button class="modebtn room" onclick="G.roomChar = G.roomChar || 'hinata'; G.screen='room'; render()"><b>🏠 部屋</b></button>
           <button class="modebtn store" onclick="G.screen='store'; render()"><b>🏪 お店</b></button>
