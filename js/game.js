@@ -105,6 +105,11 @@ function equipCharm(charId, id) {
 }
 // バイトレベルで加入するキャラ
 const charLocked = (c) => !!c.unlockLv && curLevel() < c.unlockLv;
+// キャラを加入レベル順に並べる
+const charsInOrder = () => Object.entries(CHARS).sort((a, b) => (a[1].unlockLv || 0) - (b[1].unlockLv || 0));
+const futureSlots = (cls) => FUTURE_CHARS.map(lv => cls === 'tab'
+  ? `<button class="rtab lockedtab" disabled>🔒 Lv${lv}</button>`
+  : `<div class="char locked"><div class="chead"><span class="cemoji">🔒</span><div><div class="cname2">？？？</div><div class="crole">近日加入予定</div><div class="cstat">バイトレベル${lv}で加入</div></div></div></div>`).join('');
 function levelOf(xp) {
   let lv = 1;
   LEVEL_XP.forEach((need, i) => { if (xp >= need) lv = i + 1; });
@@ -203,7 +208,7 @@ const G = {
     this.playedThisTurn = 0;
     // お客さんがレジに並ぶ
     const ids = [];
-    const lv = curLevel();
+    const lv = Math.min(curLevel(), LV_DIFF.maxLv);
     const pool = {};
     for (const [id, w] of Object.entries(t.pool)) pool[id] = CUSTOMERS[id].kind === 'claim' ? w * (1 + LV_DIFF.claimWeight * (lv - 1)) : w;
     const count = t.count + (!t.boss && this.turnIdx >= 4 ? Math.floor((lv - 1) / LV_DIFF.extraEvery) : 0);
@@ -1187,7 +1192,7 @@ function renderScreen() {
     const ids = Object.keys(room.items);
     const owned = ids.filter(k => Save.data.furn.includes(k));
     const complete = owned.length === ids.length;
-    const tabs = Object.entries(CHARS).map(([k, c]) => charLocked(c)
+    const tabs = charsInOrder().map(([k, c]) => charLocked(c)
       ? `<button class="rtab lockedtab" disabled>🔒 Lv${c.unlockLv}</button>`
       : `<button class="rtab ${k === cid ? 'on' : ''}" onclick="G.roomChar='${k}'; render()">${charIcon(c, 'rticon')}${esc(c.name)}</button>`).join('');
     const pieces = ids.map(k => {
@@ -1209,7 +1214,7 @@ function renderScreen() {
       <div class="screen title roomscreen">
         <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${(Save.data.coins || 0).toLocaleString()}円</span></div>
         <h2>🏠 店員の部屋</h2>
-        <div class="rtabs">${tabs}</div>
+        <div class="rtabs">${tabs}${futureSlots('tab')}</div>
         <div class="roombox ${complete ? 'complete' : ''}" style="--wall:${room.wall};--floor:${room.floor}">
           ${pieces}
           <div class="rchar">${charIcon(ch, 'rcicon')}</div>
@@ -1237,7 +1242,7 @@ function renderScreen() {
       return `<div class="fitem ${owned ? 'owned' : ''} ${locked ? 'locked' : ''}"><span class="ficon">${locked ? '❔' : icon}</span>
         <div><b>${locked ? '？？？' : esc(name)}</b><small>${locked ? 'バイトレベルを上げると買えるようになる' : esc(desc)}</small></div>${btn}</div>`;
     };
-    const furn = Object.entries(FURNITURE).filter(([cid]) => !charLocked(CHARS[cid])).map(([cid, room]) => `
+    const furn = charsInOrder().map(([cid]) => [cid, FURNITURE[cid]]).filter(([, r]) => r).filter(([cid]) => !charLocked(CHARS[cid])).map(([cid, room]) => `
       <h4>${charIcon(CHARS[cid], 'rticon')} ${esc(CHARS[cid].name)}の部屋</h4>
       ${Object.entries(room.items).map(([k, f]) => row(f.icon, f.name, f.desc, f.price, Save.data.furn.includes(k), FURN_LV[k] || 1, `buyFurn('${k}')`)).join('')}`).join('');
     const charms = Object.entries(CHARM_ALT).filter(([cid]) => !charLocked(CHARS[cid])).map(([cid, list]) => list.map(c =>
@@ -1262,7 +1267,7 @@ function renderScreen() {
   }
 
   if (s === 'char') {
-    const list = Object.entries(CHARS).map(([id, c]) => {
+    const list = charsInOrder().map(([id, c]) => {
       if (charLocked(c)) {
         return `<div class="char locked"><div class="chead"><span class="cemoji">🔒</span>
           <div><div class="cname2">？？？</div><div class="crole">${esc(c.role)}</div><div class="cstat">バイトレベル${c.unlockLv}で加入</div></div></div></div>`;
@@ -1280,7 +1285,7 @@ function renderScreen() {
     }).join('');
     root.innerHTML = `<div class="screen chars">
       <h2>今日シフトに入るのは？</h2>
-      ${list}
+      ${list}${futureSlots('card')}
       <button class="btn ghost" onclick="G.screen='modes'; render()">もどる</button>
     </div>`;
     return;
