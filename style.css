@@ -464,3 +464,9 @@ html, body { overflow-x: hidden; }
 .ctlock { font-size: 44px; line-height: 64px; height: 64px; }
 .chardetail { text-align: left; max-width: 460px; }
 .chardetail .rowbtns { margin: 12px 0 4px; }
+.irr em { font-style: normal; font-size: 10px; font-weight: bold; margin-left: 4px; color: #a08f7a; }
+.irr.danger em { color: var(--accent); }
+.bar.need span::before { content: '残り '; font-weight: normal; }
+.fullwarn { color: var(--accent); font-weight: bold; }
+.ghostbtn { background: #eee !important; }
+.costhint { background: #fff3c4; border: 2px solid #f0c27a; border-radius: 10px; padding: 4px 8px; font-size: .78em; margin: 4px auto; max-width: 440px; }
