@@ -269,15 +269,15 @@ const G = {
     this.playedThisTurn = 0;
     // お客さんがレジに並ぶ
     const ids = [];
-    const lv = Math.min(curLevel(), LV_DIFF.maxLv);
+    const df = lvDiff(Math.min(curLevel(), LV_DIFF.maxLv));
     const pool = {};
-    for (const [id, w] of Object.entries(t.pool)) pool[id] = CUSTOMERS[id].kind === 'claim' ? w * (1 + LV_DIFF.claimWeight * (lv - 1)) : w;
-    const count = t.count + (!t.boss && this.turnIdx >= 4 ? Math.floor((lv - 1) / LV_DIFF.extraEvery) : 0);
+    for (const [id, w] of Object.entries(t.pool)) pool[id] = CUSTOMERS[id].kind === 'claim' ? w * df.claim : w;
+    const count = t.count + (!t.boss && this.turnIdx >= 4 ? df.extra : 0);
     for (let i = 0; i < count; i++) ids.push(weighted(pool));
     const midBoss = !t.boss && this.turnIdx === MID_BOSS_TURN && curLevel() >= MID_BOSS_LV;
     if (t.boss) ids.push(t.boss);
     if (midBoss) ids.push('bossMid');
-    const scale = (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * (1 + LV_DIFF.need * (lv - 1));
+    const scale = (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * df.need;
     this.queue = ids.map((id, i) => {
       const need = Math.round(CUSTOMERS[id].need * scale);
       return { key: i, id, need, rest: need, done: false };
@@ -299,7 +299,7 @@ const G = {
     this.target = null;
     this.log = [];
     if (this.cutLog) { this.addLog('割り込み客「急いでるんで先いい？」 列の先頭に割り込んだ！'); this.cutLog = false; }
-    this.extraOffer = 0;
+    this.extraOffer = (this.player.powers.offer || 0);
     this.dealOffer();
     this.busy = false;
     this.screen = 'turn';
@@ -882,7 +882,7 @@ const G = {
       }
     }
     // ターン終了時にメンタル回復
-    const regen = MENTAL_REGEN + ((this.ff && this.ff.regen) || 0) + (this.charm() === 'enedori' ? 2 : 0) + (CHARS[this.charId].regenPlus || 0);
+    const regen = MENTAL_REGEN + ((this.ff && this.ff.regen) || 0) + (this.charm() === 'enedori' ? 2 : 0) + (CHARS[this.charId].regenPlus || 0) + (p.powers.regen || 0);
     p.mental = Math.min(p.maxMental, p.mental + regen);
     floatText('player', `+${regen}💗`, 'mental');
     render();
@@ -928,7 +928,7 @@ const G = {
     const lvNow = curLevel();
     if (lvNow > 1) {
       const sub = lines.reduce((s, [, v]) => s + v, 0);
-      lines.push([`バイトレベル${lvNow}手当`, Math.round(sub * LV_DIFF.wage * (lvNow - 1))]);
+      lines.push([`バイトレベル${lvNow}手当`, Math.round(sub * lvDiff(lvNow).wage)]);
     }
     const wage = lines.reduce((s, [, v]) => s + v, 0);
     this.money += wage;

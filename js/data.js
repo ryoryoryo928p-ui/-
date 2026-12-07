@@ -38,6 +38,139 @@ const CARDS = {
     text: '並んでいる全員に接客2',
     play: (g) => g.waiting().forEach(c => g.serve(c, 2, false)),
   },
+  // ----- バイトレベルで増える共通カード（Lv4〜15で1枚ずつ） -----
+  pointcard: {
+    name: 'ポイントカードはお持ちですか？', cost: 1, type: 'serve', rarity: 'common', lv: 4,
+    text: '接客2\n先頭のお客さんの\nイライラ-2',
+    play: (g, t) => { const c = g.front(1)[0]; if (c) c.irr = Math.max(0, (c.irr || 0) - 2); g.serve(t, 2); },
+  },
+  rejibukuro: {
+    name: 'レジ袋ご利用ですか？', cost: 1, type: 'serve', rarity: 'common', lv: 5, dest: 'deck',
+    text: '接客2\n次の選択肢+1',
+    play: (g, t) => { g.serve(t, 2); g.moreOptions(1); },
+  },
+  gmen: {
+    name: '万引きGメンの目線', cost: 1, type: 'guard', rarity: 'common', lv: 6,
+    text: 'ガード+2\nお客さんの文句を\n1回ふせぐ',
+    play: (g) => { g.gainGuard(2); g.addShield(1); },
+  },
+  waribiki: {
+    name: '見切り品の割引シール', cost: 2, type: 'serve', rarity: 'common', lv: 7,
+    text: '接客5\n並んでいる全員の\nイライラ-1',
+    play: (g, t) => { g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); }); g.serve(t, 5); },
+  },
+  otsuri: {
+    name: 'お釣りぴったり', cost: 1, type: 'support', rarity: 'common', lv: 8,
+    text: 'メンタル+3\n次の接客+2',
+    play: (g) => { g.gainMental(3); g.player.nextBonus += 2; },
+  },
+  nidaime: {
+    name: '「2番レジ開けます！」', cost: 3, type: 'serve', rarity: 'common', lv: 9,
+    text: '前から3人に接客3',
+    play: (g) => g.front(3).forEach(c => g.serve(c, 3, false)),
+  },
+  sashiire: {
+    name: 'バックヤードの差し入れ', cost: 1, type: 'support', rarity: 'common', lv: 10, dest: 'gone',
+    text: '体力+1\nメンタル+3',
+    play: (g) => { g.healHp(1); g.gainMental(3); },
+  },
+  manual: {
+    name: 'クレーム対応マニュアル', cost: 2, type: 'serve', rarity: 'common', lv: 11,
+    text: 'クレーマーに接客8\n(いなければ\n先頭に接客3)',
+    play: (g, t) => { const c = g.waiting().find(x => isClaim(x)); if (c) g.serve(c, 8, false); else g.serve(t, 3); },
+  },
+  announce: {
+    name: '「少々お待ちください」', cost: 1, type: 'support', rarity: 'common', lv: 12,
+    text: '並んでいる全員の\nイライラ-2',
+    play: (g) => { g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 2); }); },
+  },
+  selfreji: {
+    name: 'セルフレジのご案内', cost: 2, type: 'serve', rarity: 'common', lv: 13,
+    text: '先頭のお客さんの\n手間を半分に\n(大物クレーマーには接客4)',
+    play: (g) => { const c = g.front(1)[0]; if (!c) return; g.serve(c, isBoss(c) ? 4 : Math.ceil(c.rest / 2), false); },
+  },
+  timesale: {
+    name: 'タイムセール！', cost: 2, type: 'serve', rarity: 'common', lv: 14,
+    text: '並んでいる全員に接客3\nでも全員のイライラ+1',
+    play: (g) => { const w = g.waiting(); w.forEach(c => g.serve(c, 3, false)); g.waiting().forEach(c => { c.irr = (c.irr || 0) + 1; }); },
+  },
+  arigatou: {
+    name: '「ありがとうございました〜！」', cost: 1, type: 'serve', rarity: 'common', lv: 15,
+    text: '接客3\nお会計できたら\nメンタル+3',
+    play: (g, t) => { const c = g.front(1)[0]; g.serve(t, 3, false); if (c && c.done) g.gainMental(3); },
+  },
+  // ----- Lv16〜50は5レベルごとに1枚 -----
+  shinamaki: {
+    name: '品出しのついでに', cost: 1, type: 'support', rarity: 'common', lv: 20, dest: 'deck',
+    text: 'ガード+2\n次の選択肢+1',
+    play: (g) => { g.gainGuard(2); g.moreOptions(1); },
+  },
+  kokoroire: {
+    name: '「またお越しくださいませ」', cost: 2, type: 'serve', rarity: 'common', lv: 25,
+    text: '接客6\nお会計できたら\n全員のイライラ-1',
+    play: (g, t) => { const c = g.front(1)[0]; g.serve(t, 6, false); if (c && c.done) g.waiting().forEach(x => { x.irr = Math.max(0, (x.irr || 0) - 1); }); },
+  },
+  futari: {
+    name: 'ふたり体制', cost: 2, type: 'serve', rarity: 'common', lv: 30,
+    text: '前から2人に接客5',
+    play: (g) => g.front(2).forEach(c => g.serve(c, 5, false)),
+  },
+  shiftlead: {
+    name: '時間帯責任者', cost: 2, type: 'guard', rarity: 'common', lv: 35,
+    text: 'ガード+5\nお客さんの文句を\n1回ふせぐ',
+    play: (g) => { g.gainGuard(5); g.addShield(1); },
+  },
+  hanbai: {
+    name: '試食販売の呼びこみ', cost: 1, type: 'serve', rarity: 'common', lv: 40,
+    text: '並んでいる全員に接客1\nメンタル+2',
+    play: (g) => { g.waiting().forEach(c => g.serve(c, 1, false)); g.gainMental(2); },
+  },
+  heiten: {
+    name: '閉店前の追いこみ', cost: 2, type: 'serve', rarity: 'common', lv: 45,
+    text: '接客(このターン使った\nカードの枚数×2)',
+    play: (g, t) => g.serve(t, g.playedThisTurn * 2),
+  },
+  jukuren: {
+    name: '熟練のレジさばき', cost: 1, type: 'serve', rarity: 'common', lv: 50, dest: 'stay',
+    text: '接客4',
+    play: (g, t) => g.serve(t, 4),
+  },
+  // ----- 共通レア（Lv5・10・15・20・30・40・50） -----
+  ogori: {
+    name: '店長のおごり', cost: 2, type: 'power', rarity: 'rare', lv: 5,
+    text: 'このシフト中ずっと\nターン終了時の\nメンタル回復+2',
+    play: (g) => { g.player.powers.regen = (g.player.powers.regen || 0) + 2; },
+  },
+  nenmatsu: {
+    name: '年末商戦モード', cost: 3, type: 'power', rarity: 'rare', lv: 10,
+    text: 'このシフト中ずっと\n毎ターン最初の\n選択肢+1',
+    play: (g) => { g.player.powers.offer = (g.player.powers.offer || 0) + 1; },
+  },
+  kanshabi: {
+    name: 'お客様感謝デー', cost: 2, type: 'support', rarity: 'rare', lv: 15, dest: 'gone',
+    text: '並んでいる全員の\nイライラ0\n体力+2・メンタル+5',
+    play: (g) => { g.waiting().forEach(c => { c.irr = 0; }); g.healHp(2); g.gainMental(5); },
+  },
+  kinmuhyou: {
+    name: '完ぺきな勤務表', cost: 2, type: 'power', rarity: 'rare', lv: 20,
+    text: 'このシフト中ずっと\n毎ターン開始時\nガード+3',
+    play: (g) => { g.player.powers.guardTurn = (g.player.powers.guardTurn || 0) + 3; },
+  },
+  fukutenchou: {
+    name: '副店長の本気', cost: 3, type: 'serve', rarity: 'rare', lv: 30,
+    text: '並んでいる全員に接客6',
+    play: (g) => g.waiting().forEach(c => g.serve(c, 6, false)),
+  },
+  shoukyuu: {
+    name: '時給アップの知らせ', cost: 2, type: 'power', rarity: 'rare', lv: 40,
+    text: 'このシフト中ずっと\n接客カード+2',
+    play: (g) => { g.player.powers.plus = (g.player.powers.plus || 0) + 2; },
+  },
+  densetsuclerk: {
+    name: '伝説のレジ係', cost: 3, type: 'power', rarity: 'rare', lv: 50,
+    text: 'このシフト中ずっと\nカードを使うたび\n前のお客さんに接客2',
+    play: (g) => { g.player.powers.drawServe = (g.player.powers.drawServe || 0) + 2; },
+  },
   sumimasen: {
     name: '申し訳ございません', cost: 1, type: 'guard', rarity: 'common', lv: 1,
     text: 'ガード+4',
@@ -585,18 +718,36 @@ const SHOP = {
 // ----- バイトレベル（ブラウザに保存される） -----
 // 経験値 = お会計人数 + ランクボーナス。上がるとカードが解放される
 const LEVEL_XP = [0, 30, 80, 150, 250, 400, 600, 850, 1150, 1500, 1900, 2350, 2850, 3400, 4000];
+// Lv16〜50：1レベルごとに 610, 620, 630…経験値ずつ増える
+for (let lv = 16; lv <= 50; lv++) LEVEL_XP.push(LEVEL_XP[LEVEL_XP.length - 1] + 600 + 10 * (lv - 15));
 // 今後加入する予定の店員（枠だけ表示）
 const FUTURE_CHARS = [];
 // バイトレベルが上がるほどお客さんが手ごわくなる（そのぶん給料も増える）
 const MID_BOSS_LV = 10;    // このバイトレベルから伝説のクレーマーが1シフト2回来る
 const MID_BOSS_TURN = 4;   // 休憩明け（5ターン目）
 const LV_DIFF = {
-  need: 0.03,          // 1レベルごとに手間+3%
-  claimWeight: 0.1,    // 1レベルごとにクレーマー系の出やすさ+10%
-  maxLv: 10,           // 難しさが上がるのはこのレベルまで（給料はその先も増える）
-  extraEvery: 5,       // 5レベルごとに後半ターン（5〜7）のお客さん+1
-  wage: 0.1,           // 1レベルごとに給料+10%
+  need: 0.03,          // Lv10までは1レベルごとに手間+3%
+  claimWeight: 0.1,    // Lv10までは1レベルごとにクレーマー系の出やすさ+10%
+  softLv: 10,          // ここから先はゆるやかに上がる
+  needLate: 0.01,      // Lv11〜50：1レベルごとに手間+1%
+  claimLate: 0.03,     // Lv11〜50：1レベルごとにクレーマー+3%
+  extraEvery: 5,       // Lv10までは5レベルごとに後半ターン（5〜7）のお客さん+1
+  extraLateEvery: 15,  // Lv11〜50は15レベルごとに+1（Lv25・Lv40）
+  wage: 0.1,           // Lv15までは1レベルごとに給料+10%
+  wageLate: 0.05,      // Lv16〜50は1レベルごとに+5%
+  maxLv: 50,
 };
+// バイトレベルごとの難しさ（手間の倍率・クレーマーの倍率・後半の追加人数・給料の倍率）
+function lvDiff(lv) {
+  const a = Math.min(lv, LV_DIFF.softLv) - 1;
+  const b = Math.max(0, lv - LV_DIFF.softLv);
+  return {
+    need: 1 + LV_DIFF.need * a + LV_DIFF.needLate * b,
+    claim: 1 + LV_DIFF.claimWeight * a + LV_DIFF.claimLate * b,
+    extra: Math.floor(a / LV_DIFF.extraEvery) + Math.floor(b / LV_DIFF.extraLateEvery),
+    wage: LV_DIFF.wage * (Math.min(lv, 15) - 1) + LV_DIFF.wageLate * Math.max(0, lv - 15),
+  };
+}
 const RANK_XP = { S: 30, A: 20, B: 10, C: 5, D: 0 };
 
 // ----- トイレ休憩 -----
