@@ -10,16 +10,6 @@
 // play(g, target, card) で効果を実行する
 const CARDS = {
   // ===== 共通 =====
-  irasshai: {
-    name: 'いらっしゃいませ', cost: 1, type: 'serve', rarity: 'basic',
-    text: '接客3',
-    play: (g, t) => g.serve(t, 3),
-  },
-  ojigi: {
-    name: 'ていねいにお辞儀', cost: 1, type: 'guard', rarity: 'basic',
-    text: 'ガード+2',
-    play: (g) => g.gainGuard(2),
-  },
   fukuro: {
     name: '袋詰めヘルプ', cost: 1, type: 'serve', rarity: 'common', lv: 1,
     text: '前から2人に接客2',
@@ -51,18 +41,19 @@ const CARDS = {
     play: (g) => g.gainGuard(4),
   },
 
-  // ===== ひなた（元気な女子大生・アグロ） =====
-  egao: { char: 'hinata',
+  // ===== 全員の初期デッキに入る基本カード =====
+  egao: {
     name: '笑顔であいさつ', cost: 1, type: 'serve', rarity: 'basic',
     text: '接客3',
     play: (g, t) => g.serve(t, 3),
   },
+  // ===== ひなた（元気な女子大生・アグロ） =====
   speed: { char: 'hinata',
     name: 'スピード袋詰め', cost: 1, type: 'serve', rarity: 'basic',
     text: '接客2\n次に使う接客カード+2',
     play: (g, t) => { g.serve(t, 2); g.player.nextBonus += 2; },
   },
-  chotto: { char: 'hinata',
+  chotto: {
     name: 'ちょっと待ってくださいね', cost: 1, type: 'guard', rarity: 'basic',
     text: 'お客さんの文句を\n1回ふせぐ',
     play: (g) => g.addShield(1),
@@ -129,11 +120,6 @@ const CARDS = {
   },
 
   // ===== 大元さん（ベテランパート・安定型） =====
-  teinei: { char: 'oomoto',
-    name: '丁寧なレジ打ち', cost: 1, type: 'serve', rarity: 'basic',
-    text: '接客3',
-    play: (g, t) => g.serve(t, 3),
-  },
   ochitsuki: { char: 'oomoto',
     name: '落ち着いて対応', cost: 1, type: 'guard', rarity: 'basic',
     text: 'ガード+3',
@@ -181,11 +167,6 @@ const CARDS = {
   },
 
   // ===== 岩田舎（ぶっきらぼうな男子高校生・コンボ型） =====
-  mugon: { char: 'iwataya',
-    name: '無言でレジ打ち', cost: 1, type: 'serve', rarity: 'basic',
-    text: '接客3',
-    play: (g, t) => g.serve(t, 3),
-  },
   unazuku: { char: 'iwataya',
     name: '黙ってうなずく', cost: 1, type: 'guard', rarity: 'basic',
     text: 'ガード+2\nカードを1枚引く',
@@ -276,7 +257,7 @@ const CHARS = {
     hp: 10, mental: 20,
     desc: '愛想をふりまいて、安いカードで次々さばくアグロ型！',
     skillCard: 'kanban',
-    deck: ['egao', 'egao', 'egao', 'egao', 'speed', 'speed', 'speed', 'chotto', 'chotto', 'genkismile'],
+    deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'speed', 'speed', 'speed', 'genkismile'],
   },
   oomoto: {
     name: '大元さん', emoji: '👵', icon: 'img/oomoto.svg', role: 'ベテランパート',
@@ -285,7 +266,7 @@ const CHARS = {
     passive: '接客上手：接客カードの効果がいつも+1',
     desc: '長年の経験で落ち着いてさばく安定型。歳のせいで体力は少なめ、でもメンタルは強い！',
     skillCard: 'veteran',
-    deck: ['teinei', 'teinei', 'teinei', 'teinei', 'ochitsuki', 'ochitsuki', 'ochitsuki', 'aizuchi', 'aizuchi', 'bagging'],
+    deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'ochitsuki', 'aizuchi', 'aizuchi', 'bagging'],
   },
   iwataya: {
     name: '岩田舎', emoji: '🧑', icon: 'img/iwataya.svg', role: 'ぶっきらぼうな男子高校生バイト',
@@ -295,7 +276,7 @@ const CHARS = {
     passive: '手際がいい：毎ターン1枚多く引く。でも愛想がないので、いいお客さんからのメンタル回復は半分',
     desc: '無口だけど手は速い。カードをどんどん引いて一気にさばくコンボ型！',
     skillCard: 'kousoku',
-    deck: ['mugon', 'mugon', 'mugon', 'mugon', 'unazuku', 'unazuku', 'tebayaku', 'tebayaku', 'tebayaku', 'mendou'],
+    deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'tebayaku', 'tebayaku', 'unazuku', 'mendou'],
   },
 };
 
