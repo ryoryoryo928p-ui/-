@@ -77,7 +77,8 @@ const G = {
     this.player = { hp: c.hp, maxHp: c.hp, mental: c.mental, maxMental: c.mental, guard: 0, shield: 0, nextBonus: 0, powers: {} };
     this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
     this.hand = []; this.discard = []; this.exhausted = [];
-    this.stats = { served: 0, came: 0, claimers: 0, boss: false };
+    this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0 };
+    this.eventsSeen = [];
     FX.banner(this.dayLabel(), 'シフトスタート！');
     this.turnIdx = 0;
     this.lastToilet = -99;
@@ -103,6 +104,9 @@ const G = {
     const p = this.player;
     p.guard = 0;
     this.firstServeDone = false;
+    this.turnBonus = 0;
+    this.challenge = null;
+    this.event = null;
     p.shield = 0;
     p.nextBonus = 0;
     this.skillUsed = false;
@@ -125,6 +129,21 @@ const G = {
     this.draw(HAND_SIZE);
     this.busy = false;
     this.screen = 'turn';
+    // 接客イベント
+    const evIds = Object.keys(EVENTS).filter(k => !this.eventsSeen.includes(k));
+    if (this.turnIdx > 0 && !t.boss && evIds.length && this.eventsSeen.length < EVENT_MAX_PER_SHIFT && Math.random() < EVENT_CHANCE) {
+      const id = pick(evIds);
+      this.eventsSeen.push(id);
+      this.event = id;
+      this.busy = true;
+      if (!this.fast) {
+        // ターン開始バナーのあとにイベント画面を出す
+        this.eventHidden = true;
+        render();
+        wait(1300).then(() => { this.eventHidden = false; Sound.play('turn'); render(); });
+        return;
+      }
+    }
     render();
   },
 
@@ -174,6 +193,33 @@ const G = {
     this.resolveCard(d);
   },
 
+  // ---------- 接客イベント ----------
+  chooseEvent(i) {
+    const ev = EVENTS[this.event];
+    if (!ev) return;
+    this.addLog(`${ev.name}：「${ev.choices[i].label}」`);
+    this.event = null;
+    this.busy = false;
+    ev.choices[i].run(this);
+    render();
+  },
+  addCustomer(id) {
+    const need = Math.round(CUSTOMERS[id].need * (DAY_NEED_SCALE[this.day] || 1));
+    const key = this.queue.length;
+    this.queue.push({ key, id, need, rest: need, done: false });
+    this.stats.came++;
+  },
+  loseMental(n) {
+    this.player.mental = Math.max(0, this.player.mental - n);
+    floatText('player', `-${n}💗`, 'dmg');
+    Sound.play('mental');
+  },
+  giveRandomItem() {
+    const id = pick(Object.keys(ITEMS));
+    if (this.giveItem(id)) this.addLog(`${ITEMS[id].icon}${ITEMS[id].name}をもらった！`);
+    else this.addLog('アイテムがいっぱいで受け取れなかった…');
+  },
+
   // ---------- トイレ休憩 ----------
   toiletReady() { return this.turnIdx - this.lastToilet >= TOILET.cooldown; },
   goToilet() {
@@ -219,13 +265,14 @@ const G = {
     this.skillUsed = true;
     this.busy = true;
     render();
-    FX.cutin(CHARS[this.charId].emoji, d.name);
+    const ch = CHARS[this.charId];
+    FX.cutin(ch.icon ? `<img src="${ch.icon}" alt="">` : ch.emoji, d.name);
     wait(950).then(() => { this.busy = false; this.resolveCard(d); });
   },
 
   resolveCard(d) {
     const p = this.player;
-    this.cardBonus = p.powers.plus || 0;
+    this.cardBonus = (p.powers.plus || 0) + (this.turnBonus || 0);
     const isServe = d.type === 'serve' || d.type === 'skill';
     const pending = p.nextBonus;
     if (isServe && pending) { this.cardBonus += pending; }
@@ -268,7 +315,11 @@ const G = {
     const def = CUSTOMERS[c.id];
     if (c.id === 'claimer') this.stats.claimers++;
     if (c.id === 'boss') this.stats.boss = true;
-    if (def.done && def.done.mental) {
+    if (def.done && def.done.money) {
+      this.stats.bonus += def.done.money;
+      this.addLog(`${def.name}「${def.doneSay}」 給料+${def.done.money}円`);
+      FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
+    } else if (def.done && def.done.mental) {
       this.gainMental(def.done.mental);
       this.addLog(`${def.name}「${def.doneSay}」 メンタル+${def.done.mental}`);
       FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
@@ -308,6 +359,19 @@ const G = {
     this.target = null;
     render();
     const p = this.player;
+    if (this.challenge) {
+      if (this.waiting().length === 0) {
+        this.stats.bonus += this.challenge.money;
+        this.addLog(`店長「いい接客だね！」 給料+${this.challenge.money}円`);
+        Sound.play('rank');
+      } else {
+        this.addLog('店長「うーん、まだまだだね」');
+        this.loseMental(this.challenge.fail);
+      }
+      this.challenge = null;
+      render();
+      await wait(600);
+    }
     for (const c of this.waiting()) {
       await wait(500);
       const def = CUSTOMERS[c.id];
@@ -372,6 +436,7 @@ const G = {
       [`クレーマー対応 ${st.claimers}人`, st.claimers * WAGE.perClaimer],
     ];
     if (st.boss) lines.push(['伝説のクレーマー撃退', WAGE.boss]);
+    if (st.bonus) lines.push(['イベントボーナス', st.bonus]);
     if (WAGE.rankBonus[rank]) lines.push([`ランク${rank}ボーナス`, WAGE.rankBonus[rank]]);
     const wage = lines.reduce((s, [, v]) => s + v, 0);
     this.money += wage;
@@ -597,6 +662,24 @@ function topbar() {
     ${muteBtn()}
   </div>`;
 }
+// キャラのアイコン（絵があれば絵、なければ絵文字）
+function charIcon(ch, cls) {
+  return ch.icon ? `<img class="${cls} icon" src="${ch.icon}" alt="${esc(ch.name)}">` : `<span class="${cls}">${ch.emoji}</span>`;
+}
+
+// 接客イベントの画面
+function eventModal() {
+  const ev = EVENTS[G.event];
+  return `<div class="modal event"><div class="modal-in evbox">
+    <div class="evtag">接客イベント</div>
+    <div class="evemoji">${ev.emoji}</div>
+    <h2>${esc(ev.name)}</h2>
+    <p>${esc(ev.text)}</p>
+    <div class="evchoices">${ev.choices.map((c, i) => `
+      <button class="evbtn" onclick="G.chooseEvent(${i})"><b>${esc(c.label)}</b><small>${esc(c.desc)}</small></button>`).join('')}</div>
+  </div></div>`;
+}
+
 // 持っているアイテム
 function itemBar(usable) {
   const slots = [];
@@ -655,7 +738,7 @@ function render() {
       }
       const sig = [...new Set(c.deck)].filter(k => CARDS[k].char).map(k => cardHTML(k, '', 'mini')).join('');
       return `<div class="char" onclick="G.chooseChar('${id}')">
-        <div class="chead"><span class="cemoji">${c.emoji}</span>
+        <div class="chead">${charIcon(c, 'cemoji')}
           <div><div class="cname2">${esc(c.name)}</div><div class="crole">${esc(c.role)}</div>
           <div class="cstat">💪 体力 ${c.hp} ・ 💗 メンタル ${c.mental}</div></div></div>
         <p>${esc(c.desc)}</p>
@@ -712,7 +795,7 @@ function render() {
       <div class="hint">お客さんをタップすると接客する相手を選べるよ</div>
       <div class="log">${G.log.map(esc).join('<br>') || '&nbsp;'}</div>
       <div class="player" id="player">
-        <span class="pemoji">${ch.emoji}</span>
+        ${charIcon(ch, 'pemoji')}
         <div class="pbars">
           ${bar(p.hp, p.maxHp, 'hp')}
           ${bar(p.mental, p.maxMental, 'mental')}
@@ -722,11 +805,14 @@ function render() {
           ${p.shield ? `<div class="pw">✋ふせぐ×${p.shield}</div>` : ''}
           ${p.powers.plus ? `<div class="pw">✨接客+${p.powers.plus}</div>` : ''}
           ${p.nextBonus ? `<div class="pw nori">次の接客+${p.nextBonus}</div>` : ''}
+          ${G.turnBonus ? `<div class="pw">このターン接客+${G.turnBonus}</div>` : ''}
+          ${G.challenge ? `<div class="pw nori">👔店長チェック中</div>` : ''}
         </div>
       </div>
       ${itemBar(true)}
       <div class="piles">山札 ${G.drawPile.length} ・ 捨て札 ${G.discard.length} ・ このターン ${G.playedThisTurn}枚</div>
       <div class="hand">${hand}</div>
+      ${G.event && !G.eventHidden ? eventModal() : ''}
       <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls)}</div>
       <div class="sidebtns">
         <button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.toiletReady() ? `💗+${TOILET.mental}` : `ターン${G.lastToilet + TOILET.cooldown + 1}から`}</small></button>
