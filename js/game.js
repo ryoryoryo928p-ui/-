@@ -261,6 +261,7 @@ const G = {
     this.hand = []; this.discard = []; this.exhausted = [];
     this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0 };
     this.eventsSeen = [];
+    this.stall = 0;
     // 今日の最終ボス（バイトレベルで候補が増える）
     this.bossIdx = FINAL_BOSSES.indexOf(pick(FINAL_BOSSES.filter(b => b.lv <= curLevel())));
     // たまに深夜シフト
@@ -305,6 +306,8 @@ const G = {
     if (p.shield) Hint.show('shield');
     p.nextBonus = 0;
     this.skillUsed = false;
+    this.stallActive = (this.stall || 0) > 0;
+    if (this.stallActive) this.stall--;
     this.cautionUsed = false;
     this.charmUsed = false;
     this.playedThisTurn = 0;
@@ -367,6 +370,7 @@ const G = {
     // シフトの最初に、キャラLvで増えたセリフを1つ
     if (this.turnIdx === 0 && CHAR_LINES[this.charId]) this.addLog(`${CHARS[this.charId].name}「${pick(CHAR_LINES[this.charId].slice(0, charLv(this.charId)))}」`);
     if (this.pendingCuts.length) Hint.show('cut');
+    if (this.stallActive) this.addLog('🧔 買い忘れおっちゃんがまだ戻らない…最初の接客カードは空振り');
     // 来ただけでメンタルが削られるお客さん（BBQに向かう集団）
     this.queue.forEach(c => this.arriveEffect(c));
     this.extraOffer = (this.player.powers.offer || 0) + (this.turnIdx === 0 && this.charm() === 'helpmemo' ? 1 : 0);
@@ -736,7 +740,11 @@ const G = {
       const r = Math.random();
       luck = r < doji ? 'doji' : r < doji + sup ? 'super' : r < doji + sup + crit ? 'crit' : null;
     }
-    if (luck === 'doji') {
+    if (card && isServe && this.stallActive) { luck = 'stall'; this.stallActive = false; }
+    if (luck === 'stall') {
+      floatText('player', 'レジが止まってる…', 'dmg');
+      this.addLog(`🧔 おっちゃん待ちで「${d.name}」が空振り…`);
+    } else if (luck === 'doji') {
       floatText('player', 'ドジ…！', 'dmg');
       this.addLog(`あっ…！「${d.name}」失敗しちゃった`);
       shake('player');
@@ -1108,6 +1116,8 @@ const G = {
       }
       FX.bubble(`cust-${c.key}`, say, left.hp || left.mental ? 'angry' : '');
       this.takeHit(left);
+      // 買い忘れおっちゃん：取りに行っているあいだレジが止まる
+      if (def.stall) { this.stall = Math.max(this.stall || 0, def.stall); this.addLog(`${def.emoji}レジが止まった…次の${def.stall}ターン、最初の接客カードが空振りになる`); }
       c.done = true;
       c.left = true;
       c.justLeft = true;
@@ -1428,9 +1438,10 @@ function effectText(def, c) {
     const l = [];
     if (left.hp) l.push(`💪-${left.hp}`);
     if (left.mental) l.push(`💗-${left.mental}`);
-    parts.push(`<span class="bad">残すと ${l.join(' ')}</span>`);
+    if (l.length) parts.push(`<span class="bad">残すと ${l.join(' ')}</span>`);
   }
   if (def.cut) parts.push('<span class="bad">列に割り込む</span>');
+  if (def.stall) parts.push(`<span class="bad">残すと次の${def.stall}ターン最初の接客が空振り</span>`);
   if (def.arrive) parts.push(`<span class="bad">来ただけで💗-${def.arrive.mental}</span>`);
   if (def.again) parts.push(`<span class="bad">${c && c.again ? '2回目（今度こそ帰る）' : '会計しても並び直す'}</span>`);
   if (c && c.abil) c.abil.forEach(a => parts.push(`<span class="bad">${esc(BOSS_ABIL[a])}</span>`));
@@ -1925,6 +1936,7 @@ function renderScreen() {
           ${G.challenge ? `<div class="pw nori">👔店長チェック中</div>` : ''}
           ${G.pickLeft || G.pendingPick ? `<div class="pw nori">🛒もう1枚えらべる</div>` : ''}
           ${G.doubleNext ? `<div class="pw nori">🔁次のカード2回発動</div>` : ''}
+          ${G.stallActive ? `<div class="pw stallpw">🧔レジ停止中（次の接客が空振り）</div>` : ''}
         </div>
       </div>
       ${G.items.some(Boolean) ? itemBar(true, true) : ''}

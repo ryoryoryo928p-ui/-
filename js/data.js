@@ -917,6 +917,9 @@ const CUSTOMERS = {
   // 酔っぱらい（バイトLv3〜）：お会計しても酔っているので、手間半分でもう一度列の最後に並び直す（2回目は帰る）
   yopparai: { kind: 'normal', lv: 3, again: true, patience: 5, snap: { mental: 2 }, name: '酔っぱらい', emoji: '🍺', need: 5, left: { hp: 1 },
     say: 'ういっく…まだ帰らないぞ〜', againSay: 'あれ〜？もう一回並んじゃった〜' },
+  // 買い忘れおっちゃん（バイトLv2〜）：手間1だけど、残すと買い忘れを取りに行ってレジが止まる（次の2ターン、最初の接客カードが空振り）
+  kaiwasure: { kind: 'normal', lv: 2, stall: 2, patience: 4, snap: { mental: 1 }, name: '買い忘れおっちゃん', emoji: '🧔', need: 1, left: {},
+    say: 'あっ、牛乳忘れた！ちょっと取ってくるわ' },
   // BBQに向かう集団ヤリラ（バイトLv4〜）：手間12。列に来るだけでうるさくてメンタル-2
   bbq: { kind: 'normal', lv: 4, arrive: { mental: 2 }, patience: 6, snap: { mental: 3 }, name: 'BBQに向かう集団ヤリラ', emoji: '🍖', need: 12, left: { hp: 1, mental: 2 },
     say: 'ウェーイ！肉まだ〜！？', arriveSay: 'ウェーイ！！炭どこ〜！？' },
@@ -1004,11 +1007,11 @@ const isClaim = (c) => c && CUSTOMERS[c.id].kind === 'claim';
 // rest: 休憩ターン / pool: このターンに来やすいお客さん（数字が大きいほど来やすい）
 const SHIFT = [
   { count: 4, pool: { obaachan: 3, gakusei: 2, kaishain: 4, shufu: 1, ojiisan: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 4, shufu: 2, ojiisan: 2, pointwasure: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, pointwasure: 1, warikomi: 1, tenchouyobe: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 4, shufu: 2, ojiisan: 2, kaiwasure: 1, pointwasure: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, pointwasure: 1, warikomi: 1, tenchouyobe: 1 } },
   { rest: true },
-  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, pointwasure: 2, warikomi: 1, tenchouyobe: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, pointwasure: 2, warikomi: 1, tenchouyobe: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
   { count: 6, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 2, bbq: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
   { count: 4, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 1, pointwasure: 1 }, boss: 'boss' },
 ];
