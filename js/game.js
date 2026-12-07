@@ -1235,8 +1235,8 @@ function swapModal() {
 }
 
 // 持っているアイテム
-function itemBar(usable) {
-  const slots = [];
+function itemBar(usable, label) {
+  const slots = label ? [`<div class="itag">🎒持ち物<br>${G.items.length}/${ITEM_SLOTS}</div>`] : [];
   for (let i = 0; i < ITEM_SLOTS; i++) {
     const id = G.items[i];
     if (!id) { slots.push('<div class="islot empty"></div>'); continue; }
@@ -1487,8 +1487,10 @@ function renderScreen() {
         </div>
         <div class="pside">
           <div class="pguard">🛡️ ${p.guard}</div>
+          <div class="eqbox"><span class="eqtag">装備</span>
           ${G.bring ? `<div class="pw charm" onclick="G.addLog('${BRING[G.bring].icon} ${esc(BRING[G.bring].name)}：${esc(BRING[G.bring].desc)}${G.bringUsed ? '（使用済み）' : ''}'); render()">${BRING[G.bring].icon}${esc(BRING[G.bring].name)}${G.bringUsed ? '✓' : ''}</div>` : ''}
           ${(() => { const cm = charmDef(G.charId); return cm ? `<div class="pw charm" title="${esc(cm.desc)}" onclick="G.addLog('${cm.icon} ${esc(cm.name)}：${esc(cm.desc)}'); render()">${cm.icon}${esc(cm.name)}</div>` : ''; })()}
+          </div>
           ${ch.learner ? `<div class="pw learnbox" title="覚えたボーナス">📗 い+${G.learned.good} 普+${G.learned.normal} ク+${G.learned.claim}</div>` : ''}
           ${p.shield ? `<div class="pw">✋ふせぐ×${p.shield}</div>` : ''}
           ${p.powers.plus ? `<div class="pw">✨接客+${p.powers.plus}</div>` : ''}
@@ -1497,7 +1499,7 @@ function renderScreen() {
           ${G.challenge ? `<div class="pw nori">👔店長チェック中</div>` : ''}
         </div>
       </div>
-      ${G.items.some(Boolean) ? itemBar(true) : ''}
+      ${G.items.some(Boolean) ? itemBar(true, true) : ''}
       <div class="piles">山札${G.drawPile.length}・捨て札${G.discard.length}・このターン${G.playedThisTurn}枚${G.waiting().length ? `・${G.playedThisTurn % IRR_EVERY === IRR_EVERY - 1 ? '<b class="irrwarn">次で全員😤+1</b>' : '次はクレーマーだけ😤+1'}` : ''}</div>
       ${Save.data.plays < 2 && G.turnIdx === 0 ? '<div class="costhint">💡 カード左上の数字＝必要なメンタル💗。「😤あと◯」＝キレるまでのカード枚数</div>' : ''}
       ${frontBand(next)}
