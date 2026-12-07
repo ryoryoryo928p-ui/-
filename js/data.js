@@ -1157,10 +1157,10 @@ const EVENTS = {
     bossOnly: true,
     emoji: '👹', name: '伝説のクレーマー来店！', text: '「ちょっと！この店の責任者はどこ！？」…どうする？',
     choices: [
-      { label: '店長に任せる', desc: '戦わない。そのかわり本日の評価が1段階ダウン',
-        run: (g) => g.handOffBoss() },
       { label: '自分で対応する', desc: '手ごわいけど、さばけたら評価1段階アップ＋給料ボーナス＋レアカード1枚！',
         run: (g) => { g.stats.bossFight = true; } },
+      { label: '店長に任せる', desc: '戦わない。そのかわり本日の評価が1段階ダウン',
+        run: (g) => g.handOffBoss() },
     ],
   },
   maigo: {
