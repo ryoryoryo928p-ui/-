@@ -35,7 +35,11 @@ const Save = {
     if (!d.hints || typeof d.hints !== 'object') d.hints = {};
     return d;
   },
-  store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { /* 保存できない環境 */ } },
+  store() {
+    this.data.savedAt = Date.now();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { /* 保存できない環境 */ }
+    if (typeof CloudSave !== 'undefined') CloudSave.queue('save', JSON.stringify(this.data));
+  },
 };
 Save.load();
 Save.fix();
@@ -1493,7 +1497,9 @@ const Run = {
       if (typeof v === 'function' || this.SKIP.has(k)) continue;
       g[k] = v;
     }
-    try { localStorage.setItem(RUN_KEY, JSON.stringify({ v: 1, at: Date.now(), uid, g })); } catch (e) { /* 保存できない環境 */ }
+    const json = JSON.stringify({ v: 1, at: Date.now(), uid, g });
+    try { localStorage.setItem(RUN_KEY, json); } catch (e) { /* 保存できない環境 */ }
+    if (typeof CloudSave !== 'undefined') CloudSave.queue('run', json);
   },
   peek() {
     try {
@@ -1521,7 +1527,10 @@ const Run = {
     G.enterAnim = false;
     render();
   },
-  clear() { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* */ } },
+  clear() {
+    try { localStorage.removeItem(RUN_KEY); } catch (e) { /* */ }
+    if (typeof CloudSave !== 'undefined') CloudSave.queue('run', null);
+  },
 };
 
 function render() {
