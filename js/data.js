@@ -13,7 +13,7 @@ const CARDS = {
   fukuro: {
     name: '袋詰めヘルプ', cost: 1, type: 'serve', rarity: 'common', lv: 1,
     text: '前から2人に接客2',
-    play: (g) => g.front(2).forEach(c => g.serve(c, 2)),
+    play: (g) => g.front(2).forEach(c => g.serve(c, 2, false)),
   },
   shinkokyu: {
     name: '深呼吸', cost: 1, type: 'support', rarity: 'common', lv: 2, exhaust: true,
@@ -33,7 +33,7 @@ const CARDS = {
   ouen: {
     name: 'レジ応援', cost: 2, type: 'serve', rarity: 'common', lv: 3,
     text: '並んでいる全員に接客2',
-    play: (g) => g.waiting().forEach(c => g.serve(c, 2)),
+    play: (g) => g.waiting().forEach(c => g.serve(c, 2, false)),
   },
   sumimasen: {
     name: '申し訳ございません', cost: 1, type: 'guard', rarity: 'common', lv: 1,
@@ -61,7 +61,7 @@ const CARDS = {
   genkismile: { char: 'hinata',
     name: '元気いっぱいスマイル', cost: 2, type: 'serve', rarity: 'basic',
     text: '前から3人に接客2',
-    play: (g) => g.front(3).forEach(c => g.serve(c, 2)),
+    play: (g) => g.front(3).forEach(c => g.serve(c, 2, false)),
   },
   genki: { char: 'hinata',
     name: '元気100%', cost: 2, type: 'serve', rarity: 'common', lv: 1,
@@ -75,8 +75,8 @@ const CARDS = {
   },
   ikioi: { char: 'hinata',
     name: '勢いあまって', cost: 1, type: 'serve', rarity: 'common', lv: 2,
-    text: '接客5\n余った分は次のお客さんへ',
-    play: (g, t) => g.serve(t, 5, true),
+    text: '接客5',
+    play: (g, t) => g.serve(t, 5),
   },
   dash: { char: 'hinata',
     name: 'ダッシュで袋詰め', cost: 1, type: 'serve', rarity: 'common', lv: 1,
@@ -86,7 +86,7 @@ const CARDS = {
   aisou: { char: 'hinata',
     name: '愛想ふりまき', cost: 1, type: 'serve', rarity: 'common', lv: 2,
     text: '並んでいる全員に接客1\nガード+1',
-    play: (g) => { g.waiting().forEach(c => g.serve(c, 1)); g.gainGuard(1); },
+    play: (g) => { g.waiting().forEach(c => g.serve(c, 1, false)); g.gainGuard(1); },
   },
   zenryoku: { char: 'hinata',
     name: '全力スマイル', cost: 1, type: 'power', rarity: 'rare', lv: 3,
@@ -133,7 +133,7 @@ const CARDS = {
   bagging: { char: 'oomoto',
     name: '袋詰め名人', cost: 2, type: 'serve', rarity: 'basic',
     text: '前から3人に接客3',
-    play: (g) => g.front(3).forEach(c => g.serve(c, 3)),
+    play: (g) => g.front(3).forEach(c => g.serve(c, 3, false)),
   },
   nagare: { char: 'oomoto',
     name: '流れるような会計', cost: 1, type: 'serve', rarity: 'common', lv: 1,
@@ -163,7 +163,7 @@ const CARDS = {
   densetsu: { char: 'oomoto',
     name: '伝説のパートさん', cost: 3, type: 'serve', rarity: 'rare', lv: 4,
     text: '前から3人に接客5',
-    play: (g) => g.front(3).forEach(c => g.serve(c, 5)),
+    play: (g) => g.front(3).forEach(c => g.serve(c, 5, false)),
   },
 
   // ===== 岩田舎（ぶっきらぼうな男子高校生・コンボ型） =====
@@ -180,7 +180,7 @@ const CARDS = {
   mendou: { char: 'iwataya',
     name: 'めんどくさそうに袋詰め', cost: 1, type: 'serve', rarity: 'basic',
     text: '前から2人に接客2',
-    play: (g) => g.front(2).forEach(c => g.serve(c, 2)),
+    play: (g) => g.front(2).forEach(c => g.serve(c, 2, false)),
   },
   katate: { char: 'iwataya',
     name: '片手スキャン', cost: 1, type: 'serve', rarity: 'common', lv: 1,
@@ -220,11 +220,11 @@ const SKILL_CARDS = {
   kanban: {
     name: '看板娘スマイル', cost: 3, type: 'skill', rarity: 'skill',
     text: '並んでいる全員に\n接客(このターン使った\nカードの枚数)\n1ターンに1回',
-    play: (g) => { const n = g.playedThisTurn; g.waiting().forEach(c => g.serve(c, n)); },
+    play: (g) => { const n = g.playedThisTurn; g.waiting().forEach(c => g.serve(c, n, false)); },
   },
   kousoku: {
     name: '無言の高速レジ', cost: 1, type: 'skill', rarity: 'skill',
-    text: '手札を全部捨てて\n接客(捨てた枚数×3)を\n前から順に。余りは次へ\n1ターンに1回',
+    text: '手札を全部捨てて\n接客(捨てた枚数×3)\n1ターンに1回',
     canUse: (g) => g.hand.length > 0,
     play: (g) => {
       const n = g.hand.length;
@@ -232,7 +232,7 @@ const SKILL_CARDS = {
       g.hand = [];
       g.addLog(`手札${n}枚を一気にさばく！`);
       g.cardBonus = 0;
-      g.serve(g.front(1)[0], n * 3, true);
+      g.serve(g.front(1)[0], n * 3);
     },
   },
   veteran: {
@@ -244,8 +244,8 @@ const SKILL_CARDS = {
       const t = g.currentTarget();
       const c = (t && t.id === 'claimer') ? t : g.waiting().find(x => x.id === 'claimer') || g.waiting().find(x => x.id === 'boss');
       if (!c) return;
-      if (c.id === 'claimer') { g.cardBonus = 0; g.serve(c, c.rest); }
-      else { g.cardBonus = 0; g.serve(c, Math.ceil(c.rest / 2)); }
+      if (c.id === 'claimer') { g.cardBonus = 0; g.serve(c, c.rest, false); }
+      else { g.cardBonus = 0; g.serve(c, Math.ceil(c.rest / 2), false); }
     },
   },
 };
