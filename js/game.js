@@ -1,0 +1,738 @@
+// ===== ユーティリティ =====
+const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = (arr) => {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const weighted = (pool) => {
+  const entries = Object.entries(pool);
+  let r = Math.random() * entries.reduce((s, [, w]) => s + w, 0);
+  for (const [k, w] of entries) { if ((r -= w) < 0) return k; }
+  return entries[0][0];
+};
+const wait = (ms) => new Promise(r => setTimeout(r, G.fast ? 0 : ms));
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ===== セーブ（バイトレベル） =====
+const SAVE_KEY = 'reji-mae-save-v1';
+const Save = {
+  data: { xp: 0, plays: 0, best: null },
+  load() {
+    try { Object.assign(this.data, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* 読めなければ初期値 */ }
+  },
+  store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { /* 保存できない環境 */ } },
+};
+Save.load();
+function levelOf(xp) {
+  let lv = 1;
+  LEVEL_XP.forEach((need, i) => { if (xp >= need) lv = i + 1; });
+  return lv;
+}
+const curLevel = () => levelOf(Save.data.xp);
+const RANK_ORDER = ['S', 'A', 'B', 'C', 'D'];
+
+let uid = 0;
+const makeCard = (id) => ({ uid: ++uid, id });
+
+// ===== ゲーム本体 =====
+const G = {
+  screen: 'title',
+  charId: null,
+  player: null,   // { hp, maxHp, mental, maxMental, guard, powers }
+  deck: [],       // シフト全体のデッキ
+  turnIdx: 0,     // SHIFT の何番目か
+  queue: [],      // レジに並んでいるお客さん
+  target: null,
+  drawPile: [], hand: [], discard: [], exhausted: [],
+  playedThisTurn: 0,
+  stats: { served: 0, came: 0 },
+  busy: false,
+  log: [],
+  reward: null,
+
+  // ---------- モード・キャラ選択 ----------
+  chooseMode(mode) { this.mode = mode; this.screen = 'char'; render(); },
+  toTitle() { this.screen = 'title'; render(); },
+
+  chooseChar(id) {
+    const c = CHARS[id];
+    if (c.locked) return;
+    this.charId = id;
+    this.deck = c.deck.map(makeCard);
+    this.day = 0;
+    this.money = 0;
+    this.history = [];
+    this.startShift();
+  },
+
+  // ---------- シフト開始（1日） ----------
+  startShift() {
+    const c = CHARS[this.charId];
+    this.player = { hp: c.hp, maxHp: c.hp, mental: c.mental, maxMental: c.mental, guard: 0, shield: 0, nextBonus: 0, powers: {} };
+    this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
+    this.hand = []; this.discard = []; this.exhausted = [];
+    this.stats = { served: 0, came: 0, claimers: 0, boss: false };
+    this.turnIdx = 0;
+    this.log = [];
+    this.startTurn();
+  },
+  dayLabel() {
+    return MODES[this.mode].days > 1 ? `${DAY_NAMES[this.day]}曜日` : '単発シフト';
+  },
+  // 今のバイトレベルで出るカード
+  cardPool(rarity) {
+    const lv = curLevel();
+    return Object.keys(CARDS).filter(k => {
+      const d = CARDS[k];
+      return d.rarity === rarity && (!d.char || d.char === this.charId) && (d.lv || 1) <= lv;
+    });
+  },
+
+  // ---------- ターン ----------
+  startTurn() {
+    const t = SHIFT[this.turnIdx];
+    if (t.rest) { this.enterRest(); return; }
+    const p = this.player;
+    p.guard = 0;
+    this.firstServeDone = false;
+    p.shield = 0;
+    p.nextBonus = 0;
+    this.skillUsed = false;
+    this.playedThisTurn = 0;
+    // お客さんがレジに並ぶ
+    const ids = [];
+    for (let i = 0; i < t.count; i++) ids.push(weighted(t.pool));
+    if (t.boss) ids.push(t.boss);
+    const scale = DAY_NEED_SCALE[this.day] || 1;
+    this.queue = ids.map((id, i) => {
+      const need = Math.round(CUSTOMERS[id].need * scale);
+      return { key: i, id, need, rest: need, done: false };
+    });
+    this.stats.came += this.queue.length;
+    this.target = null;
+    this.log = [];
+    this.draw(HAND_SIZE);
+    this.busy = false;
+    this.screen = 'turn';
+    render();
+  },
+
+  draw(n) {
+    for (let i = 0; i < n; i++) {
+      if (this.hand.length >= 10) break;
+      if (this.drawPile.length === 0) {
+        if (this.discard.length === 0) break;
+        this.drawPile = shuffle(this.discard);
+        this.discard = [];
+      }
+      this.hand.push(this.drawPile.pop());
+    }
+  },
+
+  waiting() { return this.queue.filter(c => !c.done); },
+  front(n) { return this.waiting().slice(0, n); },
+  currentTarget() {
+    if (this.target && !this.target.done) return this.target;
+    return this.front(1)[0] || null;
+  },
+
+  tapCustomer(key) {
+    const c = this.queue.find(x => x.key === key);
+    if (!c || c.done || this.busy) return;
+    this.target = c;
+    render();
+  },
+
+  tapCard(i) {
+    if (this.busy) return;
+    const c = this.hand[i];
+    const d = CARDS[c.id];
+    if (d.cost > this.player.mental) { toast('メンタルが足りない…'); return; }
+    this.player.mental -= d.cost;
+    this.hand.splice(i, 1);
+    if (d.exhaust) this.exhausted.push(c);
+    else if (d.type !== 'power') this.discard.push(c);
+    this.resolveCard(d);
+  },
+
+  // スキルカード（1ターンに1回）
+  tapSkill() {
+    if (this.busy) return;
+    if (this.skillUsed) { toast('このターンはもう使った！'); return; }
+    const d = SKILL_CARDS[CHARS[this.charId].skillCard];
+    if (d.cost > this.player.mental) { toast('メンタルが足りない…'); return; }
+    this.player.mental -= d.cost;
+    this.skillUsed = true;
+    this.resolveCard(d);
+  },
+
+  resolveCard(d) {
+    const p = this.player;
+    this.cardBonus = p.powers.plus || 0;
+    const isServe = d.type === 'serve' || d.type === 'skill';
+    const pending = p.nextBonus;
+    if (isServe && pending) { this.cardBonus += pending; }
+    if (isServe && !this.firstServeDone) {
+      this.firstServeDone = true;
+      this.cardBonus += p.powers.firstPlus || 0;
+    }
+    d.play(this, this.currentTarget());
+    if (isServe && pending) p.nextBonus -= pending;
+    this.playedThisTurn++;
+    render();
+    if (this.waiting().length === 0) {
+      this.busy = true;
+      wait(700).then(() => this.allServed());
+    }
+  },
+
+  // --- カード効果用 ---
+  serve(c, amount, overflow = false) {
+    if (!c || c.done) c = this.front(1)[0];
+    if (!c) return;
+    let total = amount + (this.cardBonus || 0);
+    while (c && total > 0) {
+      const take = Math.min(c.rest, total);
+      c.rest -= take;
+      total -= take;
+      floatText(`cust-${c.key}`, `-${take}`, 'serve');
+      if (c.rest <= 0) this.finish(c);
+      if (!overflow) break;
+      c = this.front(1)[0];
+    }
+  },
+  finish(c) {
+    c.done = true;
+    this.stats.served++;
+    const def = CUSTOMERS[c.id];
+    if (c.id === 'claimer') this.stats.claimers++;
+    if (c.id === 'boss') this.stats.boss = true;
+    if (def.done && def.done.mental) {
+      this.gainMental(def.done.mental);
+      this.addLog(`${def.name}「${def.doneSay}」 メンタル+${def.done.mental}`);
+    } else {
+      this.addLog(`${def.name}のお会計完了！`);
+    }
+  },
+  addShield(n) { this.player.shield += n; floatText('player', `+${n}✋`, 'guard'); },
+  gainGuard(n) { this.player.guard += n; floatText('player', `+${n}🛡️`, 'guard'); },
+  gainMental(n) {
+    const p = this.player;
+    p.mental = Math.min(p.maxMental, p.mental + n);
+    floatText('player', `+${n}💗`, 'mental');
+  },
+  healHp(n) {
+    const p = this.player;
+    p.hp = Math.min(p.maxHp, p.hp + n);
+    floatText('player', `+${n}💪`, 'heal');
+  },
+  addLog(t) { this.log.unshift(t); this.log = this.log.slice(0, 3); },
+
+  // 全員さばけた
+  allServed() {
+    this.addLog('レジが空いた！');
+    this.endTurn(true);
+  },
+
+  // ターン終了：残ったお客さんの行動
+  async endTurn(skipConfirm = false) {
+    if (this.busy && !skipConfirm) return;
+    this.busy = true;
+    this.discard.push(...this.hand);
+    this.hand = [];
+    this.target = null;
+    render();
+    const p = this.player;
+    for (const c of this.waiting()) {
+      await wait(500);
+      const def = CUSTOMERS[c.id];
+      const left = def.left || {};
+      this.addLog(`${def.name}「${def.say}」`);
+      if (p.shield > 0 && (left.hp || left.mental)) {
+        p.shield--;
+        floatText('player', 'ちょっと待って！', 'guard');
+        this.addLog(`${def.name}は待ってくれた`);
+        c.done = true; c.left = true;
+        render();
+        continue;
+      }
+      if (left.hp) {
+        const blocked = Math.min(p.guard, left.hp);
+        p.guard -= blocked;
+        const dmg = left.hp - blocked;
+        p.hp = Math.max(0, p.hp - dmg);
+        floatText('player', dmg > 0 ? `-${dmg}💪` : 'ガード！', dmg > 0 ? 'dmg' : 'guard');
+        if (dmg > 0) shake('player');
+      }
+      if (left.mental) {
+        p.mental = Math.max(0, p.mental - left.mental);
+        floatText('player', `-${left.mental}💗`, 'dmg');
+      }
+      c.done = true;
+      c.left = true;
+      render();
+      if (p.hp <= 0) {
+        await wait(600);
+        this.endShift(true);
+        return;
+      }
+    }
+    // ターン終了時にメンタル回復
+    p.mental = Math.min(p.maxMental, p.mental + MENTAL_REGEN);
+    floatText('player', `+${MENTAL_REGEN}💗`, 'mental');
+    render();
+    await wait(500);
+    if (this.turnIdx >= SHIFT.length - 1) { this.endShift(false); return; }
+    this.makeReward();
+  },
+
+  // ---------- 本日の評価 ----------
+  endShift(fainted) {
+    const st = this.stats;
+    const rate = st.came ? Math.round((st.served / st.came) * 100) : 0;
+    let rank = 'D';
+    if (!fainted) {
+      for (const r of RANKS) {
+        if (rate >= r.rate && (!r.needBoss || st.boss)) { rank = r.rank; break; }
+      }
+    }
+    const lines = [
+      ['基本給', fainted ? Math.floor(WAGE.base / 2) : WAGE.base],
+      [`お会計 ${st.served}人`, st.served * WAGE.perServe],
+      [`クレーマー対応 ${st.claimers}人`, st.claimers * WAGE.perClaimer],
+    ];
+    if (st.boss) lines.push(['伝説のクレーマー撃退', WAGE.boss]);
+    if (WAGE.rankBonus[rank]) lines.push([`ランク${rank}ボーナス`, WAGE.rankBonus[rank]]);
+    const wage = lines.reduce((s, [, v]) => s + v, 0);
+    this.money += wage;
+    // 経験値
+    const beforeLv = curLevel();
+    const xp = st.served + RANK_XP[rank];
+    Save.data.xp += xp;
+    Save.data.plays++;
+    if (!Save.data.best || RANK_ORDER.indexOf(rank) < RANK_ORDER.indexOf(Save.data.best)) Save.data.best = rank;
+    Save.store();
+    const afterLv = curLevel();
+    const unlocked = Object.keys(CARDS).filter(k => {
+      const d = CARDS[k];
+      return (d.lv || 1) > beforeLv && (d.lv || 1) <= afterLv && (!d.char || d.char === this.charId);
+    });
+    this.history.push({ day: this.day, rank, wage });
+    const days = MODES[this.mode].days;
+    this.result = { fainted, rate, rank, lines, wage, xp, beforeLv, afterLv, unlocked,
+      weekOver: fainted || this.day >= days - 1, comment: fainted ? '体力の限界…早退しました' : RANKS.find(r => r.rank === rank).comment };
+    this.screen = 'result';
+    render();
+  },
+  afterResult() {
+    if (this.result.weekOver) {
+      if (MODES[this.mode].days > 1) { this.screen = 'weekend'; render(); return; }
+      this.toTitle();
+      return;
+    }
+    this.openShop();
+  },
+
+  // ---------- ショップ（1週間モード） ----------
+  openShop() {
+    const items = [];
+    let guard = 0;
+    while (items.length < SHOP.count && guard++ < 200) {
+      const rarity = Math.random() < 0.3 ? 'rare' : 'common';
+      const pool = this.cardPool(rarity);
+      if (!pool.length) continue;
+      const id = pick(pool);
+      if (!items.some(x => x.id === id)) items.push({ id, price: SHOP.price[rarity], sold: false });
+    }
+    this.shop = { items, removed: false, removing: false };
+    this.screen = 'shop';
+    render();
+  },
+  buy(i) {
+    const it = this.shop.items[i];
+    if (it.sold) return;
+    if (this.money < it.price) { toast('お金が足りない…'); return; }
+    this.money -= it.price;
+    it.sold = true;
+    this.deck.push(makeCard(it.id));
+    render();
+  },
+  startRemove() {
+    if (this.shop.removed) return;
+    if (this.money < SHOP.removePrice) { toast('お金が足りない…'); return; }
+    this.shop.removing = !this.shop.removing;
+    render();
+  },
+  shopRemove(cardUid) {
+    if (!this.shop.removing) return;
+    this.money -= SHOP.removePrice;
+    this.deck = this.deck.filter(c => c.uid !== cardUid);
+    this.shop.removing = false;
+    this.shop.removed = true;
+    render();
+  },
+  nextDay() {
+    this.day++;
+    this.startShift();
+  },
+
+  // ---------- 報酬 ----------
+  makeReward(title = null) {
+    const commons = this.cardPool('common');
+    const rares = this.cardPool('rare');
+    const rareChance = 0.08 + this.turnIdx * 0.03;
+    const choices = [];
+    let guard = 0;
+    while (choices.length < 3 && guard++ < 100) {
+      const pool = Math.random() < rareChance && rares.length ? rares : commons;
+      const c = pick(pool);
+      if (!choices.includes(c)) choices.push(c);
+    }
+    this.reward = { choices, title };
+    this.screen = 'reward';
+    render();
+  },
+  takeReward(id) {
+    if (id) {
+      const card = makeCard(id);
+      this.deck.push(card);
+      this.discard.push({ ...card });
+    }
+    this.nextTurn();
+  },
+  nextTurn() {
+    this.turnIdx++;
+    this.startTurn();
+  },
+
+  // ---------- 休憩 ----------
+  // 基本：体力回復＋デッキ整理（任意で1枚外せる）。そのあと行動を1つ選ぶ
+  enterRest() {
+    const p = this.player;
+    const before = p.hp;
+    p.hp = Math.min(p.maxHp, p.hp + REST.baseHp);
+    this.restInfo = { healed: p.hp - before, removed: null };
+    this.screen = 'rest';
+    render();
+  },
+  restRemove(cardUid) {
+    if (this.restInfo.removed) return;
+    const c = this.deck.find(x => x.uid === cardUid);
+    this.deck = this.deck.filter(x => x.uid !== cardUid);
+    for (const pile of ['drawPile', 'discard', 'hand']) this[pile] = this[pile].filter(x => x.uid !== cardUid);
+    this.restInfo.removed = c.id;
+    render();
+  },
+  restAction(kind) {
+    const p = this.player;
+    const a = REST.actions[kind];
+    if (a.hp) p.hp = Math.min(p.maxHp, p.hp + a.hp);
+    if (a.mental) p.mental = Math.min(p.maxMental, p.mental + a.mental);
+    // 休憩明けは山札を引き直す
+    this.drawPile = shuffle([...this.drawPile, ...this.discard, ...this.hand]);
+    this.discard = []; this.hand = [];
+    if (a.card) { this.makeReward('雑談で仲良くなった！カードを1枚もらおう'); return; }
+    this.nextTurn();
+  },
+};
+
+// ===== 演出 =====
+function floatText(targetId, text, cls) {
+  requestAnimationFrame(() => {
+    const el = document.getElementById(targetId);
+    if (!el) return;
+    const f = document.createElement('div');
+    f.className = `float ${cls}`;
+    f.textContent = text;
+    el.appendChild(f);
+    setTimeout(() => f.remove(), 900);
+  });
+}
+function shake(targetId) {
+  requestAnimationFrame(() => {
+    const el = document.getElementById(targetId);
+    if (!el) return;
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+  });
+}
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 1200);
+}
+
+// ===== 描画 =====
+const TYPE_NAME = { serve: '接客', guard: '守り', support: 'サポート', power: '心得', skill: 'スキルカード' };
+
+function cardHTML(id, attrs = '', extraCls = '') {
+  const d = CARDS[id] || SKILL_CARDS[id];
+  return `<div class="card ${d.type} ${d.rarity} ${extraCls}" ${attrs}>
+    <div class="cost">${d.cost}</div>
+    <div class="cname">${esc(d.name)}</div>
+    <div class="ctype">${TYPE_NAME[d.type]}</div>
+    <div class="ctext">${esc(d.text).replace(/\n/g, '<br>')}</div>
+  </div>`;
+}
+
+function effectText(def) {
+  const parts = [];
+  if (def.left) {
+    const l = [];
+    if (def.left.hp) l.push(`💪-${def.left.hp}`);
+    if (def.left.mental) l.push(`💗-${def.left.mental}`);
+    parts.push(`<span class="bad">残すと ${l.join(' ')}</span>`);
+  }
+  if (def.done) parts.push(`<span class="good">会計で 💗+${def.done.mental}</span>`);
+  return parts.join('');
+}
+
+function bar(cur, max, cls) {
+  const pct = Math.max(0, Math.min(100, (cur / max) * 100));
+  return `<div class="bar ${cls}"><div class="fill" style="width:${pct}%"></div><span>${cur}/${max}</span></div>`;
+}
+
+function topbar() {
+  const p = G.player;
+  const t = Math.min(G.turnIdx + 1, SHIFT.length);
+  return `<div class="topbar">
+    <span>💪 ${p.hp}/${p.maxHp}</span>
+    <span>💗 ${p.mental}/${p.maxMental}</span>
+    <span>${G.dayLabel()} ${t}/${SHIFT.length}</span>
+    ${MODES[G.mode].days > 1 ? `<span>💴${G.money}</span>` : ''}
+    <button class="btn small" onclick="showDeck()">🃏${G.deck.length}</button>
+  </div>`;
+}
+
+function shiftTrack() {
+  return `<div class="track">${SHIFT.map((s, i) => {
+    const st = i < G.turnIdx ? 'done' : i === G.turnIdx ? 'now' : '';
+    const icon = s.rest ? '☕' : s.boss ? '👹' : (i + 1);
+    return `<span class="tk ${st}">${icon}</span>`;
+  }).join('')}</div>`;
+}
+
+function render() {
+  const s = G.screen;
+  const root = document.getElementById('app');
+
+  if (s === 'title') {
+    root.innerHTML = `
+      <div class="screen title">
+        <div class="logo">🛒</div>
+        <h1>レジ前の戦い</h1>
+        <p class="sub">スーパーのレジ店員ローグライク・カードゲーム</p>
+        <div class="rules">
+          <p>レジに次々並ぶお客さんを、カードで<b>接客</b>してお会計しよう！</p>
+          <p>💗 カードは<b>メンタル</b>を払って使う（毎ターン少し回復）<br>
+             🧾 お客さんの<b>手間</b>を0にするとお会計完了<br>
+             😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
+             🛡️ <b>ガード</b>で体力ダメージを防げる</p>
+          <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！シフトが終わると評価と給料が出るよ。</p>
+        </div>
+        ${levelBox()}
+        <div class="modes">${Object.entries(MODES).map(([k, m]) => `
+          <button class="modebtn" onclick="G.chooseMode('${k}')"><b>${m.name}</b><small>${m.desc}</small></button>`).join('')}
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (s === 'char') {
+    const list = Object.entries(CHARS).map(([id, c]) => {
+      if (c.locked) {
+        return `<div class="char locked"><div class="chead"><span class="cemoji">${c.emoji}</span>
+          <div><div class="cname2">${c.name}</div><div class="crole">${c.role}</div></div></div></div>`;
+      }
+      const sig = [...new Set(c.deck)].filter(k => CARDS[k].char).map(k => cardHTML(k, '', 'mini')).join('');
+      return `<div class="char" onclick="G.chooseChar('${id}')">
+        <div class="chead"><span class="cemoji">${c.emoji}</span>
+          <div><div class="cname2">${esc(c.name)}</div><div class="crole">${esc(c.role)}</div>
+          <div class="cstat">💪 体力 ${c.hp} ・ 💗 メンタル ${c.mental}</div></div></div>
+        <p>${esc(c.desc)}</p>
+        <div class="choices left">${cardHTML(c.skillCard, '', 'mini')}${sig}</div>
+      </div>`;
+    }).join('');
+    root.innerHTML = `<div class="screen chars">
+      <h2>今日シフトに入るのは？</h2>
+      ${list}
+      <button class="btn ghost" onclick="G.toTitle()">もどる</button>
+    </div>`;
+    return;
+  }
+
+  if (s === 'turn') {
+    const p = G.player;
+    const tgt = G.currentTarget();
+    const next = G.front(1)[0];
+    const queue = G.queue.map(c => {
+      const def = CUSTOMERS[c.id];
+      // 次のお客さんだけタイプが分かる。後ろの人は伏せておく
+      const hidden = !c.done && c !== next;
+      const cls = [c.done ? (c.left ? 'gone' : 'paid') : '', tgt === c ? 'target' : '', hidden ? 'hidden' : '', !hidden && def.boss ? 'boss' : ''].join(' ');
+      let body;
+      if (c.done) {
+        body = `<div class="cemo">${c.left ? '💨' : '🙆'}</div><div class="cn">${esc(def.name)}</div>
+          <div class="cstate">${c.left ? '帰った' : 'お会計完了'}</div>`;
+      } else if (hidden) {
+        body = `<div class="cemo">👤</div><div class="cn">？？？</div>
+          ${c.rest < c.need ? bar(c.rest, c.need, 'need') : '<div class="eff">どんな人かな…</div>'}`;
+      } else {
+        body = `<div class="cemo">${def.emoji}</div><div class="cn">${esc(def.name)}</div>
+          ${bar(c.rest, c.need, 'need')}<div class="eff">${effectText(def)}</div>`;
+      }
+      return `<div class="cust ${cls}" id="cust-${c.key}" onclick="G.tapCustomer(${c.key})">${c === next ? '<div class="nexttag">次のお客さん</div>' : ''}${body}</div>`;
+    }).join('');
+    const hand = G.hand.map((c, i) => {
+      const d = CARDS[c.id];
+      return cardHTML(c.id, `onclick="G.tapCard(${i})"`, d.cost > p.mental ? 'unplayable' : '');
+    }).join('');
+    const ch = CHARS[G.charId];
+    const sk = SKILL_CARDS[ch.skillCard];
+    const skillCls = G.skillUsed ? 'used' : sk.cost > p.mental ? 'unplayable' : '';
+    root.innerHTML = `${topbar()}<div class="screen turn">
+      ${shiftTrack()}
+      <div class="queue">${queue}</div>
+      <div class="hint">お客さんをタップすると接客する相手を選べるよ</div>
+      <div class="log">${G.log.map(esc).join('<br>') || '&nbsp;'}</div>
+      <div class="player" id="player">
+        <span class="pemoji">${ch.emoji}</span>
+        <div class="pbars">
+          ${bar(p.hp, p.maxHp, 'hp')}
+          ${bar(p.mental, p.maxMental, 'mental')}
+        </div>
+        <div class="pside">
+          <div class="pguard">🛡️ ${p.guard}</div>
+          ${p.shield ? `<div class="pw">✋ふせぐ×${p.shield}</div>` : ''}
+          ${p.powers.plus ? `<div class="pw">✨接客+${p.powers.plus}</div>` : ''}
+          ${p.nextBonus ? `<div class="pw nori">次の接客+${p.nextBonus}</div>` : ''}
+        </div>
+      </div>
+      <div class="piles">山札 ${G.drawPile.length} ・ 捨て札 ${G.discard.length} ・ このターン ${G.playedThisTurn}枚</div>
+      <div class="hand">${hand}</div>
+      <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls)}</div>
+      <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ターン終了</button></div>
+    </div>`;
+    return;
+  }
+
+  if (s === 'reward') {
+    const cards = G.reward.choices.map(id => cardHTML(id, `onclick="G.takeReward('${id}')"`)).join('');
+    root.innerHTML = `${topbar()}<div class="screen reward">
+      ${shiftTrack()}
+      <h2>${G.reward.title ? '💬 雑談タイム' : `ターン ${G.turnIdx + 1} 終了！`}</h2>
+      <p class="hint">${G.reward.title || '新しいカードを1枚デッキに入れよう'}</p>
+      <div class="choices">${cards}</div>
+      <button class="btn ghost" onclick="G.takeReward(null)">いらない</button>
+    </div>`;
+    return;
+  }
+
+  if (s === 'rest') {
+    const ri = G.restInfo;
+    const cards = G.deck.map(c => cardHTML(c.id, ri.removed ? '' : `onclick="G.restRemove(${c.uid})"`, 'mini')).join('');
+    const acts = Object.entries(REST.actions).map(([k, a]) => `
+      <button class="restbtn" onclick="G.restAction('${k}')">
+        <span class="ricon">${a.icon}</span><b>${a.name}</b><small>${a.desc}</small></button>`).join('');
+    root.innerHTML = `${topbar()}<div class="screen rest">
+      ${shiftTrack()}
+      <h2>☕ 休憩ターン</h2>
+      <p>ひと息ついて 体力が ${ri.healed} 回復した</p>
+      <h3>休憩中になにする？</h3>
+      <div class="restopts">${acts}</div>
+      <h3>🗂️ デッキ整理（1枚だけ外せる・しなくてもOK）</h3>
+      ${ri.removed ? `<p>「${esc(CARDS[ri.removed].name)}」をデッキから外した</p>` : '<p class="hint">いらないカードをタップ</p>'}
+      <div class="choices ${ri.removed ? 'dim' : ''}">${cards}</div>
+    </div>`;
+    return;
+  }
+
+  if (s === 'result') {
+    const r = G.result;
+    const lines = r.lines.map(([k, v]) => `<div class="wl"><span>${esc(k)}</span><span>${v.toLocaleString()}円</span></div>`).join('');
+    const lvUp = r.afterLv > r.beforeLv ? `<div class="levelup">🎊 バイトレベルが ${r.afterLv} に上がった！
+      ${r.unlocked.length ? `<div class="hint">新しく出るようになったカード</div><div class="choices">${r.unlocked.map(id => cardHTML(id, '', 'mini')).join('')}</div>` : ''}</div>` : '';
+    const days = MODES[G.mode].days;
+    const nextLabel = r.weekOver ? (days > 1 ? '1週間のまとめへ' : 'タイトルへ') : 'ショップへ';
+    root.innerHTML = `<div class="screen result">
+      <h2>📋 本日の評価 <small>${G.dayLabel()}</small></h2>
+      <div class="rank rank-${r.rank}">${r.rank}</div>
+      <p class="comment">${esc(r.comment)}</p>
+      <div class="score">お会計：<b>${G.stats.served}</b> / ${G.stats.came} 人（${r.rate}%）</div>
+      <div class="wage">${lines}<div class="wl total"><span>本日の給料</span><span>${r.wage.toLocaleString()}円</span></div></div>
+      <p>バイト経験値 +${r.xp}</p>
+      ${levelBox()}
+      ${lvUp}
+      <button class="btn big" onclick="G.afterResult()">${nextLabel}</button>
+      ${r.weekOver && days === 1 ? `<button class="btn" onclick="G.chooseMode('single')">もう一度</button>` : ''}
+    </div>`;
+    return;
+  }
+
+  if (s === 'shop') {
+    const sh = G.shop;
+    const items = sh.items.map((it, i) => `<div class="shopitem ${it.sold ? 'sold' : ''}">
+        ${cardHTML(it.id, it.sold ? '' : `onclick="G.buy(${i})"`, it.price > G.money && !it.sold ? 'unplayable' : '')}
+        <div class="price">${it.sold ? '売り切れ' : it.price.toLocaleString() + '円'}</div></div>`).join('');
+    const deck = sh.removing ? `<p class="hint">外すカードをタップ</p><div class="choices">${G.deck.map(c => cardHTML(c.id, `onclick="G.shopRemove(${c.uid})"`, 'mini')).join('')}</div>` : '';
+    root.innerHTML = `<div class="topbar"><span>🏪 スタッフ用ショップ</span><span>💴 ${G.money.toLocaleString()}円</span>
+      <button class="btn small" onclick="showDeck()">🃏${G.deck.length}</button></div>
+      <div class="screen shop">
+      <h2>給料でカードを買おう</h2>
+      <p class="hint">次は ${DAY_NAMES[G.day + 1]}曜日のシフト。買ったカードはこの1週間ずっと使える</p>
+      <div class="choices">${items}</div>
+      <button class="btn ghost" onclick="G.startRemove()" ${sh.removed ? 'disabled' : ''}>
+        ${sh.removed ? 'カードを外した' : sh.removing ? 'やめる' : `カードを1枚外す（${SHOP.removePrice.toLocaleString()}円）`}</button>
+      ${deck}
+      <div><button class="btn big" onclick="G.nextDay()">${DAY_NAMES[G.day + 1]}曜日のシフトへ</button></div>
+    </div>`;
+    return;
+  }
+
+  if (s === 'weekend') {
+    const total = G.history.reduce((a, h) => a + h.wage, 0);
+    const rows = G.history.map(h => `<div class="wl"><span>${DAY_NAMES[h.day]}曜日</span><span class="rank-mini rank-${h.rank}">${h.rank}</span><span>${h.wage.toLocaleString()}円</span></div>`).join('');
+    const full = G.history.length === MODES.week.days && !G.result.fainted;
+    root.innerHTML = `<div class="screen result">
+      <div class="logo">${full ? '🎉' : '😵'}</div>
+      <h2>${full ? '1週間おつかれさま！' : `${DAY_NAMES[G.day]}曜日で早退…`}</h2>
+      <div class="wage">${rows}<div class="wl total"><span>今週の給料</span><span>${total.toLocaleString()}円</span></div></div>
+      ${levelBox()}
+      <button class="btn big" onclick="G.chooseMode('week')">もう一度1週間</button>
+      <button class="btn ghost" onclick="G.toTitle()">タイトルへ</button>
+    </div>`;
+  }
+}
+
+function levelBox() {
+  const xp = Save.data.xp;
+  const lv = levelOf(xp);
+  const cur = LEVEL_XP[lv - 1];
+  const nxt = LEVEL_XP[lv];
+  const barHtml = nxt ? bar(xp - cur, nxt - cur, 'xp') : '<div class="hint">最大レベル！</div>';
+  return `<div class="levelbox"><b>バイトレベル ${lv}</b>${Save.data.best ? ` <small>ベスト評価 ${Save.data.best}</small>` : ''}${barHtml}</div>`;
+}
+
+function showDeck() {
+  const counts = {};
+  G.deck.forEach(c => { counts[c.id] = (counts[c.id] || 0) + 1; });
+  const cards = Object.entries(counts).map(([id, n]) =>
+    `<div class="deckitem">${cardHTML(id, '', 'mini')}<span class="cnt">×${n}</span></div>`).join('');
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<div class="modal-in"><h2>デッキ（${G.deck.length}枚）</h2>
+    <div class="choices">${cards}</div>
+    <button class="btn">閉じる</button></div>`;
+  m.onclick = (ev) => { if (ev.target === m || ev.target.tagName === 'BUTTON') m.remove(); };
+  document.body.appendChild(m);
+}
+
+render();

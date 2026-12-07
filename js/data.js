@@ -1,0 +1,231 @@
+// =========================================================
+//  データ定義（カード・キャラ・お客さん）
+//  数値を変えるだけでバランス調整できるようにここにまとめている
+// =========================================================
+
+// ----- カード -----
+// cost: 使うのに必要なメンタル
+// type: serve(接客) / guard(守り) / support(サポート) / power(心得：そのシフト中ずっと効く)
+// char: そのキャラ専用（無ければ全員共通）
+// play(g, target, card) で効果を実行する
+const CARDS = {
+  // ===== 共通 =====
+  irasshai: {
+    name: 'いらっしゃいませ', cost: 1, type: 'serve', rarity: 'basic',
+    text: '接客3',
+    play: (g, t) => g.serve(t, 3),
+  },
+  ojigi: {
+    name: 'ていねいにお辞儀', cost: 1, type: 'guard', rarity: 'basic',
+    text: 'ガード+2',
+    play: (g) => g.gainGuard(2),
+  },
+  fukuro: {
+    name: '袋詰めヘルプ', cost: 1, type: 'serve', rarity: 'common', lv: 1,
+    text: '前から2人に接客2',
+    play: (g) => g.front(2).forEach(c => g.serve(c, 2)),
+  },
+  shinkokyu: {
+    name: '深呼吸', cost: 1, type: 'support', rarity: 'common', lv: 2, exhaust: true,
+    text: 'メンタル+5\n(1回使うと消える)',
+    play: (g) => g.gainMental(5),
+  },
+  tenchou: {
+    name: '店長を呼ぶ', cost: 2, type: 'serve', rarity: 'common', lv: 2,
+    text: '接客8',
+    play: (g, t) => g.serve(t, 8),
+  },
+  makanai: {
+    name: 'まかないパン', cost: 1, type: 'support', rarity: 'common', lv: 1, exhaust: true,
+    text: '体力+3\n(1回使うと消える)',
+    play: (g) => g.healHp(3),
+  },
+  ouen: {
+    name: 'レジ応援', cost: 2, type: 'serve', rarity: 'common', lv: 3,
+    text: '並んでいる全員に接客2',
+    play: (g) => g.waiting().forEach(c => g.serve(c, 2)),
+  },
+  sumimasen: {
+    name: '申し訳ございません', cost: 1, type: 'guard', rarity: 'common', lv: 1,
+    text: 'ガード+4',
+    play: (g) => g.gainGuard(4),
+  },
+
+  // ===== ひなた（元気な女子大生・アグロ） =====
+  egao: { char: 'hinata',
+    name: '笑顔であいさつ', cost: 1, type: 'serve', rarity: 'basic',
+    text: '接客3',
+    play: (g, t) => g.serve(t, 3),
+  },
+  speed: { char: 'hinata',
+    name: 'スピード袋詰め', cost: 1, type: 'serve', rarity: 'basic',
+    text: '接客2\n次に使う接客カード+2',
+    play: (g, t) => { g.serve(t, 2); g.player.nextBonus += 2; },
+  },
+  chotto: { char: 'hinata',
+    name: 'ちょっと待ってくださいね', cost: 1, type: 'guard', rarity: 'basic',
+    text: 'お客さんの文句を\n1回ふせぐ',
+    play: (g) => g.addShield(1),
+  },
+  genkismile: { char: 'hinata',
+    name: '元気いっぱいスマイル', cost: 2, type: 'serve', rarity: 'basic',
+    text: '前から3人に接客2',
+    play: (g) => g.front(3).forEach(c => g.serve(c, 2)),
+  },
+  genki: { char: 'hinata',
+    name: '元気100%', cost: 2, type: 'serve', rarity: 'common', lv: 1,
+    text: '接客7',
+    play: (g, t) => g.serve(t, 7),
+  },
+  norinori: { char: 'hinata',
+    name: 'ノリノリ接客', cost: 1, type: 'serve', rarity: 'common', lv: 1,
+    text: '接客1＋このターンに\n使ったカードの枚数',
+    play: (g, t) => g.serve(t, 1 + g.playedThisTurn),
+  },
+  ikioi: { char: 'hinata',
+    name: '勢いあまって', cost: 1, type: 'serve', rarity: 'common', lv: 2,
+    text: '接客5\n余った分は次のお客さんへ',
+    play: (g, t) => g.serve(t, 5, true),
+  },
+  dash: { char: 'hinata',
+    name: 'ダッシュで袋詰め', cost: 1, type: 'serve', rarity: 'common', lv: 1,
+    text: '前のお客さんから\n接客2を3回',
+    play: (g) => { for (let i = 0; i < 3; i++) g.serve(g.front(1)[0], 2); },
+  },
+  aisou: { char: 'hinata',
+    name: '愛想ふりまき', cost: 1, type: 'serve', rarity: 'common', lv: 2,
+    text: '並んでいる全員に接客1\nガード+1',
+    play: (g) => { g.waiting().forEach(c => g.serve(c, 1)); g.gainGuard(1); },
+  },
+  zenryoku: { char: 'hinata',
+    name: '全力スマイル', cost: 1, type: 'power', rarity: 'rare', lv: 3,
+    text: 'このシフト中ずっと\nカードの接客+1',
+    play: (g) => { g.player.powers.plus = (g.player.powers.plus || 0) + 1; },
+  },
+  enedori: { char: 'hinata',
+    name: 'エナドリ一気', cost: 1, type: 'support', rarity: 'rare', lv: 2, exhaust: true,
+    text: 'メンタル+6\nカードを2枚引く\n(1回使うと消える)',
+    play: (g) => { g.gainMental(6); g.draw(2); },
+  },
+  tatsujin: { char: 'hinata',
+    name: 'レジ打ちの達人', cost: 2, type: 'power', rarity: 'rare', lv: 4,
+    text: 'このシフト中ずっと\n毎ターン最初の接客カード+4',
+    play: (g) => { g.player.powers.firstPlus = (g.player.powers.firstPlus || 0) + 4; },
+  },
+  maxsmile: { char: 'hinata',
+    name: 'MAXスマイル', cost: 3, type: 'serve', rarity: 'rare', lv: 4,
+    text: '接客14',
+    play: (g, t) => g.serve(t, 14),
+  },
+  jouren: { char: 'hinata',
+    name: '常連さんの味方', cost: 1, type: 'serve', rarity: 'common', lv: 3,
+    text: '接客3\nいいお客さんなら\nさらにメンタル+3',
+    play: (g, t) => { const c = t || g.front(1)[0]; const ii = c && c.id === 'ii'; g.serve(c, 3); if (ii) g.gainMental(3); },
+  },
+  kotsu: { char: 'hinata',
+    name: 'クレーム対応のコツ', cost: 2, type: 'serve', rarity: 'common', lv: 5,
+    text: '接客5\nクレーマーなら接客10',
+    play: (g, t) => { const c = t || g.front(1)[0]; g.serve(c, c && (c.id === 'claimer' || c.id === 'boss') ? 10 : 5); },
+  },
+};
+
+// ----- スキルカード（キャラ固有の必殺技） -----
+// デッキには入らず、いつでも使える。1ターンに1回まで
+const SKILL_CARDS = {
+  kanban: {
+    name: '看板娘スマイル', cost: 3, type: 'skill', rarity: 'skill',
+    text: '並んでいる全員に\n接客(このターン使った\nカードの枚数)\n1ターンに1回',
+    play: (g) => { const n = g.playedThisTurn; g.waiting().forEach(c => g.serve(c, n)); },
+  },
+};
+
+// ----- キャラクター（全員レジ店員） -----
+const CHARS = {
+  hinata: {
+    name: 'ひなた', emoji: '👩‍🎓', role: '元気な女子大生バイト',
+    hp: 10, mental: 20,
+    desc: '愛想をふりまいて、安いカードで次々さばくアグロ型！',
+    skillCard: 'kanban',
+    deck: ['egao', 'egao', 'egao', 'egao', 'speed', 'speed', 'speed', 'chotto', 'chotto', 'genkismile'],
+  },
+  char2: { locked: true, name: '？？？', emoji: '❔', role: '準備中', desc: 'まだ準備中…' },
+  char3: { locked: true, name: '？？？', emoji: '❔', role: '準備中', desc: 'まだ準備中…' },
+};
+
+// ----- お客さん -----
+// need: 会計に必要な接客量（手間）
+// left: 会計できずにターンが終わったときに削られるもの / done: 会計できたときのごほうび
+const CUSTOMERS = {
+  futsuu:  { name: '普通のお客さん',     emoji: '🧑', need: 4, left: { hp: 1 },            say: 'まだかな…' },
+  ii:      { name: 'いいお客さん',       emoji: '😊', need: 3, done: { mental: 3 },        say: 'また来ますね〜', doneSay: 'いつもありがとう！' },
+  isogi:   { name: '急いでるお客さん',   emoji: '🏃', need: 3, left: { hp: 2 },            say: '急いでるんだけど！' },
+  tairyou: { name: '大量買いのお客さん', emoji: '🛒', need: 8, left: { hp: 2 },            say: 'カゴ3つあるんで' },
+  sekenbanashi: { name: '世間話好き',    emoji: '🗣️', need: 6, left: { mental: 4 },        say: 'でね、うちの孫がね…' },
+  claimer: { name: 'クレーマー',         emoji: '😠', need: 10, left: { hp: 2, mental: 4 }, say: '責任者を出しなさい！' },
+  boss:    { name: '伝説のクレーマー',   emoji: '👹', need: 28, left: { hp: 5, mental: 8 }, say: '本社に電話するわよ！！', boss: true },
+};
+
+// ----- 1シフトの流れ（8ターン） -----
+// rest: 休憩ターン / pool: このターンに来やすいお客さん（数字が大きいほど来やすい）
+const SHIFT = [
+  { count: 4, pool: { futsuu: 5, ii: 3, isogi: 1 } },
+  { count: 5, pool: { futsuu: 5, ii: 2, isogi: 2, sekenbanashi: 1 } },
+  { count: 5, pool: { futsuu: 4, ii: 2, isogi: 2, tairyou: 1, sekenbanashi: 1, claimer: 1 } },
+  { rest: true },
+  { count: 5, pool: { futsuu: 3, ii: 2, isogi: 2, tairyou: 2, sekenbanashi: 2, claimer: 1 } },
+  { count: 5, pool: { futsuu: 3, ii: 2, isogi: 2, tairyou: 2, sekenbanashi: 2, claimer: 2 } },
+  { count: 6, pool: { futsuu: 3, ii: 2, isogi: 3, tairyou: 2, sekenbanashi: 2, claimer: 2 } },
+  { count: 4, pool: { futsuu: 3, ii: 2, isogi: 2, claimer: 1 }, boss: 'boss' },
+];
+
+const MENTAL_REGEN = 5; // 毎ターン終了時に回復するメンタル
+const HAND_SIZE = 5;    // 毎ターン引くカードの枚数
+
+// ----- 休憩ターン -----
+// 入ると体力 baseHp 回復＋デッキ整理（任意）。そのあと行動を1つ選ぶ
+const REST = {
+  baseHp: 2,
+  actions: {
+    meal:  { icon: '🍙', name: '食事', desc: '体力+3・メンタル+5', hp: 3, mental: 5 },
+    chat:  { icon: '💬', name: '雑談', desc: 'カードを1枚もらえる', card: true },
+    phone: { icon: '📱', name: 'スマホ', desc: 'メンタル+12', mental: 12 },
+  },
+};
+
+// ----- モード -----
+const MODES = {
+  single: { name: '単発シフト', days: 1, desc: '1日だけのシフト。気軽に1回遊ぶ' },
+  week:   { name: '1週間シフト', days: 5, desc: '月〜金の5日連続。給料でカードを買ってデッキを育てる' },
+};
+const DAY_NAMES = ['月', '火', '水', '木', '金'];
+// 日がたつほどお客さんの手間が増える（1日目=1.0）
+const DAY_NEED_SCALE = [1.0, 1.15, 1.3, 1.45, 1.6];
+
+// ----- 本日の評価と給料 -----
+const WAGE = {
+  base: 3000,        // 基本給
+  perServe: 100,     // お会計1人あたり
+  perClaimer: 300,   // クレーマーをお会計できたら
+  boss: 1000,        // 伝説のクレーマーをお会計できたら
+  rankBonus: { S: 2000, A: 1000, B: 500, C: 0, D: 0 },
+};
+// お会計率（%）でランクが決まる。S は伝説のクレーマーのお会計も必要
+const RANKS = [
+  { rank: 'S', rate: 90, needBoss: true, comment: '伝説の店員！店長も感動！' },
+  { rank: 'A', rate: 80, comment: 'すばらしい接客でした' },
+  { rank: 'B', rate: 65, comment: 'いい感じ！' },
+  { rank: 'C', rate: 50, comment: 'まあまあかな' },
+  { rank: 'D', rate: 0,  comment: '明日はがんばろう…' },
+];
+
+// ----- ショップ（1週間モードのシフトの間） -----
+const SHOP = {
+  count: 5,
+  price: { common: 2000, rare: 4000 },
+  removePrice: 1500,
+};
+
+// ----- バイトレベル（ブラウザに保存される） -----
+// 経験値 = お会計人数 + ランクボーナス。上がるとカードが解放される
+const LEVEL_XP = [0, 30, 80, 150, 250, 400, 600];
+const RANK_XP = { S: 30, A: 20, B: 10, C: 5, D: 0 };
