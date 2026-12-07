@@ -511,3 +511,5 @@ h1.gold { color: #d49a00; text-shadow: 0 2px 0 #fff3b0, 0 4px 0 #a87400; }
 .hintpop b { display: block; font-size: 11px; color: #a07a10; }
 .hintpop small { display: block; text-align: right; font-size: 10px; color: #a08f7a; }
 @keyframes hintIn { from { opacity: 0; transform: translate(-50%, -8px); } }
+.restgift { background: #fff8d6; border-radius: 10px; padding: 6px 10px; display: inline-block; }
+.restgift small { display: block; font-size: 11px; color: #8a6d3b; }
