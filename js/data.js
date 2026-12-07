@@ -386,6 +386,13 @@ const SHOP = {
 // ----- バイトレベル（ブラウザに保存される） -----
 // 経験値 = お会計人数 + ランクボーナス。上がるとカードが解放される
 const LEVEL_XP = [0, 30, 80, 150, 250, 400, 600];
+// バイトレベルが上がるほどお客さんが手ごわくなる（そのぶん給料も増える）
+const LV_DIFF = {
+  need: 0.04,          // 1レベルごとに手間+4%
+  claimWeight: 0.15,   // 1レベルごとにクレーマー系の出やすさ+15%
+  extraEvery: 4,       // 4レベルごとに後半ターン（5〜7）のお客さん+1
+  wage: 0.1,           // 1レベルごとに給料+10%
+};
 const RANK_XP = { S: 30, A: 20, B: 10, C: 5, D: 0 };
 
 // ----- トイレ休憩 -----
@@ -490,3 +497,58 @@ const BRING_CREAM_MENTAL = 5;
 
 // イライラはカードを何枚使うごとにたまるか
 const IRR_EVERY = 2;
+
+// ----- 店員の部屋の家具（タイトルの「お店」で買う。買うとそのキャラがずっと強くなる） -----
+// fx: maxHp / maxMental / skillCost / firstPlus / restHp / cautionPlus / regen / redraw / toiletCd
+// pos: 部屋の絵の中の置き場所（%）
+const FURNITURE = {
+  hinata: {
+    wall: '#ffe1ec', floor: '#f6cfa0',
+    items: {
+      h_chair:  { icon: '🪑', name: 'ゲーミングチェア', desc: 'メンタル最大+2', fx: { maxMental: 2 }, price: 3000, pos: [18, 58] },
+      h_plush:  { icon: '🧸', name: 'おっきいぬいぐるみ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 3500, pos: [78, 62] },
+      h_mirror: { icon: '🪞', name: '姿見', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 5000, pos: [50, 40] },
+      h_poster: { icon: '🖼️', name: '推しのポスター', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 6000, pos: [30, 18] },
+    },
+  },
+  oomoto: {
+    wall: '#efe6d2', floor: '#c9a77c',
+    items: {
+      o_nuka:    { icon: '🏺', name: 'ぬか床', desc: '休憩の体力回復+1', fx: { restHp: 1 }, price: 2500, pos: [80, 64] },
+      o_glasses: { icon: '👓', name: '老眼鏡', desc: '「注意する」の成功率+20%', fx: { cautionPlus: 0.2 }, price: 3000, pos: [52, 44] },
+      o_massage: { icon: '💺', name: 'マッサージチェア', desc: '体力最大+1', fx: { maxHp: 1 }, price: 3500, pos: [20, 58] },
+      o_kyusu:   { icon: '🍵', name: '急須セット', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 5000, pos: [66, 30] },
+    },
+  },
+  iwataya: {
+    wall: '#dfe7f2', floor: '#a9b4c2',
+    items: {
+      i_game:   { icon: '🎮', name: 'ゲーム機', desc: 'メンタル最大+2', fx: { maxMental: 2 }, price: 3000, pos: [50, 62] },
+      i_bike:   { icon: '🚲', name: '自転車', desc: 'トイレの待ち時間-1ターン', fx: { toiletCd: 1 }, price: 3500, pos: [82, 56] },
+      i_dumb:   { icon: '🏋️', name: '筋トレ器具', desc: '体力最大+2', fx: { maxHp: 2 }, price: 4500, pos: [18, 60] },
+      i_phones: { icon: '🎧', name: 'いいヘッドホン', desc: '引き直しがお客さん1人につき+1回', fx: { redraw: 1 }, price: 5000, pos: [38, 26] },
+    },
+  },
+};
+// 持ち込みアイテムのうち、最初から使えるもの。残りはお店で解禁
+const BRING_START = ['suitou', 'cream', 'memo2'];
+const BRING_PRICE = { fue: 4000, omamori: 6000 };
+
+// ----- 店員アイテムの付け替え候補（お店で買って、部屋で付け替える） -----
+const CHARM_ALT = {
+  hinata: [
+    { id: 'shushu', icon: '🎀', name: 'お気に入りのシュシュ', desc: '毎ターン開始時にガード+1', price: 4000, lv: 3 },
+    { id: 'lip',    icon: '💄', name: '色つきリップ', desc: 'いいお客さんからのメンタル回復+2', price: 5000, lv: 5 },
+  ],
+  oomoto: [
+    { id: 'ame',     icon: '🍬', name: '飴ちゃん', desc: 'クレーマーをお会計するとメンタル+3', price: 4000, lv: 3 },
+    { id: 'kakeibo', icon: '📔', name: '家計簿', desc: 'シフトの給料+15%', price: 5000, lv: 5 },
+  ],
+  iwataya: [
+    { id: 'cap',    icon: '🧢', name: 'まぶかなキャップ', desc: '毎ターン、キレたお客さんを1回だけ防ぐ', price: 4000, lv: 3 },
+    { id: 'enedori', icon: '🥫', name: 'エナドリ', desc: 'ターン終了時のメンタル回復+2。でも体力最大-1', price: 5000, lv: 5 },
+  ],
+};
+// 家具・持ち込みアイテムの解禁バイトレベル
+const FURN_LV = { h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 1, o_glasses: 1, o_massage: 2, o_kyusu: 4, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
+const BRING_LV = { fue: 2, omamori: 4 };

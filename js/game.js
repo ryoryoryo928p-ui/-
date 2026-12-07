@@ -21,13 +21,88 @@ const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 // ===== セーブ（バイトレベル） =====
 const SAVE_KEY = 'reji-mae-save-v1';
 const Save = {
-  data: { xp: 0, plays: 0, best: null },
+  data: { xp: 0, plays: 0, best: null, coins: 0, furn: [], bring: [], charms: [], charmSel: {} },
   load() {
     try { Object.assign(this.data, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* 読めなければ初期値 */ }
+  },
+  // 古いセーブや欠けた項目を補う
+  fix() {
+    const d = this.data;
+    if (typeof d.coins !== 'number') d.coins = 0;
+    for (const k of ['furn', 'bring', 'charms']) if (!Array.isArray(d[k])) d[k] = [];
+    if (!d.charmSel || typeof d.charmSel !== 'object') d.charmSel = {};
+    return d;
   },
   store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { /* 保存できない環境 */ } },
 };
 Save.load();
+Save.fix();
+// 家具の効果をまとめる
+function furnFx(charId) {
+  Save.fix();
+  const out = { maxHp: 0, maxMental: 0, skillCost: 0, firstPlus: 0, restHp: 0, cautionPlus: 0, regen: 0, redraw: 0, toiletCd: 0 };
+  const room = FURNITURE[charId];
+  if (!room) return out;
+  for (const [id, f] of Object.entries(room.items)) {
+    if (!Save.data.furn.includes(id)) continue;
+    for (const [k, v] of Object.entries(f.fx)) out[k] += v;
+  }
+  return out;
+}
+const bringUnlocked = () => { Save.fix(); return [...BRING_START, ...Save.data.bring.filter(id => BRING[id])]; };
+function findFurn(id) {
+  for (const [cid, room] of Object.entries(FURNITURE)) if (room.items[id]) return { charId: cid, ...room.items[id] };
+  return null;
+}
+// タイトルのお店で買う（お金は永続の所持金）
+function buyFurn(id) {
+  const f = findFurn(id);
+  if (!f || Save.data.furn.includes(id)) return;
+  if (curLevel() < (FURN_LV[id] || 1)) return;
+  if (Save.data.coins < f.price) { toast('お金が足りない…'); return; }
+  Save.data.coins -= f.price;
+  Save.data.furn.push(id);
+  Save.store();
+  Sound.play('buy');
+  const room = FURNITURE[f.charId];
+  if (Object.keys(room.items).every(k => Save.data.furn.includes(k))) FX.banner('🎉 部屋完成！', `${CHARS[f.charId].name}の部屋がそろった`);
+  render();
+}
+function buyBring(id) {
+  if (bringUnlocked().includes(id) || !BRING_PRICE[id]) return;
+  if (curLevel() < (BRING_LV[id] || 1)) return;
+  if (Save.data.coins < BRING_PRICE[id]) { toast('お金が足りない…'); return; }
+  Save.data.coins -= BRING_PRICE[id];
+  Save.data.bring.push(id);
+  Save.store();
+  Sound.play('buy');
+  render();
+}
+// いま付けている店員アイテム
+function charmDef(charId) {
+  Save.fix();
+  const sel = Save.data.charmSel[charId];
+  const alt = (CHARM_ALT[charId] || []).find(c => c.id === sel && Save.data.charms.includes(c.id));
+  return alt || CHARS[charId].charm;
+}
+function buyCharm(id) {
+  const all = Object.values(CHARM_ALT).flat();
+  const c = all.find(x => x.id === id);
+  if (!c || Save.data.charms.includes(id)) return;
+  if (curLevel() < c.lv) return;
+  if (Save.data.coins < c.price) { toast('お金が足りない…'); return; }
+  Save.data.coins -= c.price;
+  Save.data.charms.push(id);
+  Save.store();
+  Sound.play('buy');
+  render();
+}
+function equipCharm(charId, id) {
+  Save.data.charmSel[charId] = id;
+  Save.store();
+  Sound.play('tap');
+  render();
+}
 function levelOf(xp) {
   let lv = 1;
   LEVEL_XP.forEach((need, i) => { if (xp >= need) lv = i + 1; });
@@ -76,7 +151,11 @@ const G = {
     const c = CHARS[this.charId];
     this.player = { hp: c.hp, maxHp: c.hp, mental: c.mental, maxMental: c.mental, guard: 0, shield: 0, nextBonus: 0, powers: {} };
     // 持ち込みアイテムをランダムで1つ
-    this.bring = pick(Object.keys(BRING));
+    const ff = furnFx(this.charId);
+    this.ff = ff;
+    this.player.maxHp += ff.maxHp - (charmDef(this.charId).id === 'enedori' ? 1 : 0); this.player.hp = this.player.maxHp;
+    this.player.maxMental += ff.maxMental; this.player.mental = this.player.maxMental;
+    this.bring = pick(bringUnlocked());
     this.bringUsed = false;
     if (this.bring === 'cream') { this.player.maxMental += BRING_CREAM_MENTAL; this.player.mental = this.player.maxMental; }
     this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
@@ -113,6 +192,8 @@ const G = {
     this.challenge = null;
     this.event = null;
     p.shield = 0;
+    if (this.charm() === 'shushu') p.guard += 1;
+    if (this.charm() === 'cap') p.shield += 1;
     p.nextBonus = 0;
     this.skillUsed = false;
     this.cautionUsed = false;
@@ -120,9 +201,13 @@ const G = {
     this.playedThisTurn = 0;
     // お客さんがレジに並ぶ
     const ids = [];
-    for (let i = 0; i < t.count; i++) ids.push(weighted(t.pool));
+    const lv = curLevel();
+    const pool = {};
+    for (const [id, w] of Object.entries(t.pool)) pool[id] = CUSTOMERS[id].kind === 'claim' ? w * (1 + LV_DIFF.claimWeight * (lv - 1)) : w;
+    const count = t.count + (!t.boss && this.turnIdx >= 4 ? Math.floor((lv - 1) / LV_DIFF.extraEvery) : 0);
+    for (let i = 0; i < count; i++) ids.push(weighted(pool));
     if (t.boss) ids.push(t.boss);
-    const scale = (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE;
+    const scale = (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * (1 + LV_DIFF.need * (lv - 1));
     this.queue = ids.map((id, i) => {
       const need = Math.round(CUSTOMERS[id].need * scale);
       return { key: i, id, need, rest: need, done: false };
@@ -181,13 +266,15 @@ const G = {
   moreOptions(n) { this.extraOffer = (this.extraOffer || 0) + n; },
   // 今の選択肢を全部捨てて引き直す（アイテム）
   // 引き直し：お客さん1人につき1回、コストなしで今の3択を入れ替える
+  redrawMax() { return 1 + ((this.ff && this.ff.redraw) || 0); },
   canRedraw() {
     const c = this.front(1)[0];
-    return !!c && !c.redrawn && this.hand.length > 0 && !this.busy;
+    return !!c && (c.redrawn || 0) < this.redrawMax() && this.hand.length > 0 && !this.busy;
   },
   redraw() {
     if (!this.canRedraw()) return;
-    this.front(1)[0].redrawn = true;
+    const c = this.front(1)[0];
+    c.redrawn = (c.redrawn || 0) + 1;
     Sound.play('shuffle');
     this.rerollOffer();
     render();
@@ -234,6 +321,11 @@ const G = {
       shake('player');
       Sound.play('hurt');
     }
+  },
+
+  skillCost() {
+    const d = SKILL_CARDS[CHARS[this.charId].skillCard];
+    return Math.max(0, d.cost - ((this.ff && this.ff.skillCost) || 0));
   },
 
   tapCard(i) {
@@ -304,7 +396,7 @@ const G = {
     const rate = ch.costRate || 1;
     return {
       hp: Math.floor(CAUTION.hp * rate), mental: Math.ceil(CAUTION.mental * rate),
-      success: ch.success !== undefined ? ch.success : CAUTION.success, penalty: ch.ratePenalty || 0,
+      success: Math.min(1, (ch.success !== undefined ? ch.success : CAUTION.success) + ((this.ff && this.ff.cautionPlus) || 0)), penalty: ch.ratePenalty || 0,
     };
   },
   cautionTarget() {
@@ -340,10 +432,11 @@ const G = {
   },
 
   // ---------- トイレ休憩 ----------
-  toiletReady() { return this.turnIdx - this.lastToilet >= TOILET.cooldown; },
+  toiletCd() { return Math.max(1, TOILET.cooldown - ((this.ff && this.ff.toiletCd) || 0)); },
+  toiletReady() { return this.turnIdx - this.lastToilet >= this.toiletCd(); },
   goToilet() {
     if (this.busy) return;
-    if (!this.toiletReady()) { toast(`トイレはターン${this.lastToilet + TOILET.cooldown + 1}から行けるよ`); return; }
+    if (!this.toiletReady()) { toast(`トイレはターン${this.lastToilet + this.toiletCd() + 1}から行けるよ`); return; }
     this.lastToilet = this.turnIdx;
     this.addLog('ちょっとトイレへ…ふぅ、すっきり！');
     FX.bubble('player', 'ちょっと失礼します！', 'happy');
@@ -379,9 +472,9 @@ const G = {
     if (this.busy) return;
     if (this.skillUsed) { toast('このターンはもう使った！'); return; }
     const d = SKILL_CARDS[CHARS[this.charId].skillCard];
-    if (!this.canPay(d.cost)) { toast('メンタルも体力も足りない…'); return; }
+    if (!this.canPay(this.skillCost())) { toast('メンタルも体力も足りない…'); return; }
     if (d.canUse && !d.canUse(this)) { toast('今は使えない（クレーマーがいない）'); return; }
-    this.pay(d.cost);
+    this.pay(this.skillCost());
     this.skillUsed = true;
     this.busy = true;
     render();
@@ -404,7 +497,7 @@ const G = {
     if (isServe && CHARS[this.charId].servePlus && d.type === 'serve') this.cardBonus += CHARS[this.charId].servePlus;
     if (isServe && !this.firstServeDone) {
       this.firstServeDone = true;
-      this.cardBonus += p.powers.firstPlus || 0;
+      this.cardBonus += (p.powers.firstPlus || 0) + ((this.ff && this.ff.firstPlus) || 0);
     }
     d.play(this, this.currentTarget());
     if (isServe && pending) p.nextBonus -= pending;
@@ -474,7 +567,7 @@ const G = {
     Sound.play('guard');
     render();
   },
-  charm() { const c = CHARS[this.charId] && CHARS[this.charId].charm; return c ? c.id : null; },
+  charm() { const c = this.charId && charmDef(this.charId); return c ? c.id : null; },
   tickIrritation(claimOnly = false) {
     const p = this.player;
     const isClaimer = c => ['claim', 'boss'].includes(CUSTOMERS[c.id].kind);
@@ -551,6 +644,7 @@ const G = {
     this.stats.served++;
     const def = CUSTOMERS[c.id];
     if (def.kind === 'claim') this.stats.claimers++;
+    if (['claim', 'boss'].includes(def.kind) && this.charm() === 'ame') { this.gainMental(3); this.addLog('🍬 飴ちゃんあげたら機嫌なおった（メンタル+3）'); }
     if (c.id === 'boss') this.stats.boss = true;
     if (def.done && def.done.money) {
       this.stats.bonus += def.done.money;
@@ -558,7 +652,7 @@ const G = {
       FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
     } else if (def.done && def.done.mental) {
       // 岩田舎は愛想がないので回復が半分
-      const m = CHARS[this.charId].iiHalf ? Math.ceil(def.done.mental / 2) : def.done.mental;
+      const m = (CHARS[this.charId].iiHalf ? Math.ceil(def.done.mental / 2) : def.done.mental) + (this.charm() === 'lip' ? 2 : 0);
       this.gainMental(m);
       if (def.done.next) this.player.nextBonus += def.done.next;
       this.addLog(`${def.name}「${def.doneSay}」 メンタル+${m}${def.done.next ? `・次の接客+${def.done.next}` : ''}`);
@@ -641,8 +735,9 @@ const G = {
       }
     }
     // ターン終了時にメンタル回復
-    p.mental = Math.min(p.maxMental, p.mental + MENTAL_REGEN);
-    floatText('player', `+${MENTAL_REGEN}💗`, 'mental');
+    const regen = MENTAL_REGEN + ((this.ff && this.ff.regen) || 0) + (this.charm() === 'enedori' ? 2 : 0);
+    p.mental = Math.min(p.maxMental, p.mental + regen);
+    floatText('player', `+${regen}💗`, 'mental');
     render();
     await wait(500);
     if (this.turnIdx >= SHIFT.length - 1) { this.endShift(false); return; }
@@ -677,8 +772,18 @@ const G = {
     if (st.boss) lines.push(['伝説のクレーマー撃退', WAGE.boss]);
     if (st.bonus) lines.push(['イベントボーナス', st.bonus]);
     if (WAGE.rankBonus[rank]) lines.push([`ランク${rank}ボーナス`, WAGE.rankBonus[rank]]);
+    if (this.charm() === 'kakeibo') {
+      const sub = lines.reduce((s, [, v]) => s + v, 0);
+      lines.push(['📔 家計簿でやりくり', Math.round(sub * 0.15)]);
+    }
+    const lvNow = curLevel();
+    if (lvNow > 1) {
+      const sub = lines.reduce((s, [, v]) => s + v, 0);
+      lines.push([`バイトレベル${lvNow}手当`, Math.round(sub * LV_DIFF.wage * (lvNow - 1))]);
+    }
     const wage = lines.reduce((s, [, v]) => s + v, 0);
     this.money += wage;
+    Save.data.coins = (Save.data.coins || 0) + wage;   // 所持金はずっと貯まる
     // 経験値
     const beforeLv = curLevel();
     const xp = st.served + RANK_XP[rank];
@@ -805,7 +910,7 @@ const G = {
   enterRest() {
     const p = this.player;
     const before = p.hp;
-    p.hp = Math.min(p.maxHp, p.hp + REST.baseHp + (this.bring === 'suitou' ? BRING_SUITOU_HP : 0));
+    p.hp = Math.min(p.maxHp, p.hp + REST.baseHp + (this.bring === 'suitou' ? BRING_SUITOU_HP : 0) + ((this.ff && this.ff.restHp) || 0));
     this.restInfo = { healed: p.hp - before, removed: null };
     this.screen = 'rest';
     render();
@@ -864,10 +969,11 @@ function toast(msg) {
 const DEST_LABEL = { stay: '↩ 使っても残る', deck: '🔁 山札に戻る', gone: '✖ 使うと消える' };
 const TYPE_NAME = { serve: '接客', guard: '守り', support: 'サポート', power: '心得', skill: 'スキルカード' };
 
-function cardHTML(id, attrs = '', extraCls = '', hpPay = 0) {
+function cardHTML(id, attrs = '', extraCls = '', hpPay = 0, costOverride = null) {
   const d = CARDS[id] || SKILL_CARDS[id];
+  const cost = costOverride !== null ? costOverride : d.cost;
   return `<div class="card ${d.type} ${d.rarity} ${extraCls}" ${attrs}>
-    <div class="cost">${d.cost}</div>
+    <div class="cost ${cost < d.cost ? 'down' : ''}">${cost}</div>
     ${hpPay ? `<div class="hptag">💪-${hpPay}</div>` : ''}
     <div class="cname">${esc(d.name)}</div>
     <div class="ctype">${TYPE_NAME[d.type]}</div>
@@ -999,23 +1105,130 @@ function renderScreen() {
   if (s === 'title') {
     root.innerHTML = `
       <div class="screen title">
+        <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${(Save.data.coins || 0).toLocaleString()}円</span><span class="tlv">⭐ バイトLv${curLevel()}</span></div>
         <div class="logo">🛒</div>
         <h1>接客無双</h1>
         <p class="sub">スーパーのレジ店員ローグライク・カードゲーム</p>
+        <div class="titlebtns">
+          <button class="modebtn go" onclick="G.screen='modes'; render()"><b>🏃 出勤する</b></button>
+          <button class="modebtn room" onclick="G.roomChar = G.roomChar || 'hinata'; G.screen='room'; render()"><b>🏠 部屋</b></button>
+          <button class="modebtn store" onclick="G.screen='store'; render()"><b>🏪 お店</b></button>
+        </div>
+        <button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button>
+      </div>`;
+    return;
+  }
+
+  if (s === 'modes') {
+    root.innerHTML = `
+      <div class="screen title">
+        <h2>🏃 出勤する</h2>
+        ${levelBox()}
+        <p class="hint">バイトレベルが上がるほど、お客さんが手ごわくなって給料も増える</p>
+        <div class="modes">${Object.entries(MODES).map(([k, m]) => `
+          <button class="modebtn" onclick="G.chooseMode('${k}')"><b>${m.name}</b><small>${m.desc}</small></button>`).join('')}
+        </div>
+        <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button>
+      </div>`;
+    return;
+  }
+
+  if (s === 'howto') {
+    root.innerHTML = `
+      <div class="screen title">
+        <h2>❓ あそびかた</h2>
         <div class="rules">
           <p>レジに次々並ぶお客さんを、カードで<b>接客</b>してお会計しよう！</p>
           <p>🃏 毎回<b>3枚の選択肢</b>から1枚選んで使う。使うと次の3枚が出てくる<br>
-             💗 カードは<b>メンタル</b>を払って使う（ターン終了時に回復）<br>
+             💗 カードは<b>メンタル</b>を払って使う（ターン終了時に回復。足りない分は体力で払う）<br>
              🧾 お客さんの<b>手間</b>を0にするとお会計完了<br>
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる</p>
-          <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！シフトが終わると評価と給料が出るよ。</p>
+          <p>1シフトは8ターン。4ターン目は休憩。ターンを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！</p>
+          <p>💴 給料は<b>所持金</b>として貯まる。🏪お店で家具や店員アイテムを買って、🏠部屋に置くと店員が強くなるよ。</p>
         </div>
-        ${levelBox()}
-        <div class="modes">${Object.entries(MODES).map(([k, m]) => `
-          <button class="modebtn" onclick="G.chooseMode('${k}')"><b>${m.name}</b><small>${m.desc}</small></button>`).join('')}
+        <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button>
+      </div>`;
+    return;
+  }
+
+  if (s === 'room') {
+    const cid = G.roomChar || 'hinata';
+    const room = FURNITURE[cid];
+    const ch = CHARS[cid];
+    const ids = Object.keys(room.items);
+    const owned = ids.filter(k => Save.data.furn.includes(k));
+    const complete = owned.length === ids.length;
+    const tabs = Object.entries(CHARS).filter(([, c]) => !c.locked).map(([k, c]) =>
+      `<button class="rtab ${k === cid ? 'on' : ''}" onclick="G.roomChar='${k}'; render()">${charIcon(c, 'rticon')}${esc(c.name)}</button>`).join('');
+    const pieces = ids.map(k => {
+      const f = room.items[k];
+      const has = Save.data.furn.includes(k);
+      return `<div class="fpiece ${has ? '' : 'ghost'}" style="left:${f.pos[0]}%;top:${f.pos[1]}%">${has ? f.icon : '？'}</div>`;
+    }).join('');
+    const list = ids.map(k => {
+      const f = room.items[k];
+      const has = Save.data.furn.includes(k);
+      return `<div class="fitem ${has ? 'owned' : ''}"><span class="ficon">${f.icon}</span><div><b>${esc(f.name)}</b><small>${esc(f.desc)}</small></div>
+        <span class="fstate">${has ? '✅ 設置済み' : '🏪 お店で買える'}</span></div>`;
+    }).join('');
+    const charms = [ch.charm, ...(CHARM_ALT[cid] || []).filter(c => Save.data.charms.includes(c.id))];
+    const sel = charmDef(cid).id;
+    const charmList = charms.map(c => `<button class="charmpick ${c.id === sel ? 'on' : ''}" onclick="equipCharm('${cid}', '${c.id}')">
+      <span class="ficon">${c.icon}</span><div><b>${esc(c.name)}</b><small>${esc(c.desc)}</small></div>${c.id === sel ? '<span class="fstate">装備中</span>' : ''}</button>`).join('');
+    root.innerHTML = `
+      <div class="screen title roomscreen">
+        <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${(Save.data.coins || 0).toLocaleString()}円</span></div>
+        <h2>🏠 店員の部屋</h2>
+        <div class="rtabs">${tabs}</div>
+        <div class="roombox ${complete ? 'complete' : ''}" style="--wall:${room.wall};--floor:${room.floor}">
+          ${pieces}
+          <div class="rchar">${charIcon(ch, 'rcicon')}</div>
+          ${complete ? '<div class="rdone">🎉 部屋完成！</div>' : `<div class="rcount">家具 ${owned.length}/${ids.length}</div>`}
         </div>
+        <h3>家具</h3>
+        <div class="flist">${list}</div>
+        <h3>店員アイテム（タップで付け替え）</h3>
+        <div class="flist">${charmList}</div>
+        ${charms.length === 1 ? '<p class="hint">ほかの店員アイテムはお店で買えるよ</p>' : ''}
+        <div class="rowbtns"><button class="btn" onclick="G.screen='store'; render()">🏪 お店へ</button>
+        <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
+      </div>`;
+    return;
+  }
+
+  if (s === 'store') {
+    const lv = curLevel();
+    const coins = Save.data.coins || 0;
+    const row = (icon, name, desc, price, owned, needLv, onclick) => {
+      const locked = lv < needLv;
+      const btn = owned ? '<span class="fstate">✅ 購入済み</span>'
+        : locked ? `<span class="fstate lock">🔒 Lv${needLv}で解禁</span>`
+        : `<button class="btn small buybtn" ${coins < price ? 'disabled' : ''} onclick="${onclick}">${price.toLocaleString()}円</button>`;
+      return `<div class="fitem ${owned ? 'owned' : ''} ${locked ? 'locked' : ''}"><span class="ficon">${locked ? '❔' : icon}</span>
+        <div><b>${locked ? '？？？' : esc(name)}</b><small>${locked ? 'バイトレベルを上げると買えるようになる' : esc(desc)}</small></div>${btn}</div>`;
+    };
+    const furn = Object.entries(FURNITURE).map(([cid, room]) => `
+      <h4>${charIcon(CHARS[cid], 'rticon')} ${esc(CHARS[cid].name)}の部屋</h4>
+      ${Object.entries(room.items).map(([k, f]) => row(f.icon, f.name, f.desc, f.price, Save.data.furn.includes(k), FURN_LV[k] || 1, `buyFurn('${k}')`)).join('')}`).join('');
+    const charms = Object.entries(CHARM_ALT).map(([cid, list]) => list.map(c =>
+      row(c.icon, `${c.name}（${CHARS[cid].name}）`, c.desc, c.price, Save.data.charms.includes(c.id), c.lv, `buyCharm('${c.id}')`)).join('')).join('');
+    const brings = Object.keys(BRING_PRICE).map(id => row(BRING[id].icon, BRING[id].name, BRING[id].desc, BRING_PRICE[id], bringUnlocked().includes(id), BRING_LV[id] || 1, `buyBring('${id}')`)).join('');
+    root.innerHTML = `
+      <div class="screen title storescreen">
+        <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${coins.toLocaleString()}円</span><span class="tlv">⭐ バイトLv${lv}</span></div>
+        <h2>🏪 お店</h2>
+        <p class="hint">シフトの給料で買える。バイトレベルが上がると品ぞろえが増えるよ</p>
+        <h3>🛋️ 家具（部屋に置くとずっと強くなる）</h3>
+        <div class="flist">${furn}</div>
+        <h3>🎒 店員アイテム（部屋で付け替え）</h3>
+        <div class="flist">${charms}</div>
+        <h3>🎁 持ち込みアイテムの解禁</h3>
+        <p class="hint">解禁すると、シフト開始時のランダム持ち込みに出るようになる</p>
+        <div class="flist">${brings}</div>
+        <div class="rowbtns"><button class="btn" onclick="G.roomChar = G.roomChar || 'hinata'; G.screen='room'; render()">🏠 部屋へ</button>
+        <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
       </div>`;
     return;
   }
@@ -1033,14 +1246,14 @@ function renderScreen() {
           <div class="cstat">💪 体力 ${c.hp} ・ 💗 メンタル ${c.mental}</div></div></div>
         <p>${esc(c.desc)}</p>
         ${c.passive ? `<p class="passive">⭐ ${esc(c.passive)}</p>` : ''}
-        ${c.charm ? `<p class="passive charmline">${c.charm.icon} 店員アイテム「${esc(c.charm.name)}」：${esc(c.charm.desc)}</p>` : ''}
+        ${(() => { const cm = charmDef(id); return cm ? `<p class="passive charmline">${cm.icon} 店員アイテム「${esc(cm.name)}」：${esc(cm.desc)}</p>` : ''; })()}
         <div class="choices left">${cardHTML(c.skillCard, '', 'mini')}${sig}</div>
       </div>`;
     }).join('');
     root.innerHTML = `<div class="screen chars">
       <h2>今日シフトに入るのは？</h2>
       ${list}
-      <button class="btn ghost" onclick="G.toTitle()">もどる</button>
+      <button class="btn ghost" onclick="G.screen='modes'; render()">もどる</button>
     </div>`;
     return;
   }
@@ -1083,7 +1296,7 @@ function renderScreen() {
     G.enterAnim = false;
     const ch = CHARS[G.charId];
     const sk = SKILL_CARDS[ch.skillCard];
-    const skillCls = G.skillUsed ? 'used' : (!G.canPay(sk.cost) || (sk.canUse && !sk.canUse(G))) ? 'unplayable' : '';
+    const skillCls = G.skillUsed ? 'used' : (!G.canPay(G.skillCost()) || (sk.canUse && !sk.canUse(G))) ? 'unplayable' : '';
     root.innerHTML = `${topbar()}<div class="screen turn">
       ${shiftTrack()}
       <div class="queue">${queue}</div>
@@ -1097,7 +1310,7 @@ function renderScreen() {
         <div class="pside">
           <div class="pguard">🛡️ ${p.guard}</div>
           ${G.bring ? `<div class="pw charm" onclick="G.addLog('${BRING[G.bring].icon} ${esc(BRING[G.bring].name)}：${esc(BRING[G.bring].desc)}${G.bringUsed ? '（使用済み）' : ''}'); render()">${BRING[G.bring].icon}${esc(BRING[G.bring].name)}${G.bringUsed ? '✓' : ''}</div>` : ''}
-          ${ch.charm ? `<div class="pw charm" title="${esc(ch.charm.desc)}" onclick="G.addLog('${ch.charm.icon} ${esc(ch.charm.name)}：${esc(ch.charm.desc)}'); render()">${ch.charm.icon}${esc(ch.charm.name)}</div>` : ''}
+          ${(() => { const cm = charmDef(G.charId); return cm ? `<div class="pw charm" title="${esc(cm.desc)}" onclick="G.addLog('${cm.icon} ${esc(cm.name)}：${esc(cm.desc)}'); render()">${cm.icon}${esc(cm.name)}</div>` : ''; })()}
           ${p.shield ? `<div class="pw">✋ふせぐ×${p.shield}</div>` : ''}
           ${p.powers.plus ? `<div class="pw">✨接客+${p.powers.plus}</div>` : ''}
           ${p.nextBonus ? `<div class="pw nori">次の接客+${p.nextBonus}</div>` : ''}
@@ -1110,12 +1323,12 @@ function renderScreen() {
       ${frontBand(next)}
       <div class="hand">${hand}</div>
       ${G.event && !G.eventHidden ? eventModal() : ''}
-      <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(sk.cost) : 0)}</div>
+      <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(G.skillCost()) : 0, G.skillCost())}</div>
       <div class="sidebtns">
         ${G.cautionTarget() && !G.cautionUsed ? (() => { const ci = G.cautionInfo(); return `<button class="btn caution" onclick="G.caution()" ${G.busy ? 'disabled' : ''}>🗣️ 注意する<small>${ci.hp ? `💪-${ci.hp} ` : ''}💗-${ci.mental}${ci.success < 1 ? `・成功${Math.round(ci.success * 100)}%` : ''}</small></button>`; })() : ''}
-        ${G.front(1)[0] ? `<button class="btn redraw" onclick="G.redraw()" ${G.canRedraw() ? '' : 'disabled'}>🔄 引き直し<small>${G.front(1)[0].redrawn ? 'このお客さんには使った' : 'お客さん1人に1回'}</small></button>` : ''}
+        ${G.front(1)[0] ? `<button class="btn redraw" onclick="G.redraw()" ${G.canRedraw() ? '' : 'disabled'}>🔄 引き直し<small>${(G.front(1)[0].redrawn || 0) >= G.redrawMax() ? 'このお客さんには使った' : G.redrawMax() > 1 ? `のこり${G.redrawMax() - (G.front(1)[0].redrawn || 0)}回` : 'お客さん1人に1回'}</small></button>` : ''}
         ${G.bring === 'fue' && !G.bringUsed ? `<button class="btn fue" onclick="G.useFue()" ${G.busy ? 'disabled' : ''}>📯 笛<small>イライラ全員0</small></button>` : ''}
-        <button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.toiletReady() ? `💗+${TOILET.mental}` : `ターン${G.lastToilet + TOILET.cooldown + 1}から`}</small></button>
+        <button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.toiletReady() ? `💗+${TOILET.mental}` : `ターン${G.lastToilet + G.toiletCd() + 1}から`}</small></button>
         <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ターン終了</button>
       </div></div>
     </div>`;
@@ -1168,6 +1381,7 @@ function renderScreen() {
       ${r.bossReward ? `<div class="levelup">🎁 ごほうびのレアカード${G.mode === 'week' ? '（デッキに入った）' : ''}<div class="choices">${cardHTML(r.bossReward, '', 'mini')}</div></div>` : ''}
       <div class="score">お会計：<b>${G.stats.served}</b> / ${G.stats.came} 人（${r.rate}%）</div>
       <div class="wage">${lines}<div class="wl total"><span>本日の給料</span><span>${r.wage.toLocaleString()}円</span></div></div>
+      <p class="coinline">💴 所持金 ${(Save.data.coins || 0).toLocaleString()}円 <small>（タイトルのお店で使える）</small></p>
       <p>バイト経験値 +${r.xp}</p>
       ${levelBox()}
       ${lvUp}
