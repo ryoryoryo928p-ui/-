@@ -817,6 +817,8 @@ const G = {
     if (!Save.data.best || RANK_ORDER.indexOf(rank) < RANK_ORDER.indexOf(Save.data.best)) Save.data.best = rank;
     Save.store();
     const afterLv = curLevel();
+    Object.values(CHARS).filter(c => c.unlockLv && c.unlockLv > beforeLv && c.unlockLv <= afterLv)
+      .forEach(c => wait(900).then(() => FX.banner(`🎉 ${c.name}が加入！`, '部屋が増えたよ')));
     const unlocked = Object.keys(CARDS).filter(k => {
       const d = CARDS[k];
       return (d.lv || 1) > beforeLv && (d.lv || 1) <= afterLv && (!d.char || d.char === this.charId);
@@ -1179,14 +1181,15 @@ function renderScreen() {
   }
 
   if (s === 'room') {
-    const cid = G.roomChar || 'hinata';
+    const cid = G.roomChar && !charLocked(CHARS[G.roomChar]) ? G.roomChar : 'hinata';
     const room = FURNITURE[cid];
     const ch = CHARS[cid];
     const ids = Object.keys(room.items);
     const owned = ids.filter(k => Save.data.furn.includes(k));
     const complete = owned.length === ids.length;
-    const tabs = Object.entries(CHARS).filter(([, c]) => !charLocked(c)).map(([k, c]) =>
-      `<button class="rtab ${k === cid ? 'on' : ''}" onclick="G.roomChar='${k}'; render()">${charIcon(c, 'rticon')}${esc(c.name)}</button>`).join('');
+    const tabs = Object.entries(CHARS).map(([k, c]) => charLocked(c)
+      ? `<button class="rtab lockedtab" disabled>🔒 Lv${c.unlockLv}</button>`
+      : `<button class="rtab ${k === cid ? 'on' : ''}" onclick="G.roomChar='${k}'; render()">${charIcon(c, 'rticon')}${esc(c.name)}</button>`).join('');
     const pieces = ids.map(k => {
       const f = room.items[k];
       const has = Save.data.furn.includes(k);
@@ -1234,10 +1237,10 @@ function renderScreen() {
       return `<div class="fitem ${owned ? 'owned' : ''} ${locked ? 'locked' : ''}"><span class="ficon">${locked ? '❔' : icon}</span>
         <div><b>${locked ? '？？？' : esc(name)}</b><small>${locked ? 'バイトレベルを上げると買えるようになる' : esc(desc)}</small></div>${btn}</div>`;
     };
-    const furn = Object.entries(FURNITURE).map(([cid, room]) => `
+    const furn = Object.entries(FURNITURE).filter(([cid]) => !charLocked(CHARS[cid])).map(([cid, room]) => `
       <h4>${charIcon(CHARS[cid], 'rticon')} ${esc(CHARS[cid].name)}の部屋</h4>
       ${Object.entries(room.items).map(([k, f]) => row(f.icon, f.name, f.desc, f.price, Save.data.furn.includes(k), FURN_LV[k] || 1, `buyFurn('${k}')`)).join('')}`).join('');
-    const charms = Object.entries(CHARM_ALT).map(([cid, list]) => list.map(c =>
+    const charms = Object.entries(CHARM_ALT).filter(([cid]) => !charLocked(CHARS[cid])).map(([cid, list]) => list.map(c =>
       row(c.icon, `${c.name}（${CHARS[cid].name}）`, c.desc, c.price, Save.data.charms.includes(c.id), c.lv, `buyCharm('${c.id}')`)).join('')).join('');
     const brings = Object.keys(BRING_PRICE).map(id => row(BRING[id].icon, BRING[id].name, BRING[id].desc, BRING_PRICE[id], bringUnlocked().includes(id), BRING_LV[id] || 1, `buyBring('${id}')`)).join('');
     root.innerHTML = `
@@ -1394,7 +1397,9 @@ function renderScreen() {
   if (s === 'result') {
     const r = G.result;
     const lines = r.lines.map(([k, v]) => `<div class="wl"><span>${esc(k)}</span><span>${v.toLocaleString()}円</span></div>`).join('');
-    const lvUp = r.afterLv > r.beforeLv ? `<div class="levelup">🎊 バイトレベルが ${r.afterLv} に上がった！
+    const joined = Object.values(CHARS).filter(c => c.unlockLv && c.unlockLv > r.beforeLv && c.unlockLv <= r.afterLv);
+    const joinHtml = joined.map(c => `<div class="joined">${charIcon(c, 'jicon')}<div><b>🎉 新しい店員「${esc(c.name)}」が加入！</b><small>🏠 ${esc(c.name)}の部屋が増えたよ。お店に家具も並んだ</small></div></div>`).join('');
+    const lvUp = r.afterLv > r.beforeLv ? `${joinHtml}<div class="levelup">🎊 バイトレベルが ${r.afterLv} に上がった！
       ${r.unlocked.length ? `<div class="hint">新しく出るようになったカード</div><div class="choices">${r.unlocked.map(id => cardHTML(id, '', 'mini')).join('')}</div>` : ''}</div>` : '';
     const days = MODES[G.mode].days;
     const nextLabel = r.weekOver ? (days > 1 ? '1週間のまとめへ' : 'タイトルへ') : 'ショップへ';
