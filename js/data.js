@@ -142,7 +142,7 @@ const SKILL_CARDS = {
 // ----- キャラクター（全員レジ店員） -----
 const CHARS = {
   hinata: {
-    name: 'ひなた', emoji: '👩‍🎓', role: '元気な女子大生バイト',
+    name: 'ひなた', emoji: '🙋‍♀️', icon: 'img/hinata.svg', role: '元気な女子大生バイト',
     hp: 10, mental: 20,
     desc: '愛想をふりまいて、安いカードで次々さばくアグロ型！',
     skillCard: 'kanban',
@@ -162,6 +162,7 @@ const CUSTOMERS = {
   tairyou: { name: '大量買いのお客さん', emoji: '🛒', need: 8, left: { hp: 2 },            say: 'カゴ3つあるんで' },
   sekenbanashi: { name: '世間話好き',    emoji: '🗣️', need: 6, left: { mental: 4 },        say: 'でね、うちの孫がね…' },
   claimer: { name: 'クレーマー',         emoji: '😠', need: 10, left: { hp: 2, mental: 4 }, say: '責任者を出しなさい！' },
+  fugou:   { name: '謎の大富豪',         emoji: '🎩', need: 12, done: { money: 2000 },     say: 'また今度にしよう', doneSay: 'うむ、よい接客だった', special: true },
   boss:    { name: '伝説のクレーマー',   emoji: '👹', need: 28, left: { hp: 5, mental: 8 }, say: '本社に電話するわよ！！', boss: true },
 };
 
@@ -229,3 +230,68 @@ const SHOP = {
 // 経験値 = お会計人数 + ランクボーナス。上がるとカードが解放される
 const LEVEL_XP = [0, 30, 80, 150, 250, 400, 600];
 const RANK_XP = { S: 30, A: 20, B: 10, C: 5, D: 0 };
+
+// ----- トイレ休憩 -----
+// プレイ中いつでも行ける。一度行ったら次は2ターン後から
+const TOILET = { mental: 3, cooldown: 2 };
+
+// ----- アイテム（使い切り。持てるのは ITEM_SLOTS 個まで） -----
+// ターン報酬でたまにもらえる。1週間モードならショップでも買える
+const ITEM_SLOTS = 3;
+const ITEM_DROP_CHANCE = 0.3; // ターン報酬でもらえる確率
+const ITEMS = {
+  coffee:  { name: '缶コーヒー',   icon: '☕', price: 800,  text: 'メンタル+6',              use: (g) => g.gainMental(6) },
+  candy:   { name: 'のど飴',       icon: '🍬', price: 600,  text: 'ガード+3',                use: (g) => g.gainGuard(3) },
+  drink:   { name: '栄養ドリンク', icon: '🧃', price: 1200, text: '体力+2',                  use: (g) => g.healHp(2) },
+  coupon:  { name: '割引クーポン', icon: '🎟️', price: 1000, text: '接客中のお客さんの手間-4', use: (g) => g.serve(g.currentTarget(), 4) },
+  memo:    { name: '接客メモ',     icon: '📝', price: 800,  text: 'カードを2枚引く',         use: (g) => g.draw(2) },
+  kairo:   { name: 'カイロ',       icon: '🧤', price: 1000, text: 'お客さんの文句を1回ふせぐ', use: (g) => g.addShield(1) },
+};
+
+// ----- 接客イベント -----
+// ターンのはじめに、たまに固有のお客さんが来て選択肢が出る
+const EVENT_CHANCE = 0.35;      // 1ターンで起きる確率（1ターン目とボスのターンは起きない）
+const EVENT_MAX_PER_SHIFT = 2;  // 1シフトで起きる最大回数
+const EVENTS = {
+  maigo: {
+    emoji: '🧒', name: '迷子の子ども', text: '「ママがいないの…」レジの前で子どもが泣いている。',
+    choices: [
+      { label: '一緒にママを探す', desc: 'メンタル-3。見つかったらお礼にアイテムをもらえる',
+        run: (g) => { g.loseMental(3); g.giveRandomItem(); } },
+      { label: '店内放送をかける', desc: '放送のあいだ列が止まる（並んでいる全員の手間+1）',
+        run: (g) => g.waiting().forEach(c => { c.need++; c.rest++; }) },
+    ],
+  },
+  fugou: {
+    emoji: '🎩', name: '謎の大富豪', text: '「ここからここまで、全部いただこう」カートが3台…！',
+    choices: [
+      { label: 'がんばってレジを打つ', desc: '大富豪が列に並ぶ。お会計できたら給料+2,000円',
+        run: (g) => g.addCustomer('fugou') },
+      { label: '隣のレジへご案内', desc: '何も起きない', run: () => {} },
+    ],
+  },
+  shishoku: {
+    emoji: '👵', name: '試食販売のおばちゃん', text: '「あんた疲れた顔してるねぇ、これ食べな」',
+    choices: [
+      { label: 'ありがたくもらう', desc: '体力+2', run: (g) => g.healHp(2) },
+      { label: '仕事中なので遠慮する', desc: 'えらい！メンタル+4', run: (g) => g.gainMental(4) },
+    ],
+  },
+  geinoujin: {
+    emoji: '🕶️', name: 'お忍びの芸能人', text: 'サングラスの人…もしかして、あの有名人！？',
+    choices: [
+      { label: 'こっそりサインをもらう', desc: 'メンタル全回復。でも騒ぎになってお客さんが1人増える',
+        run: (g) => { g.gainMental(g.player.maxMental); g.addCustomer(weighted(SHIFT[g.turnIdx].pool)); } },
+      { label: '気づかないふりで接客', desc: 'プロ意識！このターン、カードの接客+1',
+        run: (g) => { g.turnBonus += 1; } },
+    ],
+  },
+  tenchou: {
+    emoji: '👔', name: '店長の抜き打ちチェック', text: '「今日の接客、ちょっと見させてもらうよ」',
+    choices: [
+      { label: 'いいところを見せる', desc: 'このターン全員お会計できたら給料+1,500円。できなかったらメンタル-4',
+        run: (g) => { g.challenge = { money: 1500, fail: 4 }; } },
+      { label: 'いつも通りやる', desc: '落ち着いていこう。ガード+2', run: (g) => g.gainGuard(2) },
+    ],
+  },
+};

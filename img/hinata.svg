@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="50" fill="#ffe9c7"/>
+  <!-- ポニーテール -->
+  <path d="M70 30 C88 32 90 55 80 68 C78 56 74 46 66 40 Z" fill="#7a4a2a"/>
+  <!-- からだ：白シャツ＋緑のエプロン -->
+  <path d="M18 100 C20 80 32 72 50 72 C68 72 80 80 82 100 Z" fill="#fff"/>
+  <path d="M30 100 L32 80 C38 77 44 76 50 76 C56 76 62 77 68 80 L70 100 Z" fill="#2f8f5b"/>
+  <path d="M38 76 L36 70 M62 76 L64 70" stroke="#2f8f5b" stroke-width="4" stroke-linecap="round"/>
+  <path d="M43 72 L50 80 L57 72" fill="none" stroke="#ddd" stroke-width="2"/>
+  <!-- 名札 -->
+  <rect x="54" y="84" width="13" height="7" rx="1.5" fill="#fff" stroke="#c9a46a" stroke-width="1"/>
+  <rect x="56" y="86.5" width="9" height="2" rx="1" fill="#e8573f"/>
+  <!-- 首と顔 -->
+  <rect x="45" y="62" width="10" height="11" rx="4" fill="#f6cfae"/>
+  <ellipse cx="50" cy="45" rx="20" ry="22" fill="#fbdcc0"/>
+  <!-- 髪 -->
+  <path d="M29 46 C26 24 40 16 52 17 C66 18 74 28 71 46 C69 36 64 30 56 28 C52 34 42 37 33 36 C31 39 30 42 29 46 Z" fill="#8a5632"/>
+  <!-- ヘアゴム -->
+  <circle cx="70" cy="32" r="3" fill="#e8573f"/>
+  <!-- 目（笑顔） -->
+  <path d="M38 46 Q42 42 46 46" fill="none" stroke="#3b2f2a" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M54 46 Q58 42 62 46" fill="none" stroke="#3b2f2a" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- ほっぺ -->
+  <ellipse cx="37" cy="53" rx="4" ry="2.5" fill="#ff9aa8" opacity=".7"/>
+  <ellipse cx="63" cy="53" rx="4" ry="2.5" fill="#ff9aa8" opacity=".7"/>
+  <!-- 口 -->
+  <path d="M43 55 Q50 63 57 55 Z" fill="#c4473a"/>
+  <path d="M45 56 Q50 58 55 56" fill="none" stroke="#fff" stroke-width="1.5"/>
+</svg>
