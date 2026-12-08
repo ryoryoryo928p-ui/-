@@ -1254,14 +1254,15 @@ const G = {
     if (!c || n <= 0) return;
     if (CUSTOMERS[c.id].noGossip) { floatText(`cust-${c.key}`, '😶……', 'guard'); return; }   // 無言の客：世間話が付かない
     const add = raw ? n : n + (this.player.powers.gossipPlus || 0) + (this.charm() === 'kairanban' ? 1 : 0);
-    c.gossip = (c.gossip || 0) + add;
-    floatText(`cust-${c.key}`, `💬+${add}`, 'guard');
+    const before = c.gossip || 0;
+    c.gossip = Math.min(GOSSIP_MAX, before + add);
+    floatText(`cust-${c.key}`, c.gossip > before ? `💬+${c.gossip - before}` : `💬上限${GOSSIP_MAX}`, 'guard');
   },
-  // カードを使うたびに、世間話の数の半分（切り上げ）だけ手間が減り、世間話は1減る（まろ決定）
+  // カードを使うたびに、世間話の数だけ手間が減り、世間話は1減る（上限5・まろ決定）
   gossipTick() {
     for (const c of this.waiting()) {
       if (!c.gossip || c.gossip <= 0 || c.done) continue;
-      const take = Math.min(c.rest, Math.ceil(c.gossip / 2));
+      const take = Math.min(c.rest, c.gossip);
       c.rest -= take;
       c.gossipTaken = (c.gossipTaken || 0) + take;   // 世間話で減った手間（この分は余りとして次へ流さない）
       c.gossip -= 1;
@@ -1519,7 +1520,7 @@ const G = {
     // ご近所手帳：残っていた世間話を次のお客さんへ
     if (c.gossip > 0 && this.charm() === 'gokinjo') {
       const nx = this.waiting().find(x => x !== c);
-      if (nx && !CUSTOMERS[nx.id].noGossip) { nx.gossip = (nx.gossip || 0) + c.gossip; floatText(`cust-${nx.key}`, `💬+${c.gossip}`, 'guard'); }
+      if (nx && !CUSTOMERS[nx.id].noGossip) { nx.gossip = Math.min(GOSSIP_MAX, (nx.gossip || 0) + c.gossip); floatText(`cust-${nx.key}`, `💬+${c.gossip}`, 'guard'); }
       c.gossip = 0;
     }
     if (!this.stats.byCust) this.stats.byCust = {};
@@ -3034,7 +3035,7 @@ function renderScreen() {
         body = `<div class="cemo">${hidden ? '👤' : def.emoji}</div><div class="minibar"><i style="width:${pct}%"></i></div>${restMini(c)}${irrGauge(c, true)}${c.gossip > 0 ? `<div class="gossip mini">💬${c.gossip}</div>` : ''}`;
       } else {
         body = `<div class="cemo">${def.emoji}</div><div class="cinfo"><div class="cn">${esc(def.name)}</div>
-          ${bar(c.rest, c.need, 'need')}${irrGauge(c)}${c.gossip > 0 ? `<div class="gossip">💬 世間話${c.gossip}<small>（カード1枚ごとに手間-${Math.ceil(c.gossip / 2)}）</small></div>` : ''}<div class="eff">${effectText(def, c)}</div></div>`;
+          ${bar(c.rest, c.need, 'need')}${irrGauge(c)}${c.gossip > 0 ? `<div class="gossip">💬 世間話${c.gossip}<small>（カード1枚ごとに手間-${c.gossip}）</small></div>` : ''}<div class="eff">${effectText(def, c)}</div></div>`;
       }
       return `<div class="cust ${cls} ${c.done ? 'done' : ''} ${isFront ? 'front' : 'small'}" id="cust-${c.key}" style="--i:${c.key}" ${c.done ? '' : `data-lp="cust:${c.key}:${hidden ? 1 : 0}" onclick="showInfo('cust:${c.key}:${hidden ? 1 : 0}')"`}>${isFront ? '<div class="nexttag">先頭</div>' : ''}${body}</div>`;
     };

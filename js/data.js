@@ -417,7 +417,7 @@ const CARDS = {
   },
 
   // ===== 近川さん（話好きのパートさん・世間話タイプ） =====
-  // 💬世間話：カードを使うたびに、そのお客さんの手間が世間話の数の半分（切り上げ）だけ減り、世間話は1減る
+  // 💬世間話：カードを使うたびに、そのお客さんの手間が世間話の数だけ減り、世間話は1減る
   saikin: { char: 'chikagawa',
     name: '「最近どう？」', cost: 1, type: 'serve', rarity: 'basic',
     text: '接客1\n世間話+2',
@@ -713,6 +713,8 @@ const CARDS = {
 };
 
 // 石町の必殺「なんとかなれ〜！」の効果（まろ決定：メンタルは全回復→+8、大成功率は石町の大成功率）
+// 💬世間話の上限（まろ決定：積み上げすぎて客が溶けるので）
+const GOSSIP_MAX = 5;
 const NANTOKA_MENTAL = 8;
 const nantokaCrit = (g) => { const dj = CHARS.ishimachi.dojiko, ff = g.ff || {}; return dj.crit + dj.super + (ff.crit || 0) + (g.player.powers.luck || 0) + (g.charm() === 'clover' ? 0.1 : 0); };
 const NANTOKA_FX = [
@@ -724,8 +726,8 @@ const NANTOKA_FX = [
 const SKILL_CARDS = {
   soieba: {
     name: 'そういえばね…', cost: 2, type: 'skill', rarity: 'skill',
-    text: '並んでいる全員に\n世間話+2\n1ステージに1回',
-    play: (g) => { g.addLog(`近川「${pick(['そういえばね、聞いた？', 'ここだけの話なんだけど…', 'あらやだ、知らないの？'])}」 列じゅうが世間話に巻きこまれた！`); g.waiting().forEach(c => g.gossip(c, 2 + g.skillUp(), false, true)); },
+    text: '並んでいる全員に\n世間話+3\n1ステージに1回',
+    play: (g) => { g.addLog(`近川「${pick(['そういえばね、聞いた？', 'ここだけの話なんだけど…', 'あらやだ、知らないの？'])}」 列じゅうが世間話に巻きこまれた！`); g.waiting().forEach(c => g.gossip(c, 3 + g.skillUp(), false, true)); },
   },
   ichida: {
     name: '伝説の一打', cost: 3, type: 'skill', rarity: 'skill',
@@ -900,10 +902,10 @@ Object.assign(SKILL_CARDS, {
   },
   soieba_x: {
     name: 'ここだけの話なんだけどね…', cost: 2, type: 'skill', rarity: 'skill', awake: true,
-    text: '並んでいる全員に\n世間話+2\n＋全員のイライラ-1\n1ステージに1回',
+    text: '並んでいる全員に\n世間話+3\n＋全員のイライラ-1\n1ステージに1回',
     play: (g) => {
       g.addLog('近川「ここだけの話なんだけどね…」 列じゅうが聞き入って、少し落ち着いた');
-      g.waiting().forEach(c => g.gossip(c, 2 + g.skillUp(), false, true));
+      g.waiting().forEach(c => g.gossip(c, 3 + g.skillUp(), false, true));
       g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); });
     },
   },
@@ -1022,7 +1024,7 @@ const CHARS = {
     hp: 10, mental: 22,
     unlockLv: 7,
     gossiper: true,
-    passive: '世間話：カードで💬世間話をためる。カードを使うたびに、世間話がたまっているお客さん全員の手間が世間話の数の半分（切り上げ）だけ減り、世間話は1減る（重ねるほど後からじわじわ効く）',
+    passive: '世間話：カードで💬世間話をためる。カードを使うたびに、世間話がたまっているお客さん全員の手間が世間話の数だけ減り、世間話は1減る（世間話は最大5。重ねるほど後からじわじわ効く）',
     desc: '話しはじめると止まらないパートさん。すぐには片づかないけど、気づけば列が終わっている毒タイプ！',
     skillCard: 'soieba',
     charm: { id: 'gokinjo', icon: '📒', name: 'ご近所手帳', desc: 'お会計したお客さんに残っていた世間話を、次のお客さんに引きつぐ' },
