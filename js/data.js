@@ -753,8 +753,8 @@ const SKILL_CARDS = {
   },
   kanban: {
     name: '看板娘スマイル', cost: 3, type: 'skill', rarity: 'skill',
-    text: '並んでいる全員に\n接客(このターン使った\nカードの枚数)\n1ターンに1回',
-    play: (g) => { const n = g.playedThisTurn + g.skillUp(); g.waiting().forEach(c => g.serve(c, n, false)); },
+    text: '並んでいる全員に\n接客(このターン使った\nカードの枚数×2)\n1ターンに1回',
+    play: (g) => { const n = g.playedThisTurn * 2 + g.skillUp(); g.waiting().forEach(c => g.serve(c, n, false)); },
   },
   kousoku: {
     name: '無言の高速レジ', cost: 1, type: 'skill', rarity: 'skill',
