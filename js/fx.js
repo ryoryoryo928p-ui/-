@@ -144,9 +144,22 @@ const FX = {
     if (!l) { l = document.createElement('div'); l.id = 'fx'; document.body.appendChild(l); }
     return l;
   },
+  // 演出の長さ（設定：ふつう / 短め / なし）
+  MODES: { normal: { label: 'ふつう', k: 0.8 }, short: { label: '短め', k: 0.45 }, off: { label: 'なし', k: 0 } },
+  mode() { const m = typeof Save !== 'undefined' && Save.data.fxMode; return this.MODES[m] ? m : 'normal'; },
+  k() { return this.MODES[this.mode()].k; },
+  toggleMode() {
+    const order = ['normal', 'short', 'off'];
+    Save.data.fxMode = order[(order.indexOf(this.mode()) + 1) % order.length];
+    Save.store();
+    toast(`演出：${this.MODES[this.mode()].label}`);
+    render();
+  },
   add(html, cls, ms) {
+    ms = Math.round(ms * this.k());
     const el = document.createElement('div');
     el.className = cls;
+    el.style.animationDuration = `${ms}ms`;
     el.innerHTML = html;
     this.layer().appendChild(el);
     setTimeout(() => el.remove(), ms);
@@ -155,7 +168,7 @@ const FX = {
 
   // 画面中央のバナー（ターン開始など）
   banner(title, sub = '') {
-    if (G.fast) return;
+    if (G.fast || !this.k()) return;
     this.add(`<div class="bn-title">${title}</div>${sub ? `<div class="bn-sub">${sub}</div>` : ''}`, 'fx-banner skippable', 950);
   },
 
@@ -163,7 +176,8 @@ const FX = {
   waiters: [],
   // ms たつか、タップで飛ばされたら進む
   hold(ms) {
-    if (G.fast) return Promise.resolve();
+    ms = Math.round(ms * this.k());
+    if (G.fast || !ms) return Promise.resolve();
     return new Promise(r => {
       const done = () => { clearTimeout(t); this.waiters = this.waiters.filter(w => w !== done); r(); };
       const t = setTimeout(done, ms);
@@ -181,6 +195,7 @@ const FX = {
   cutin(charEmoji, skillName) {
     if (G.fast) return;
     Sound.play('skill');
+    if (!this.k()) return;
     this.add(`<div class="ci-band"><span class="ci-emoji">${charEmoji}</span><span class="ci-name">${skillName}</span></div>
       <div class="ci-sparkles">${'<i></i>'.repeat(12)}</div>`, 'fx-cutin skippable', 750);
   },
@@ -189,6 +204,7 @@ const FX = {
   superFlash() {
     if (G.fast) return;
     Sound.play('skill');
+    if (!this.k()) return;
     this.add('<div class="sf-text">🌟 超大成功！！</div>', 'fx-super', 900);
   },
 
