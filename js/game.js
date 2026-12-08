@@ -1262,7 +1262,7 @@ const G = {
     if (CUSTOMERS[c.id].noGossip) { floatText(`cust-${c.key}`, '😶……', 'guard'); return; }   // 無言の客：世間話が付かない
     const add = raw ? n : n + (this.player.powers.gossipPlus || 0) + (this.charm() === 'kairanban' ? 1 : 0);
     const before = c.gossip || 0;
-    c.gossip = Math.min(this.gossipMax(), before + add);
+    c.gossip = Math.max(0, Math.min(this.gossipMax(), before + add));
     floatText(`cust-${c.key}`, c.gossip > before ? `💬+${c.gossip - before}` : `💬上限${this.gossipMax()}`, 'guard');
   },
   // 世間話の上限（口コミの女王で+2）
@@ -1270,11 +1270,11 @@ const G = {
   // カードを使うたびに、世間話の数だけ手間が減り、世間話は1減る（上限5・まろ決定）
   gossipTick() {
     for (const c of this.waiting()) {
-      if (!c.gossip || c.gossip <= 0 || c.done) continue;
-      const take = Math.min(c.rest, c.gossip);
+      if (!(c.gossip > 0) || c.done) { if (c.gossip < 0) c.gossip = 0; continue; }   // 世間話は0未満にしない
+      const take = Math.max(0, Math.min(c.rest, c.gossip));
       c.rest -= take;
       c.gossipTaken = (c.gossipTaken || 0) + take;   // 世間話で減った手間（この分は余りとして次へ流さない）
-      c.gossip -= 1;
+      c.gossip = Math.max(0, c.gossip - 1);
       if (take > 0) floatText(`cust-${c.key}`, `💬-${take}`, 'serve');
       if (c.rest <= 0) {
         this.finish(c);

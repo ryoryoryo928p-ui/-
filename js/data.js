@@ -742,8 +742,8 @@ const NANTOKA_FX = [
 const SKILL_CARDS = {
   soieba: {
     name: 'そういえばね…', cost: 2, type: 'skill', rarity: 'skill',
-    text: '並んでいる全員に\n世間話+3\n1ステージに1回',
-    play: (g) => { g.addLog(`近川「${pick(['そういえばね、聞いた？', 'ここだけの話なんだけど…', 'あらやだ、知らないの？'])}」 列じゅうが世間話に巻きこまれた！`); g.waiting().forEach(c => g.gossip(c, 3 + g.skillUp(), false, true)); },
+    text: '先頭3人に世間話+3\nそれ以外の全員に+1\n1ステージに1回',
+    play: (g) => { g.addLog(`近川「${pick(['そういえばね、聞いた？', 'ここだけの話なんだけど…', 'あらやだ、知らないの？'])}」 列じゅうが世間話に巻きこまれた！`); g.waiting().forEach((c, i) => g.gossip(c, i < 3 ? 3 + g.skillUp() : 1)); },
   },
   ichida: {
     name: '伝説の一打', cost: 3, type: 'skill', rarity: 'skill',
@@ -918,10 +918,10 @@ Object.assign(SKILL_CARDS, {
   },
   soieba_x: {
     name: 'ここだけの話なんだけどね…', cost: 2, type: 'skill', rarity: 'skill', awake: true,
-    text: '並んでいる全員に\n世間話+3\n＋全員のイライラ-1\n1ステージに1回',
+    text: '先頭3人に世間話+3\nそれ以外の全員に+1\n＋全員のイライラ-1\n1ステージに1回',
     play: (g) => {
       g.addLog('近川「ここだけの話なんだけどね…」 列じゅうが聞き入って、少し落ち着いた');
-      g.waiting().forEach(c => g.gossip(c, 3 + g.skillUp(), false, true));
+      g.waiting().forEach((c, i) => g.gossip(c, i < 3 ? 3 + g.skillUp() : 1));
       g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); });
     },
   },
