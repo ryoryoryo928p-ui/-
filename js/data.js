@@ -1937,10 +1937,14 @@ const DAILY = {
 const BOSS_BREAK = { hp: 3, mental: 3 };
 
 // ----- 💴 加入レベルが高いキャラほど、部屋の家具と店員アイテムが高い（まろ決定） -----
-// 最初の2人はそのまま、Lv50の横山がいちばん高い（×21）。持ち込み・みんなの小物はそのまま
+// Lv50の横山がいちばん高い（×21）。持ち込みは安いまま
+// 最初の2人（海枝・岩田舎）の家具も、序盤ですぐそろわないように石町と同じ×2.2（まろ決定。店員アイテムはそのまま）
 const charPriceMult = (cid) => 1 + ((CHARS[cid] && CHARS[cid].unlockLv) || 0) / 2.5;
+const FURN_MIN_LV = 3;
 (() => {
   const r = (n) => Math.round(n / 500) * 500;
-  for (const [cid, room] of Object.entries(FURNITURE)) for (const f of Object.values(room.items)) f.price = r(f.price * charPriceMult(cid));
+  for (const [cid, room] of Object.entries(FURNITURE)) for (const f of Object.values(room.items)) f.price = r(f.price * (1 + Math.max(FURN_MIN_LV, (CHARS[cid] && CHARS[cid].unlockLv) || 0) / 2.5));
+  // みんなの小物（全キャラ共通）は×2.5（まろ決定）
+  for (const f of Object.values(SHARED_FURN)) f.price = Math.round(f.price * 2.5 / 100) * 100;
   for (const [cid, list] of Object.entries(CHARM_ALT)) list.forEach(c => { c.price = r(c.price * charPriceMult(cid)); });
 })();
