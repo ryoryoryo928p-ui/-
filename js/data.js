@@ -979,7 +979,7 @@ const CHARS = {
     hp: 10, mental: 20,
     desc: '愛想をふりまいて、安いカードで次々さばくアグロ型！',
     skillCard: 'kanban',
-    charm: { id: 'oshi', icon: '🔑', name: '推しのキーホルダー', desc: 'カードを3枚使うたびにメンタル+1' },
+    charm: { id: 'oshi', icon: '🔑', name: '推しのキーホルダー', desc: 'カードを3枚使うたびにメンタル+2' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'speed', 'speed', 'speed', 'genkismile'],
   },
   oomoto: {

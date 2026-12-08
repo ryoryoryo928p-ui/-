@@ -1117,10 +1117,12 @@ const G = {
     // 岩田舎：専用カードを使うと次の選択肢+1
     const ch = CHARS[this.charId];
     if (card && ch.ownCardDraw && d.char === this.charId) this.moreOptions(ch.ownCardDraw);
-    // 海枝：推しのキーホルダー（3枚ごとにメンタル+1）
+    // 海枝：推しのキーホルダー（3枚ごとにメンタル+2・まろ決定）
     if (this.charm() === 'oshi' && this.playedThisTurn % 3 === 0 && p.mental < p.maxMental) {
-      p.mental = Math.min(p.maxMental, p.mental + 1);
-      floatText('player', '+1💗 推し！', 'heal');
+      const m = Math.min(2, p.maxMental - p.mental);
+      p.mental += m;
+      floatText('player', `+${m}💗 推し！`, 'heal');
+      this.histLog(`　🔑 推しのキーホルダー：3枚使った！ メンタル+${m} → 💗${p.mental}/${p.maxMental}`);
     }
     this.gossipTick();
     // 有線放送：カード4枚ごとに全員のイライラ-1
