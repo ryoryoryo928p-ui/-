@@ -38,6 +38,8 @@ const Save = {
     if (!d.charXp || typeof d.charXp !== 'object') d.charXp = {};
     // キャラLvの必要経験値が2倍になったので、古いセーブの経験値も2倍にしてレベルをそのままにする
     if (!d.cxv) { for (const k of Object.keys(d.charXp)) d.charXp[k] *= 2; d.cxv = 2; }
+    // 難易度の改名：前の Normal は Easy になった（新しい Normal はバイトLv5で解放）
+    if (!d.dfv) { if (d.diff === 'normal' || !d.diff) d.diff = 'easy'; d.dfv = 1; }
     if (!d.hints || typeof d.hints !== 'object') d.hints = {};
     if (!d.zukan || typeof d.zukan !== 'object') d.zukan = {};
     for (const k of ['cust', 'card', 'item']) if (!d.zukan[k] || typeof d.zukan[k] !== 'object') d.zukan[k] = {};
@@ -332,7 +334,7 @@ const curLevel = () => levelOf(Save.data.xp);
 const charXp = (id) => { Save.fix(); return Save.data.charXp[id] || 0; };
 const charLevelOf = (xp) => { let lv = 1; CHAR_LV_XP.forEach((need, i) => { if (xp >= need) lv = i + 1; }); return lv; };
 const charLv = (id) => charLevelOf(charXp(id));
-// 出勤時に選んでいる難易度（解放されていなければ Normal）
+// 出勤時に選んでいる難易度（解放されていなければ Easy）
 const selDiff = () => { const d = diffById(Save.data.diff); return curLevel() >= d.lv ? d : DIFFS[0]; };
 // いま使う必殺（キャラLv10で覚醒版）
 const skillIdOf = (id) => (charLv(id) >= 10 && SKILL_AWAKE[id]) ? SKILL_AWAKE[id] : CHARS[id].skillCard;
@@ -368,7 +370,7 @@ const G = {
     const d = dailySpec();
     this.mode = 'single';
     this.daily = d;
-    this.diffId = 'normal';
+    this.diffId = 'easy';
     this.chooseChar(d.char);
   },
   toTitle() { this.screen = 'title'; render(); },
@@ -735,7 +737,7 @@ const G = {
     render();
   },
   // 伝説のクレーマーを店長に任せる
-  // 今日の難易度（daily・研修は Normal）
+  // 今日の難易度（daily・研修は Easy）
   diff() { return diffById(this.diffId); },
   // 1週間シフトの最終日（金曜）
   isFriday() { const n = MODES[this.mode] ? MODES[this.mode].days : 1; return n > 1 && this.day === n - 1; },
@@ -760,7 +762,7 @@ const G = {
     return def.patience;
   },
   patOf(c) { return c.pat !== undefined ? c.pat : (CUSTOMERS[c.id].patience || 0); },
-  // キレた時のダメージ（ふつうのお客さんは難易度の数字、クレーマー・ボスは Normal との差だけ重く）
+  // キレた時のダメージ（ふつうのお客さんは難易度の数字、クレーマー・ボスは Easy との差だけ重く）
   snapOf(c) {
     const def = CUSTOMERS[c.id], df = this.diff(), base = DIFFS[0];
     const sn = (c.mood && c.mood.snap) || def.snap || {};
@@ -1255,11 +1257,11 @@ const G = {
     c.gossip = (c.gossip || 0) + add;
     floatText(`cust-${c.key}`, `💬+${add}`, 'guard');
   },
-  // カードを使うたびに、世間話の数だけ手間が減り、世間話は1減る
+  // カードを使うたびに、世間話の数の半分（切り上げ）だけ手間が減り、世間話は1減る（まろ決定）
   gossipTick() {
     for (const c of this.waiting()) {
       if (!c.gossip || c.gossip <= 0 || c.done) continue;
-      const take = Math.min(c.rest, c.gossip);
+      const take = Math.min(c.rest, Math.ceil(c.gossip / 2));
       c.rest -= take;
       c.gossipTaken = (c.gossipTaken || 0) + take;   // 世間話で減った手間（この分は余りとして次へ流さない）
       c.gossip -= 1;
@@ -2827,7 +2829,7 @@ function renderScreen() {
         <div class="rules">
           <p>レジに次々並ぶお客さんを、カードで<b>接客</b>してお会計しよう！</p>
           <p>📖 <b>ことば</b>：<b>シフト</b>＝出勤1回ぶん全体。<b>ステージ</b>＝お客さんの列1回ぶん（1シフトは8ステージ、Deathは10ステージで休憩は4・7ステージ目）。<b>ターン</b>＝お客さん1人ぶん（その人をさばき終わるまで）</p>
-          <p>🎚️ <b>難易度</b>：出勤するときに選ぶ。バイトレベルで上の難易度が解放される（Normal／Hard Lv10／Very Hard Lv20／Super Hard Lv30／Dangerous Lv40／Death Lv50）。ルールは同じで、手間・人数・クレーマー・ボスが強くなるかわりに給料と経験値が増える。Deathをクリアすると🌈LRアイテムを3つから1つもらえる</p>
+          <p>🎚️ <b>難易度</b>：出勤するときに選ぶ。バイトレベルで上の難易度が解放される（Easy／Normal Lv5／Hard Lv10／Very Hard Lv20／Super Hard Lv30／Dangerous Lv40／Death Lv50）。ルールは同じで、手間・人数・クレーマー・ボスが強くなるかわりに給料と経験値が増える。Deathをクリアすると🌈LRアイテムを3つから1つもらえる</p>
           <p>🃏 毎回<b>3枚の選択肢</b>から1枚選んで使う。使うと次の3枚が出てくる<br>
              💗 カード<b>左上のピンクの数字</b>は、使うのに必要な<b>メンタル</b>（ステージ終了時に回復）。<b>メンタルが足りない分は体力💪で払える</b>（カードに「💪-1」と出る。体力が0になる使い方はできない）<br>
              🔄 <b>引き直し</b>：お客さん1人につき1回、無料で3枚を入れかえられる<br>
@@ -3032,7 +3034,7 @@ function renderScreen() {
         body = `<div class="cemo">${hidden ? '👤' : def.emoji}</div><div class="minibar"><i style="width:${pct}%"></i></div>${restMini(c)}${irrGauge(c, true)}${c.gossip > 0 ? `<div class="gossip mini">💬${c.gossip}</div>` : ''}`;
       } else {
         body = `<div class="cemo">${def.emoji}</div><div class="cinfo"><div class="cn">${esc(def.name)}</div>
-          ${bar(c.rest, c.need, 'need')}${irrGauge(c)}${c.gossip > 0 ? `<div class="gossip">💬 世間話${c.gossip}<small>（カード1枚ごとに手間-${c.gossip}）</small></div>` : ''}<div class="eff">${effectText(def, c)}</div></div>`;
+          ${bar(c.rest, c.need, 'need')}${irrGauge(c)}${c.gossip > 0 ? `<div class="gossip">💬 世間話${c.gossip}<small>（カード1枚ごとに手間-${Math.ceil(c.gossip / 2)}）</small></div>` : ''}<div class="eff">${effectText(def, c)}</div></div>`;
       }
       return `<div class="cust ${cls} ${c.done ? 'done' : ''} ${isFront ? 'front' : 'small'}" id="cust-${c.key}" style="--i:${c.key}" ${c.done ? '' : `data-lp="cust:${c.key}:${hidden ? 1 : 0}" onclick="showInfo('cust:${c.key}:${hidden ? 1 : 0}')"`}>${isFront ? '<div class="nexttag">先頭</div>' : ''}${body}</div>`;
     };

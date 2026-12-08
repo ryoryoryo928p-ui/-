@@ -417,7 +417,7 @@ const CARDS = {
   },
 
   // ===== 近川さん（話好きのパートさん・世間話タイプ） =====
-  // 💬世間話：カードを使うたびに、そのお客さんの手間が世間話の数だけ減り、世間話は1減る
+  // 💬世間話：カードを使うたびに、そのお客さんの手間が世間話の数の半分（切り上げ）だけ減り、世間話は1減る
   saikin: { char: 'chikagawa',
     name: '「最近どう？」', cost: 1, type: 'serve', rarity: 'basic',
     text: '接客1\n世間話+2',
@@ -724,8 +724,8 @@ const NANTOKA_FX = [
 const SKILL_CARDS = {
   soieba: {
     name: 'そういえばね…', cost: 2, type: 'skill', rarity: 'skill',
-    text: '並んでいる全員に\n世間話+3\n1ステージに1回',
-    play: (g) => { g.addLog(`近川「${pick(['そういえばね、聞いた？', 'ここだけの話なんだけど…', 'あらやだ、知らないの？'])}」 列じゅうが世間話に巻きこまれた！`); g.waiting().forEach(c => g.gossip(c, 3 + g.skillUp(), false, true)); },
+    text: '並んでいる全員に\n世間話+2\n1ステージに1回',
+    play: (g) => { g.addLog(`近川「${pick(['そういえばね、聞いた？', 'ここだけの話なんだけど…', 'あらやだ、知らないの？'])}」 列じゅうが世間話に巻きこまれた！`); g.waiting().forEach(c => g.gossip(c, 2 + g.skillUp(), false, true)); },
   },
   ichida: {
     name: '伝説の一打', cost: 3, type: 'skill', rarity: 'skill',
@@ -900,10 +900,10 @@ Object.assign(SKILL_CARDS, {
   },
   soieba_x: {
     name: 'ここだけの話なんだけどね…', cost: 2, type: 'skill', rarity: 'skill', awake: true,
-    text: '並んでいる全員に\n世間話+3\n＋全員のイライラ-1\n1ステージに1回',
+    text: '並んでいる全員に\n世間話+2\n＋全員のイライラ-1\n1ステージに1回',
     play: (g) => {
       g.addLog('近川「ここだけの話なんだけどね…」 列じゅうが聞き入って、少し落ち着いた');
-      g.waiting().forEach(c => g.gossip(c, 3 + g.skillUp(), false, true));
+      g.waiting().forEach(c => g.gossip(c, 2 + g.skillUp(), false, true));
       g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); });
     },
   },
@@ -1022,7 +1022,7 @@ const CHARS = {
     hp: 10, mental: 22,
     unlockLv: 7,
     gossiper: true,
-    passive: '世間話：カードで💬世間話をためる。カードを使うたびに、世間話がたまっているお客さん全員の手間が世間話の数だけ減り、世間話は1減る（重ねるほど後からじわじわ効く）',
+    passive: '世間話：カードで💬世間話をためる。カードを使うたびに、世間話がたまっているお客さん全員の手間が世間話の数の半分（切り上げ）だけ減り、世間話は1減る（重ねるほど後からじわじわ効く）',
     desc: '話しはじめると止まらないパートさん。すぐには片づかないけど、気づけば列が終わっている毒タイプ！',
     skillCard: 'soieba',
     charm: { id: 'gokinjo', icon: '📒', name: 'ご近所手帳', desc: 'お会計したお客さんに残っていた世間話を、次のお客さんに引きつぐ' },
@@ -1296,11 +1296,12 @@ const TUTORIAL = {
 // ルールは変えず、数字と編成だけを変える
 // need: 手間の倍率 / total: 1シフトの総人数（ボス込み） / claim: クレーマーの出やすさ / midClaim: 後半ステージに最低これだけクレーマー
 // pat: ふつうのお客さんの我慢（キレるまで） [最小,最大] / claimPat: クレーマーの我慢を減らす量（1未満にはならない）
-// snap: ふつうのお客さんがキレた時のダメージ [体力,メンタル]（クレーマー・ボスは Normal との差だけ重くなる）
+// snap: ふつうのお客さんがキレた時のダメージ [体力,メンタル]（クレーマー・ボスは Easy との差だけ重くなる）
 // bossNeed: 最後のボスの手間 / phase2: ボスの二段階目 / mid: 下見ボスが来るステージ（0始まり） / stray: 通りすがりの伝説のクレーマー
 // pay: 給料・経験値の倍率 / bossLv: 出てくる最終ボスの種類（FINAL_BOSSES の lv がこれ以下）
 const DIFFS = [
-  { id: 'normal',    name: 'Normal',     lv: 1,  need: 1.0, total: [35, 35], claim: 0.7,  midClaim: {},                       pat: [4, 5], claimPat: 0, snap: [1, 3], bossNeed: 30, mid: [],     stray: false, pay: 1.0, bossLv: 1 },
+  { id: 'easy',      name: 'Easy',       lv: 1,  need: 1.0, total: [35, 35], claim: 0.7,  midClaim: {},                       pat: [4, 5], claimPat: 0, snap: [1, 3], bossNeed: 30, mid: [],     stray: false, pay: 1.0, bossLv: 1 },
+  { id: 'normal',    name: 'Normal',     lv: 5,  need: 1.1, total: [36, 37], claim: 0.78, midClaim: { 6: 1 },                 pat: [4, 4], claimPat: 0, snap: [1, 3], bossNeed: 32, mid: [],     stray: false, pay: 1.15, bossLv: 1 },
   { id: 'hard',      name: 'Hard',       lv: 10, need: 1.2, total: [38, 38], claim: 0.85, midClaim: { 5: 1, 6: 1 },           pat: [4, 4], claimPat: 0, snap: [1, 3], bossNeed: 35, mid: [],     stray: false, pay: 1.3, bossLv: 10 },
   { id: 'veryhard',  name: 'Very Hard',  lv: 20, need: 1.4, total: [42, 42], claim: 1.0,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 4], claimPat: 0, snap: [1, 4], bossNeed: 40, mid: [4],    stray: true,  pay: 1.6, bossLv: 20 },
   { id: 'superhard', name: 'Super Hard', lv: 30, need: 1.6, total: [46, 46], claim: 1.3,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 3], claimPat: 1, snap: [2, 4], bossNeed: 45, mid: [4],    stray: true,  pay: 2.0, bossLv: 30 },
