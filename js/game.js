@@ -267,7 +267,7 @@ const G = {
     if (dr && dr.noBring) this.bring = null;
     if (dr && dr.hpMinus) { this.player.maxHp = Math.max(1, this.player.maxHp - dr.hpMinus); this.player.hp = this.player.maxHp; }
     this.pendingItem = null;
-    this.pickLeft = 0; this.pendingPick = 0; this.doubleNext = 0;
+    this.pickLeft = 0; this.pendingPick = 0; this.doubleNext = 0; this.extraPick = false; this.studyPick = false;
     // カーナくん：覚えたボーナス
     this.learned = { good: 0, normal: 0, claim: 0 };
     if (charmDef(this.charId).id === 'tangocho') this.learned[pick(['good', 'normal', 'claim'])] = 1;
@@ -547,7 +547,12 @@ const G = {
     if (this.pickLeft > 0 && this.hand.length) {
       this.pickLeft--;
       this.hand = [...keep, ...this.hand];
+      this.extraPick = true;
+      // お勉強の「もう1枚」が使える札がなければ、メンタル+1で次へ
+      if (this.studyPick && !this.hand.some(h => CARDS[h.id] && this.canPay(this.cardCost(CARDS[h.id])))) { render(); this.skipPick(); return; }
     } else {
+      if (c.id !== 'benkyou') this.studyPick = false;
+      this.extraPick = false;
       this.pickLeft = 0;
       // 選ばなかったカードは全部捨て札へ。次の選択肢が出てくる
       this.discard.push(...this.hand);
@@ -1242,8 +1247,21 @@ const G = {
   },
 
   // ターン終了：残ったお客さんの行動
+  // 「もう1枚」を使わない（お勉強のときはメンタル+1）
+  skipPick() {
+    if (!this.extraPick) return;
+    this.extraPick = false;
+    this.pickLeft = 0;
+    if (this.studyPick) { this.studyPick = false; this.gainMental(1); this.addLog('📗 カーナ「ここは見て学びます」 メンタル+1'); }
+    this.discard.push(...this.hand);
+    this.hand = [];
+    if (this.screen === 'turn' && !this.busy) this.dealOffer();
+    render();
+  },
   async endTurn(skipConfirm = false) {
     if (this.busy && !skipConfirm) return;
+    if (this.extraPick && this.studyPick) { this.studyPick = false; this.extraPick = false; this.gainMental(1); }
+    this.extraPick = false;
     this.busy = true;
     this.discard.push(...this.hand);
     this.hand = [];
@@ -2393,6 +2411,7 @@ function renderScreen() {
           ${G.nextCostUp ? `<div class="pw stallpw">🍱次のカードのコスト+${G.nextCostUp}</div>` : ''}
           ${G.blackout ? `<div class="pw stallpw">🔦停電中</div>` : ''}
           ${G.pickLeft || G.pendingPick ? `<div class="pw nori">🛒もう1枚えらべる</div>` : ''}
+          ${G.extraPick && G.hand.length ? `<button class="btn small skippick" onclick="G.skipPick()" ${G.busy ? 'disabled' : ''}>もう1枚は使わない${G.studyPick ? '（💗+1）' : ''}</button>` : ''}
           ${G.doubleNext ? `<div class="pw nori">🔁次のカード2回発動</div>` : ''}
           ${G.stallActive ? `<div class="pw stallpw">🧔レジ停止中（次の接客が空振り）</div>` : ''}
         </div>
