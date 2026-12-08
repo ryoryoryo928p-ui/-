@@ -136,7 +136,7 @@ const CARDS = {
   },
   heiten: {
     name: '閉店前の追いこみ', cost: 2, type: 'serve', rarity: 'common', lv: 45,
-    text: '接客(このターン使った\nカードの枚数×2)',
+    text: '接客(このステージ使った\nカードの枚数×2)',
     play: (g, t) => g.serve(t, g.playedThisTurn * 2),
   },
   jukuren: {
@@ -153,12 +153,12 @@ const CARDS = {
   // ----- 共通レア（Lv5・10・15・20・30・40・50） -----
   ogori: {
     name: '店長のおごり', cost: 2, type: 'power', rarity: 'rare', lv: 5,
-    text: 'このシフト中ずっと\nターン終了時の\nメンタル回復+2',
+    text: 'このシフト中ずっと\nステージ終了時の\nメンタル回復+2',
     play: (g) => { g.player.powers.regen = (g.player.powers.regen || 0) + 2; },
   },
   nenmatsu: {
     name: '年末商戦モード', cost: 3, type: 'power', rarity: 'rare', lv: 10,
-    text: 'このシフト中ずっと\n毎ターン最初の\n手札+1枚',
+    text: 'このシフト中ずっと\n毎ステージ最初の\n手札+1枚',
     play: (g) => { g.player.powers.offer = (g.player.powers.offer || 0) + 1; },
   },
   kanshabi: {
@@ -173,7 +173,7 @@ const CARDS = {
   },
   kinmuhyou: {
     name: '完ぺきな勤務表', cost: 2, type: 'power', rarity: 'rare', lv: 20,
-    text: 'このシフト中ずっと\n毎ターン開始時\nガード+3',
+    text: 'このシフト中ずっと\n毎ステージ開始時\nガード+3',
     play: (g) => { g.player.powers.guardTurn = (g.player.powers.guardTurn || 0) + 3; },
   },
   fukutenchou: {
@@ -226,7 +226,7 @@ const CARDS = {
   },
   norinori: { char: 'hinata',
     name: 'ノリノリ接客', cost: 1, type: 'serve', rarity: 'common', lv: 1,
-    text: '接客1＋このターンに\n使ったカードの枚数',
+    text: '接客1＋このステージに\n使ったカードの枚数',
     play: (g, t) => g.serve(t, 1 + g.playedThisTurn),
   },
   ikioi: { char: 'hinata',
@@ -256,7 +256,7 @@ const CARDS = {
   },
   tatsujin: { char: 'hinata',
     name: 'レジ打ちの達人', cost: 2, type: 'power', rarity: 'rare', lv: 4,
-    text: 'このシフト中ずっと\n毎ターン最初の接客カード+4',
+    text: 'このシフト中ずっと\n毎ステージ最初の接客カード+4',
     play: (g) => { g.player.powers.firstPlus = (g.player.powers.firstPlus || 0) + 4; },
   },
   maxsmile: { char: 'hinata',
@@ -313,7 +313,7 @@ const CARDS = {
   },
   nenkou: { char: 'oomoto',
     name: '年の功', cost: 2, type: 'power', rarity: 'rare', lv: 3,
-    text: 'このシフト中ずっと\n毎ターン開始時ガード+2',
+    text: 'このシフト中ずっと\n毎ステージ開始時ガード+2',
     play: (g) => { g.player.powers.guardTurn = (g.player.powers.guardTurn || 0) + 2; },
   },
   densetsu: { char: 'oomoto',
@@ -365,7 +365,7 @@ const CARDS = {
   },
   honki: { char: 'iwataya',
     name: '給料日前の本気', cost: 2, type: 'serve', rarity: 'rare', lv: 4,
-    text: '接客(このターン使った\nカードの枚数×3)',
+    text: '接客(このステージ使った\nカードの枚数×3)',
     play: (g, t) => g.serve(t, g.playedThisTurn * 3),
   },
 
@@ -576,7 +576,7 @@ const CARDS = {
   },
   t_allround: { char: 'tahara',
     name: 'オールラウンダー', cost: 3, type: 'power', rarity: 'rare', lv: 21,
-    text: 'このシフト中ずっと\n接客カード+1\n毎ターン開始時ガード+1',
+    text: 'このシフト中ずっと\n接客カード+1\n毎ステージ開始時ガード+1',
     play: (g) => { g.player.powers.plus = (g.player.powers.plus || 0) + 1; g.player.powers.guardTurn = (g.player.powers.guardTurn || 0) + 1; },
   },
   t_kaeru: { char: 'tahara',
@@ -618,7 +618,7 @@ const CARDS = {
   },
   s_kanri: { char: 'shimokuni',
     name: '完ぺきなシフト管理', cost: 3, type: 'power', rarity: 'rare', lv: 31,
-    text: 'このシフト中ずっと\n毎ターン最初の\n接客カード+3',
+    text: 'このシフト中ずっと\n毎ステージ最初の\n接客カード+3',
     play: (g) => { g.player.powers.firstPlus = (g.player.powers.firstPlus || 0) + 3; },
   },
   s_jichou: { char: 'shimokuni',
@@ -687,7 +687,7 @@ const CARDS = {
   },
   yk_renda: { char: 'yokoyama',
     name: 'テンキー連打', cost: 2, type: 'serve', rarity: 'common', lv: 50,
-    text: '接客(このターン使った\nカードの枚数+3)',
+    text: '接客(このステージ使った\nカードの枚数+3)',
     play: (g, t) => g.serve(t, g.playedThisTurn + 3),
   },
   yk_kokyuu: { char: 'yokoyama',
@@ -715,12 +715,12 @@ const CARDS = {
 const SKILL_CARDS = {
   soieba: {
     name: 'そういえばね…', cost: 2, type: 'skill', rarity: 'skill',
-    text: '並んでいる全員に\n世間話+3\n1ターンに1回',
+    text: '並んでいる全員に\n世間話+3\n1ステージに1回',
     play: (g) => { g.addLog(`近川「${pick(['そういえばね、聞いた？', 'ここだけの話なんだけど…', 'あらやだ、知らないの？'])}」 列じゅうが世間話に巻きこまれた！`); g.waiting().forEach(c => g.gossip(c, 3 + g.skillUp(), false, true)); },
   },
   ichida: {
     name: '伝説の一打', cost: 3, type: 'skill', rarity: 'skill',
-    text: '先頭から順に\n手間0になるまで\n接客し続ける\n(合計15まで)\n1ターンに1回',
+    text: '先頭から順に\n手間0になるまで\n接客し続ける\n(合計15まで)\n1ステージに1回',
     play: (g) => {
       g.addLog(`横山「${pick(['……いくぞ。', 'レジは、心で打つ。', '待たせたな。'])}」 目にもとまらぬ速さ！`);
       g.cardBonus = 0;
@@ -729,7 +729,7 @@ const SKILL_CARDS = {
   },
   ouenonegai: {
     name: '「レジ応援お願いしまーす！」', cost: 3, type: 'skill', rarity: 'skill',
-    text: '並んでいる全員に接客3\n全員のイライラ-2\n1ターンに1回',
+    text: '並んでいる全員に接客3\n全員のイライラ-2\n1ステージに1回',
     play: (g) => {
       g.addLog(`稲荷「${pick(['はいはい〜、レジ応援お願いしまーす！', 'こっち空いてるよ〜、2番どうぞ〜！', 'ほらほら、みんなで回すよ〜！'])}」`);
       g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 2); });
@@ -738,7 +738,7 @@ const SKILL_CARDS = {
   },
   kochira: {
     name: 'お客様、こちらへどうぞ', cost: 2, type: 'skill', rarity: 'skill',
-    text: '並んでいる人から1人\n選んで先頭にして\n接客5\n1ターンに1回',
+    text: '並んでいる人から1人\n選んで先頭にして\n接客5\n1ステージに1回',
     play: (g) => {
       g.addLog(`下国「${pick(['お客様、こちらへどうぞ', 'お待たせいたしました。こちらのレジへどうぞ', '順番にご案内いたします'])}」`);
       if (g.waiting().length <= 1) { g.cardBonus = 0; g.serve(g.front(1)[0], 5 + g.skillUp() * 2, false); return; }
@@ -747,7 +747,7 @@ const SKILL_CARDS = {
   },
   makasete: {
     name: 'ここは任せて', cost: 3, type: 'skill', rarity: 'skill',
-    text: '先頭のお客さんを\nすぐにお会計\n(大物クレーマーには接客8)\n2人目に接客3\n1ターンに1回',
+    text: '先頭のお客さんを\nすぐにお会計\n(大物クレーマーには接客8)\n2人目に接客3\n1ステージに1回',
     play: (g) => {
       g.addLog(`田原「${pick(['ここは任せて。こういうの、慣れてるんで', 'うちの店ではこうやってます', 'はい、次の方どうぞ〜'])}」`);
       const c = g.front(1)[0];
@@ -760,7 +760,7 @@ const SKILL_CARDS = {
   },
   mukashi: {
     name: '昔はのう…', cost: 1, type: 'skill', rarity: 'skill',
-    text: '長話で並んでいる\n全員のイライラ0\nメンタル+5・ガード+3\n(接客はしない)\n1ターンに1回',
+    text: '長話で並んでいる\n全員のイライラ0\nメンタル+5・ガード+3\n(接客はしない)\n1ステージに1回',
     play: (g) => {
       g.addLog(`横浜「${pick(['わしが若いころはのう、レジなんてものは…', '昔はこの辺り一面田んぼでのう…', '孫がのう、この前なあ…'])}」 みんな聞き入っている`);
       g.waiting().forEach(c => { c.irr = 0; });
@@ -770,13 +770,13 @@ const SKILL_CARDS = {
   },
   keigo: {
     name: 'おぼえたてのケイゴ', cost: 2, type: 'skill', rarity: 'skill',
-    text: '覚えたボーナスの合計\nだけ前から接客\n1ターンに1回',
+    text: '覚えたボーナスの合計\nだけ前から接客\n1ステージに1回',
     canUse: (g) => g.learnTotal() > 0,
     play: (g) => { g.addLog('カーナ「本日はご来店いただき、まことにありがとうございます！」'); g.serve(g.front(1)[0], g.learnTotal() + g.skillUp() * 2); },
   },
   nantoka: {
     name: 'なんとかなれ〜！', cost: 2, type: 'skill', rarity: 'skill',
-    text: 'ランダムで1つ起きる\n・全員に接客4\n・メンタル全回復\n・ずっこけて全員の\nイライラ0\n大成功なら3つ全部！\n1ターンに1回',
+    text: 'ランダムで1つ起きる\n・全員に接客4\n・メンタル全回復\n・ずっこけて全員の\nイライラ0\n大成功なら3つ全部！\n1ステージに1回',
     play: (g) => {
       // 大成功（石町の大成功率）なら3つ全部、全員に接客6
       const dj = CHARS.ishimachi.dojiko;
@@ -801,12 +801,12 @@ const SKILL_CARDS = {
   },
   kanban: {
     name: '看板娘スマイル', cost: 2, type: 'skill', rarity: 'skill',
-    text: '並んでいる全員に\n接客(このターン使った\nカードの枚数×2)\n1ターンに1回',
+    text: '並んでいる全員に\n接客(このステージ使った\nカードの枚数×2)\n1ステージに1回',
     play: (g) => { const n = g.playedThisTurn * 2 + g.skillUp(); g.waiting().forEach(c => g.serve(c, n, false)); },
   },
   kousoku: {
     name: '無言の高速レジ', cost: 1, type: 'skill', rarity: 'skill',
-    text: '選択肢を全部捨てて\n接客(捨てた枚数×4)\n1ターンに1回',
+    text: '選択肢を全部捨てて\n接客(捨てた枚数×4)\n1ステージに1回',
     canUse: (g) => g.hand.length > 0,
     play: (g) => {
       const n = g.hand.length;
@@ -819,7 +819,7 @@ const SKILL_CARDS = {
   },
   veteran: {
     name: 'ベテラン接客', cost: 3, type: 'skill', rarity: 'skill',
-    text: 'クレーマー1人を\nすぐにおとなしくさせる\n(大物には手間半分)\n1ターンに1回',
+    text: 'クレーマー1人を\nすぐにおとなしくさせる\n(大物には手間半分)\n1ステージに1回',
     // 使えるかどうか（クレーマーがいないと使えない）
     canUse: (g) => g.waiting().some(c => isClaim(c) || isBoss(c)),
     play: (g) => {
@@ -842,7 +842,7 @@ const SKILL_AWAKE = {
 Object.assign(SKILL_CARDS, {
   kanban_x: {
     name: '町いちばんの看板娘', cost: 2, type: 'skill', rarity: 'skill', awake: true,
-    text: '並んでいる全員に\n接客(このターン使った\nカードの枚数×2)\n＋全員のイライラ0\n1ターンに1回',
+    text: '並んでいる全員に\n接客(このステージ使った\nカードの枚数×2)\n＋全員のイライラ0\n1ステージに1回',
     play: (g) => {
       g.addLog('海枝「いらっしゃいませ〜！ 今日もいい日になりますように！」 お店じゅうが笑顔に！');
       const n = g.playedThisTurn * 2 + g.skillUp();
@@ -852,7 +852,7 @@ Object.assign(SKILL_CARDS, {
   },
   kousoku_x: {
     name: '無言の神速レジ', cost: 1, type: 'skill', rarity: 'skill', awake: true,
-    text: '選択肢を全部捨てて\n接客(捨てた枚数×4)\n捨てた枚数＋1枚の\n選択肢を引き直す\n1ターンに1回',
+    text: '選択肢を全部捨てて\n接客(捨てた枚数×4)\n捨てた枚数＋1枚の\n選択肢を引き直す\n1ステージに1回',
     canUse: (g) => g.hand.length > 0,
     play: (g) => {
       const n = g.hand.length;
@@ -866,7 +866,7 @@ Object.assign(SKILL_CARDS, {
   },
   nantoka_x: {
     name: 'なんとかなった〜！', cost: 2, type: 'skill', rarity: 'skill', awake: true,
-    text: 'ランダムで2つ起きる\n・全員に接客4\n・メンタル全回復\n・全員のイライラ0\n大成功なら3つ全部！\nこのターンはドジらない\n1ターンに1回',
+    text: 'ランダムで2つ起きる\n・全員に接客4\n・メンタル全回復\n・全員のイライラ0\n大成功なら3つ全部！\nこのステージはドジらない\n1ステージに1回',
     play: (g) => {
       g.player.powers.noDojiTurn = g.turnIdx + 1;
       const dj = CHARS.ishimachi.dojiko;
@@ -875,7 +875,7 @@ Object.assign(SKILL_CARDS, {
       const all = Math.random() < critRate;
       const picks = all ? [0, 1, 2] : shuffle([0, 1, 2]).slice(0, 2);
       if (all) { floatText('player', '大成功！', 'heal'); FX.superFlash(); }
-      g.addLog(all ? '🌟 石町「なんとかなった〜！！」 ぜんぶうまくいった！（このターンはドジらない）' : '石町「なんとかなった〜！」（このターンはドジらない）');
+      g.addLog(all ? '🌟 石町「なんとかなった〜！！」 ぜんぶうまくいった！（このステージはドジらない）' : '石町「なんとかなった〜！」（このステージはドジらない）');
       if (picks.includes(0)) g.waiting().forEach(c => g.serve(c, (all ? 6 : 4) + g.skillUp(), false));
       if (picks.includes(1)) g.gainMental(g.player.maxMental);
       if (picks.includes(2)) g.waiting().forEach(c => { c.irr = 0; });
@@ -884,7 +884,7 @@ Object.assign(SKILL_CARDS, {
   },
   veteran_x: {
     name: '伝説のパート魂', cost: 3, type: 'skill', rarity: 'skill', awake: true,
-    text: 'クレーマー1人を\nすぐにおとなしくさせる\n(大物には手間半分)\n＋全員のイライラ-2\n・ガード+3\n1ターンに1回',
+    text: 'クレーマー1人を\nすぐにおとなしくさせる\n(大物には手間半分)\n＋全員のイライラ-2\n・ガード+3\n1ステージに1回',
     canUse: (g) => g.waiting().some(c => isClaim(c) || isBoss(c)),
     play: (g) => {
       g.addLog('大元「はいはい、お話はあちらで聞きますからね」 店じゅうが落ち着いた');
@@ -899,7 +899,7 @@ Object.assign(SKILL_CARDS, {
   },
   soieba_x: {
     name: 'ここだけの話なんだけどね…', cost: 2, type: 'skill', rarity: 'skill', awake: true,
-    text: '並んでいる全員に\n世間話+3\n＋全員のイライラ-1\n1ターンに1回',
+    text: '並んでいる全員に\n世間話+3\n＋全員のイライラ-1\n1ステージに1回',
     play: (g) => {
       g.addLog('近川「ここだけの話なんだけどね…」 列じゅうが聞き入って、少し落ち着いた');
       g.waiting().forEach(c => g.gossip(c, 3 + g.skillUp(), false, true));
@@ -908,7 +908,7 @@ Object.assign(SKILL_CARDS, {
   },
   keigo_x: {
     name: 'かんぺきなケイゴ', cost: 2, type: 'skill', rarity: 'skill', awake: true,
-    text: '覚えたボーナスの合計\n＋4だけ前から接客\n先頭のタイプを1つ覚える\n1ターンに1回',
+    text: '覚えたボーナスの合計\n＋4だけ前から接客\n先頭のタイプを1つ覚える\n1ステージに1回',
     play: (g) => {
       g.addLog('カーナ「誠に恐れ入りますが、少々お待ちくださいませ」 かんぺきだ！');
       const f = g.front(1)[0];
@@ -918,7 +918,7 @@ Object.assign(SKILL_CARDS, {
   },
   mukashi_x: {
     name: 'わしが若いころはのう…', cost: 1, type: 'skill', rarity: 'skill', awake: true,
-    text: '長話で並んでいる\n全員のイライラ0\nメンタル+5・ガード+3\n＋全員に接客2\n1ターンに1回',
+    text: '長話で並んでいる\n全員のイライラ0\nメンタル+5・ガード+3\n＋全員に接客2\n1ステージに1回',
     play: (g) => {
       g.addLog('横浜「わしが若いころはのう、そろばんでレジを…」 話しながら手も動いている！');
       g.waiting().forEach(c => { c.irr = 0; });
@@ -930,7 +930,7 @@ Object.assign(SKILL_CARDS, {
   },
   makasete_x: {
     name: 'ここは全部任せて', cost: 3, type: 'skill', rarity: 'skill', awake: true,
-    text: '先頭のお客さんを\nすぐにお会計\n(大物クレーマーには接客8)\n2人目に接客6\n1ターンに1回',
+    text: '先頭のお客さんを\nすぐにお会計\n(大物クレーマーには接客8)\n2人目に接客6\n1ステージに1回',
     play: (g) => {
       g.addLog('田原「ここは全部任せて。どこの店でも、やることは同じなんで」');
       const c = g.front(1)[0];
@@ -943,7 +943,7 @@ Object.assign(SKILL_CARDS, {
   },
   kochira_x: {
     name: '段取り十割', cost: 2, type: 'skill', rarity: 'skill', awake: true,
-    text: '並んでいる人から1人\n選んで先頭にして\n接客5・その人のイライラ0\nメンタル+3\n1ターンに1回',
+    text: '並んでいる人から1人\n選んで先頭にして\n接客5・その人のイライラ0\nメンタル+3\n1ステージに1回',
     play: (g) => {
       g.addLog('下国「すべて段取りどおりです。お客様、こちらへどうぞ」');
       g.gainMental(3);
@@ -953,7 +953,7 @@ Object.assign(SKILL_CARDS, {
   },
   ouenonegai_x: {
     name: '「全員集合〜！レジ応援！」', cost: 3, type: 'skill', rarity: 'skill', awake: true,
-    text: '並んでいる全員に接客5\n全員のイライラ-3\n1ターンに1回',
+    text: '並んでいる全員に接客5\n全員のイライラ-3\n1ステージに1回',
     play: (g) => {
       g.addLog('稲荷「全員集合〜！ 1番から5番まで、ぜんぶ開けるよ〜！」');
       g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 3); });
@@ -962,7 +962,7 @@ Object.assign(SKILL_CARDS, {
   },
   ichida_x: {
     name: '伝説の一打・極', cost: 3, type: 'skill', rarity: 'skill', awake: true,
-    text: '先頭から順に\n手間0になるまで\n接客し続ける\n(合計22まで)\n＋全員のイライラ-1\n1ターンに1回',
+    text: '先頭から順に\n手間0になるまで\n接客し続ける\n(合計22まで)\n＋全員のイライラ-1\n1ステージに1回',
     play: (g) => {
       g.addLog('横山「……これが、伝説の一打だ。」 レジの音しか聞こえない！');
       g.cardBonus = 0;
@@ -991,7 +991,7 @@ const CHARS = {
     passive: '接客上手：接客カードの効果がいつも+1。顔なじみ：いいお客さんの回復は先頭に来た時点ですぐもらえる',
     desc: '長年の経験で落ち着いてさばく安定型。歳のせいで体力は少なめ、でもメンタルは強い！',
     skillCard: 'veteran',
-    charm: { id: 'udecover', icon: '🧤', name: '年季の入った腕カバー', desc: 'クレーマーのイライラが1ターンに1回だけたまらない' },
+    charm: { id: 'udecover', icon: '🧤', name: '年季の入った腕カバー', desc: 'クレーマーのイライラが1ステージに1回だけたまらない' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'ochitsuki', 'aizuchi', 'aizuchi', 'bagging'],
   },
   iwataya: {
@@ -1067,7 +1067,7 @@ const CHARS = {
     unlockLv: 30,
     smart: true,
     veteran: true,
-    passive: '段取り八分：毎ターン最初の2枚はコスト-1（0まで）。お客さんの手間をぴったり0にしてお会計するとメンタル+1。顔なじみ：いいお客さんの回復は先頭に来た時点ですぐもらえる',
+    passive: '段取り八分：毎ステージ最初の2枚はコスト-1（0まで）。お客さんの手間をぴったり0にしてお会計するとメンタル+1。顔なじみ：いいお客さんの回復は先頭に来た時点ですぐもらえる',
     desc: 'いつも冷静、メガネの奥で段取りを読む次長。無駄なくきっちりさばくテクニック型！',
     skillCard: 'kochira',
     charm: { id: 'nafuda', icon: '📛', name: '磨かれた名札', desc: 'クレーマーのイライラも2枚ごとにたまる（普通のお客さんと同じ）' },
@@ -1078,10 +1078,10 @@ const CHARS = {
     hp: 11, mental: 22,
     unlockLv: 20,
     helper: true,
-    passive: 'よその店のやり方：ターン後の3択やショップに、ほかの店員の専用カード（レア以外）も出てくる',
+    passive: 'よその店のやり方：ステージ後の3択やショップに、ほかの店員の専用カード（レア以外）も出てくる',
     desc: '色んな店を渡り歩いてきたベテラン。どの店員のやり方もこなせる万能型！',
     skillCard: 'makasete',
-    charm: { id: 'helpmemo', icon: '🗒️', name: 'ヘルプ先のメモ', desc: '1ターン目だけ、選択肢が1枚多い' },
+    charm: { id: 'helpmemo', icon: '🗒️', name: 'ヘルプ先のメモ', desc: '1ステージ目だけ、選択肢が1枚多い' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 't_help', 't_help', 't_yoso', 't_kizukai'],
   },
   yokohama: {
@@ -1101,7 +1101,7 @@ const CHARS = {
 // ----- お客さん -----
 // kind: good(いいお客さん) / normal(普通) / claim(クレーマー) / boss
 // need: 会計に必要な接客量（手間）
-// left: 会計できずにターンが終わったときに削られるもの / done: 会計できたときのごほうび
+// left: 会計できずにステージが終わったときに削られるもの / done: 会計できたときのごほうび
 // cut: 列に割り込む
 // patience: 我慢できる量。カードを1枚使うたびにイライラが1たまり、満タンになるとキレて snap の分だけ削ってくる
 //           割り込み客はキレると列の先頭に割り込む
@@ -1128,7 +1128,7 @@ const CUSTOMERS = {
     say: '袋はいらんよ、マイバッグあるから', doneSay: '手際いいねぇ' },
   chugaku: { kind: 'normal', lv: 4, group: 3, patience: 4, snap: { mental: 1 }, name: '部活帰りの中学生集団', emoji: '🎒', need: 2, left: { mental: 1 },
     say: 'からあげ棒ください！' },
-  // 買い忘れおっちゃん（バイトLv2〜）：手間1だけど、残すと買い忘れを取りに行ってレジが止まる（次の2ターン、最初の接客カードが空振り）
+  // 買い忘れおっちゃん（バイトLv2〜）：手間1だけど、残すと買い忘れを取りに行ってレジが止まる（次の2ステージ、最初の接客カードが空振り）
   kaiwasure: { kind: 'normal', lv: 2, stall: 2, patience: 4, snap: { mental: 1 }, name: '買い忘れおっちゃん', emoji: '🧔', need: 1, left: {},
     say: 'あっ、牛乳忘れた！ちょっと取ってくるわ' },
   // BBQに向かう集団ヤリラ（バイトLv4〜）：手間12。列に来るだけでうるさくてメンタル-2
@@ -1141,15 +1141,15 @@ const CUSTOMERS = {
   warikomi: { kind: 'claim', patience: 3, snap: { hp: 1 }, name: '割り込み客', emoji: '🏃', need: 4, left: { hp: 1, mental: 1 }, cut: true, say: '急いでるんで先いい？' },
   // イベント用
   fugou:   { kind: 'special', name: '謎の大富豪', emoji: '🎩', need: 12, done: { money: 2000 }, say: 'また今度にしよう', doneSay: 'うむ、よい接客だった' },
-  // 最終ターン
+  // 最終ステージ
   boss:    { kind: 'boss', patience: 2, snap: { hp: 2, mental: 5 }, name: '伝説のクレーマー', emoji: '👹', need: 28,
-    // 来るたびに行動が変わる（ターン開始時にこの中から1つ選ばれる）
+    // 来るたびに行動が変わる（ステージ開始時にこの中から1つ選ばれる）
     moods: [
       { label: '大声で怒鳴る', left: { hp: 5, mental: 2 }, say: '責任者を出しなさい！！' },
       { label: 'ネチネチ説教', left: { hp: 1, mental: 10 }, say: 'だいたい最近の店員はねぇ…' },
       { label: '本社に電話する', left: { hp: 3, mental: 6 }, say: '本社に電話するわよ！！' },
     ] },
-  // バイトレベル10から、休憩明け（5ターン目）にも来る。最後より少し弱い
+  // バイトレベル10から、休憩明け（5ステージ目）にも来る。最後より少し弱い
   bossMid: { kind: 'boss', mid: true, patience: 3, snap: { hp: 1, mental: 4 }, name: '伝説のクレーマー（下見）', emoji: '😤', need: 16,
     moods: [
       { label: '品出しにケチをつける', left: { hp: 3, mental: 2 }, say: 'この棚、ぜんぜん揃ってないじゃない！' },
@@ -1181,7 +1181,7 @@ const CUSTOMERS = {
       { label: 'ネチネチ説教', left: { hp: 2, mental: 11 }, say: 'あれから何も変わってないじゃない…' },
       { label: '本社に直接乗りこむ', left: { hp: 4, mental: 7 }, say: '本社の住所、知ってるのよ？' },
     ] },
-  // 下見（Lv10から5ターン目に来る）。その日の最終ボスの下見版
+  // 下見（Lv10から5ステージ目に来る）。その日の最終ボスの下見版
   senninMid:  { kind: 'boss', mid: true, abil: ['points'], patience: 5, snap: { hp: 1, mental: 3 }, name: 'ポイントカード仙人（下見）', emoji: '🧙', need: 15,
     moods: [{ label: 'ポイント倍デーを確認', left: { hp: 2, mental: 4 }, say: '今日は何倍の日じゃったかのう' }] },
   henpinMid:  { kind: 'boss', mid: true, abil: ['refund'], patience: 3, snap: { hp: 1, mental: 3 }, name: '返品の女王（下見）', emoji: '👸', need: 13,
@@ -1209,13 +1209,13 @@ const BOSS_ABIL = {
   inspect: '📋 カードを使うたびお会計率-1%（怒らない）',
   escort:  '🕶️ 取り巻きを2人連れてくる',
 };
-const STRAY_BOSS = { lv: 20, chance: 0.07 };   // Lv20から、ふつうのターンにたまに通りすがりの伝説のクレーマーがまぎれる
+const STRAY_BOSS = { lv: 20, chance: 0.07 };   // Lv20から、ふつうのステージにたまに通りすがりの伝説のクレーマーがまぎれる
 const isBoss = (c) => c && CUSTOMERS[c.id].kind === 'boss';
 const isGood = (c) => c && CUSTOMERS[c.id].kind === 'good';
 const isClaim = (c) => c && CUSTOMERS[c.id].kind === 'claim';
 
-// ----- 1シフトの流れ（8ターン） -----
-// rest: 休憩ターン / pool: このターンに来やすいお客さん（数字が大きいほど来やすい）
+// ----- 1シフトの流れ（8ステージ） -----
+// rest: 休憩ステージ / pool: このステージに来やすいお客さん（数字が大きいほど来やすい）
 const SHIFT = [
   { count: 4, pool: { obaachan: 3, gakusei: 2, kaishain: 4, shufu: 1, ojiisan: 1, komochi: 1, olbento: 1 } },
   { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 4, shufu: 2, ojiisan: 2, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 1 } },
@@ -1226,11 +1226,30 @@ const SHIFT = [
   { count: 6, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 2, bbq: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
   { count: 4, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 1, pointwasure: 1 }, boss: 'boss' },
 ];
+// Death 用：10ステージ（休憩は4ステージ目と7ステージ目、ボスは10ステージ目）
+const SHIFT_DEATH = [SHIFT[0], SHIFT[1], SHIFT[2], { rest: true }, SHIFT[4], SHIFT[5], { rest: true }, SHIFT[5], SHIFT[6], SHIFT[7]];
 
-const MENTAL_REGEN = 5; // 毎ターン終了時に回復するメンタル
+// ----- 🎚️ 難易度（出勤時に選ぶ。バイトLvは「選べる上限」だけを決める・まろ決定） -----
+// ルールは変えず、数字と編成だけを変える
+// need: 手間の倍率 / total: 1シフトの総人数（ボス込み） / claim: クレーマーの出やすさ / midClaim: 後半ステージに最低これだけクレーマー
+// pat: ふつうのお客さんの我慢（キレるまで） [最小,最大] / claimPat: クレーマーの我慢を減らす量（1未満にはならない）
+// snap: ふつうのお客さんがキレた時のダメージ [体力,メンタル]（クレーマー・ボスは Normal との差だけ重くなる）
+// bossNeed: 最後のボスの手間 / phase2: ボスの二段階目 / mid: 下見ボスが来るステージ（0始まり） / stray: 通りすがりの伝説のクレーマー
+// pay: 給料・経験値の倍率 / bossLv: 出てくる最終ボスの種類（FINAL_BOSSES の lv がこれ以下）
+const DIFFS = [
+  { id: 'normal',    name: 'Normal',     lv: 1,  need: 1.0, total: [35, 35], claim: 0.7,  midClaim: {},                       pat: [4, 5], claimPat: 0, snap: [1, 3], bossNeed: 30, mid: [],     stray: false, pay: 1.0, bossLv: 1 },
+  { id: 'hard',      name: 'Hard',       lv: 10, need: 1.2, total: [38, 38], claim: 0.85, midClaim: { 5: 1, 6: 1 },           pat: [4, 4], claimPat: 0, snap: [1, 3], bossNeed: 35, mid: [],     stray: false, pay: 1.3, bossLv: 10 },
+  { id: 'veryhard',  name: 'Very Hard',  lv: 20, need: 1.4, total: [42, 42], claim: 1.0,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 4], claimPat: 0, snap: [1, 4], bossNeed: 40, mid: [4],    stray: true,  pay: 1.6, bossLv: 20 },
+  { id: 'superhard', name: 'Super Hard', lv: 30, need: 1.6, total: [46, 46], claim: 1.3,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 3], claimPat: 1, snap: [2, 4], bossNeed: 45, mid: [4],    stray: true,  pay: 2.0, bossLv: 30 },
+  { id: 'dangerous', name: 'Dangerous',  lv: 40, need: 1.8, total: [50, 50], claim: 1.6,  midClaim: { 4: 1, 5: 2, 6: 2 },     pat: [2, 3], claimPat: 1, snap: [2, 5], bossNeed: 50, mid: [4],    stray: true,  pay: 2.5, bossLv: 40 },
+  { id: 'death',     name: 'Death',      lv: 50, need: 2.0, total: [65, 70], claim: 2.0,  midClaim: { 4: 1, 5: 2, 7: 2, 8: 2 }, pat: [2, 2], claimPat: 1, snap: [3, 5], bossNeed: 60, mid: [4, 7], stray: true,  pay: 3.5, bossLv: 50, phase2: true, death: true },
+];
+const diffById = (id) => DIFFS.find(d => d.id === id) || DIFFS[0];
+
+const MENTAL_REGEN = 5; // 毎ステージ終了時に回復するメンタル
 const OFFER_SIZE = 3;   // 毎回出てくる選択肢（カード）の枚数
 
-// ----- 休憩ターン -----
+// ----- 休憩ステージ -----
 // 入ると体力 baseHp 回復＋デッキ整理（任意）。そのあと行動を1つ選ぶ
 const REST = {
   baseHp: 2,
@@ -1258,7 +1277,7 @@ const WAGE = {
   perServe: 100,     // お会計1人あたり
   perClaimer: 300,   // クレーマーをお会計できたら
   boss: 2000,        // 伝説のクレーマーをお会計できたら
-  bossMid: 1000,     // 5ターン目の伝説のクレーマー（下見）をお会計できたら
+  bossMid: 1000,     // 5ステージ目の伝説のクレーマー（下見）をお会計できたら
   rankBonus: { Z: 30000, S5: 15000, S4: 9000, SSS: 5000, SS: 3500, S: 2000, A: 1000, B: 500, C: 0, D: 0 },
 };
 // お会計率（%）でランクが決まる。伝説のクレーマーをさばくと1段階アップ、店長に任せると1段階ダウン
@@ -1302,14 +1321,14 @@ for (let lv = 16; lv <= 50; lv++) LEVEL_XP.push(LEVEL_XP[LEVEL_XP.length - 1] + 
 const FUTURE_CHARS = [];
 // バイトレベルが上がるほどお客さんが手ごわくなる（そのぶん給料も増える）
 const MID_BOSS_LV = 10;    // このバイトレベルから伝説のクレーマーが1シフト2回来る
-const MID_BOSS_TURN = 4;   // 休憩明け（5ターン目）
+const MID_BOSS_TURN = 4;   // 休憩明け（5ステージ目）
 const LV_DIFF = {
   need: 0.03,          // Lv10までは1レベルごとに手間+3%
   claimWeight: 0.1,    // Lv10までは1レベルごとにクレーマー系の出やすさ+10%
   softLv: 10,          // ここから先はゆるやかに上がる
   needLate: 0.01,      // Lv11〜50：1レベルごとに手間+1%
   claimLate: 0.03,     // Lv11〜50：1レベルごとにクレーマー+3%
-  extraEvery: 5,       // Lv10までは5レベルごとに後半ターン（5〜7）のお客さん+1
+  extraEvery: 5,       // Lv10までは5レベルごとに後半ステージ（5〜7）のお客さん+1
   extraLateEvery: 15,  // Lv11〜50は15レベルごとに+1（Lv25・Lv40）
   wage: 0.1,           // Lv15までは1レベルごとに給料+10%
   wageLate: 0.05,      // Lv16〜50は1レベルごとに+5%
@@ -1317,8 +1336,8 @@ const LV_DIFF = {
 };
 // 深夜シフト：たまに来る。お客さんは少ないけどクセが強い人ばかり。乗り切ると給料・経験値が多め
 const NIGHT = { chance: 0.15, countMinus: 1, weight: { good: 0.3, normal: 0.6, claim: 2 }, yopparai: 4, wage: 0.5, xp: 1.3 };
-// 道中のきつさ（バイトLv5〜）：後半ターンに最低これだけクレーマー系が並ぶ。[ターン番号(0始まり)]: 人数
-// Lv4以下はなし。Lv5〜は6・7ターン目に1人ずつ、Lv12〜は5ターン目にも1人・7ターン目は2人
+// 道中のきつさ（バイトLv5〜）：後半ステージに最低これだけクレーマー系が並ぶ。[ステージ番号(0始まり)]: 人数
+// Lv4以下はなし。Lv5〜は6・7ステージ目に1人ずつ、Lv12〜は5ステージ目にも1人・7ステージ目は2人
 function midClaimMin(lv, turnIdx) {
   if (lv < 5) return 0;
   const t = lv >= 12 ? { 4: 1, 5: 1, 6: 2 } : { 5: 1, 6: 1 };
@@ -1338,15 +1357,15 @@ function lvDiff(lv) {
 const RANK_XP = { Z: 120, S5: 80, S4: 60, SSS: 50, SS: 40, S: 30, A: 20, B: 10, C: 5, D: 0 };
 
 // ----- トイレ休憩 -----
-// プレイ中いつでも行ける。一度行ったら次は2ターン後から
+// プレイ中いつでも行ける。一度行ったら次は2ステージ後から
 const TOILET = { mental: 3, cooldown: 2 };
 
 // ----- アイテム（使い切り。持てるのは ITEM_SLOTS 個まで） -----
-// ターン報酬でたまにもらえる。1週間モードならショップでも買える
+// ステージ報酬でたまにもらえる。1週間モードならショップでも買える
 const ITEM_SLOTS = 3;
-const ITEM_DROP_CHANCE = 0.3; // ターン報酬でもらえる確率
+const ITEM_DROP_CHANCE = 0.3; // ステージ報酬でもらえる確率
 const ITEMS = {
-  // 1回きりのアイテムは「そのターンの流れが変わる」くらい強め（まろ決定）
+  // 1回きりのアイテムは「そのステージの流れが変わる」くらい強め（まろ決定）
   // hot: ピンチで「今これ使えるよ」と光る条件（game.js itemHot）
   coffee:  { name: '缶コーヒー',   icon: '☕', price: 800,  text: 'メンタル+12',             hot: 'mental', use: (g) => g.gainMental(12) },
   candy:   { name: 'のど飴',       icon: '🍬', price: 600,  text: 'ガード+6',                hot: 'snap', use: (g) => g.gainGuard(6) },
@@ -1357,9 +1376,9 @@ const ITEMS = {
   ryokucha: { name: '緑茶',         icon: '🍵', price: 900,  lv: 2, text: 'メンタル+6・ガード+3',  hot: 'mental', use: (g) => { g.gainMental(6); g.gainGuard(3); } },
   smile0:  { name: 'スマイル0円',   icon: '😊', price: 700,  lv: 3, text: '並んでいる全員のイライラ0', hot: 'irr', use: (g) => g.calmAll() },
   kago:    { name: '追加のカゴ',   icon: '🧺', price: 1200, lv: 5, text: '前から3人に接客5',      hot: 'crowd', use: (g) => g.front(3).forEach(c => g.serve(c, 5, false)) },
-  gum:     { name: 'ミントガム',   icon: '🍃', price: 900,  lv: 6, text: 'このターン、接客が2倍', hot: 'serve', use: (g) => g.multTurn(2) },
+  gum:     { name: 'ミントガム',   icon: '🍃', price: 900,  lv: 6, text: 'このステージ、接客が2倍', hot: 'serve', use: (g) => g.multTurn(2) },
   honey:   { name: 'はちみつレモン', icon: '🍋', price: 1000, lv: 2, text: '次の「注意する」がタダ（体力・メンタル0）。持っているだけで自動で使われる', use: (g) => { g.player.powers.honey = 1; } },
-  gunte:   { name: '軍手',         icon: '🧤', price: 2000, lv: 4, text: 'このシフト中ずっと、毎ターン最初のカードのコスト-1', hot: 'early', use: (g) => { g.player.powers.gunte = 1; } },
+  gunte:   { name: '軍手',         icon: '🧤', price: 2000, lv: 4, text: 'このシフト中ずっと、毎ステージ最初のカードのコスト-1', hot: 'early', use: (g) => { g.player.powers.gunte = 1; } },
   yusen:   { name: '有線放送',     icon: '📻', price: 1800, lv: 7, text: 'このシフト中ずっと、カード4枚ごとに全員のイライラ-1', hot: 'early', use: (g) => { g.player.powers.yusen = 1; } },
   shifthyo: { name: 'シフト表',    icon: '📋', price: 1500, lv: 9, text: '今日の休憩で、行動を2つ選べる（休憩前に使う）', hot: 'prerest', use: (g) => { g.restBonus = 1; } },
   // バイトレベルで増えるアイテム
@@ -1371,9 +1390,15 @@ const ITEMS = {
   bell:    { name: '応援ベル',     icon: '🔔', gacha: true, text: '先頭のお客さんをすぐお会計（ボスには接客15）', hot: 'serve', use: (g) => { const c = g.front(1)[0]; if (c) g.serve(c, CUSTOMERS[c.id].kind === 'boss' ? 15 : c.rest, false); } },
   goldcard: { name: '店長の金のカード', icon: '💳', gacha: true, text: '並んでいる全員をすぐお会計（ボスには接客30）', hot: 'crowd', use: (g) => g.waiting().forEach(c => { if (!c.done) g.serve(c, CUSTOMERS[c.id].kind === 'boss' ? 30 : c.rest, false); }) },
   sutadon: { name: '伝説のスタミナ丼', icon: '🍲', gacha: true, text: 'このシフト中、体力とメンタルの上限+3。そのうえ全回復', hot: 'hpmental', use: (g) => { const p = g.player; p.maxHp += 3; p.maxMental += 3; g.healHp(p.maxHp - p.hp); g.gainMental(p.maxMental - p.mental); } },
-  kyugyo:  { name: '臨時休業の札', icon: '🪧', gacha: true, text: '全員のイライラ0・ガード+5。このターンはもうイライラがたまらない', hot: 'irr', use: (g) => { g.calmAll(); g.gainGuard(5); g.player.powers.calmTurn = g.turnIdx + 1; } },
-  manual:  { name: '神対応マニュアル', icon: '📖', gacha: true, text: 'このターン、接客が3倍', hot: 'serve', use: (g) => g.multTurn(3) },
+  kyugyo:  { name: '臨時休業の札', icon: '🪧', gacha: true, text: '全員のイライラ0・ガード+5。このステージはもうイライラがたまらない', hot: 'irr', use: (g) => { g.calmAll(); g.gainGuard(5); g.player.powers.calmTurn = g.turnIdx + 1; } },
+  manual:  { name: '神対応マニュアル', icon: '📖', gacha: true, text: 'このステージ、接客が3倍', hot: 'serve', use: (g) => g.multTurn(3) },
   tenshi:  { name: '守護天使の羽', icon: '🪽', gacha: true, text: 'このシフト中、体力が0になったら1回だけ体力・メンタル全回復で復活', hot: 'hp', use: (g) => { g.player.powers.angel = 1; } },
+  // ----- 🌈 LR（Deathクリアのごほうびだけ。ファンタジーの伝説アイテム） -----
+  kagerej: { name: '影レジの水晶', icon: '🔮', gacha: true, lr: true, text: 'お客さん3人をさばき終えるまで、接客カードの効果が先頭2人の両方に入る（2人目も同じ数字）', hot: 'crowd', use: (g) => { g.player.powers.shadow = 3; g.addLog('🔮 影レジの水晶：影の店員がとなりのレジに立った！'); } },
+  fushicho: { name: '不死鳥のエプロン', icon: '🔥', gacha: true, lr: true, auto: true, text: '自動で発動。体力が0になった瞬間に1回だけ、体力を最大の半分で復活＋全員のイライラ0（発動しなかったらカバンに戻る）', use: () => {} },
+  tokitome: { name: '時止めの呼び鈴', icon: '🛎️', gacha: true, lr: true, text: '使ったステージが終わるまで、カードを何枚使っても全員のイライラが一切たまらない（ボスにも効く）', hot: 'irr', use: (g) => { g.player.powers.calmTurn = g.turnIdx + 1; g.addLog('🛎️ 時が止まった…このステージはイライラがたまらない'); } },
+  ougon:   { name: '黄金のレシート', icon: '🧾', gacha: true, lr: true, text: 'お客さんを1人選んで、手間に関係なくすぐお会計（最後のボスには使えない・下見のボスにはOK）', hot: 'crowd', use: (g) => { g.pickMode = 'receipt'; g.reorderPick = true; } },
+  sekaiju: { name: '世界樹のまかない', icon: '🌳', gacha: true, lr: true, text: '体力・メンタル全回復＋全員のイライラ0', hot: 'hpmental', use: (g) => { const p = g.player; g.healHp(p.maxHp - p.hp); g.gainMental(p.maxMental - p.mental); g.calmAll(); } },
   bento:   { name: '幻の高級弁当', icon: '🍱', price: 4000, lv: 48, text: '体力・メンタル全回復',     hot: 'hpmental', use: (g) => { const p = g.player; g.healHp(p.maxHp - p.hp); g.gainMental(p.maxMental - p.mental); } },
 };
 // 今のバイトレベルで出るアイテム
@@ -1389,9 +1414,12 @@ const GACHA = {
     R: ['coffee', 'candy', 'drink', 'coupon', 'memo', 'kairo', 'ryokucha', 'smile0', 'honey', 'gum'],
     SR: ['kago', 'gunte', 'yusen', 'shifthyo', 'onigiri', 'hiepita', 'point5', 'bento', 'sandwich', 'bell'],
     SSR: ['goldcard', 'sutadon', 'kyugyo', 'manual', 'tenshi'],
+    LR: ['kagerej', 'fushicho', 'tokitome', 'ougon', 'sekaiju'],   // ガチャからは出ない（Deathクリアの3択だけ）
   },
 };
-const RARITIES = ['SSR', 'SR', 'R'];
+GACHA.cap.LR = Infinity;   // LRは上限なし・売れない
+const RARITIES = ['LR', 'SSR', 'SR', 'R'];
+const GACHA_RARITIES = ['SSR', 'SR', 'R'];
 const itemRarity = (id) => RARITIES.find(r => GACHA.pool[r].includes(id)) || 'R';
 // 使い切りアイテムを持てる数（Lv20で4つ、Lv35で5つ）
 const itemSlots = (lv) => ITEM_SLOTS + (lv >= 20 ? 1 : 0) + (lv >= 35 ? 1 : 0);
@@ -1404,27 +1432,27 @@ const LV_PERKS = {
   6: ['🏪 お店に「みんなの小物」が増えた（🕯️）'],
   7: ['🗣️ 新しい店員「近川さん」が加入！'],
   8: ['🏪 お店に「みんなの小物」が増えた（🧊）'],
-  10: ['🏅 評価「SS」が解禁（Sの上）', '🛒 お店に新しいアイテム「🍙おにぎり」', '👹 最終ボスに「🧙ポイントカード仙人」が加わった'],
+  10: ['🏅 評価「SS」が解禁（Sの上）', '🛒 お店に新しいアイテム「🍙おにぎり」', '🎚️ 難易度「Hard」が選べるように（🧙ポイントカード仙人が出る）'],
   18: ['🏠 部屋の家具・第2弾がお店に並んだ'],
-  20: ['💗 ターン終了時のメンタル回復+1', '🛌 休憩の体力回復+2', '🎒 持ち物を4つまで持てるように', '🛒 お店に新しいアイテム「🧊冷えピタ」', '👹 最終ボスに「👸返品の女王」が加わった・ふつうの列に😈通りすがりの伝説のクレーマーがまぎれるように'],
+  20: ['💗 ステージ終了時のメンタル回復+1', '🛌 休憩の体力回復+2', '🎒 持ち物を4つまで持てるように', '🛒 お店に新しいアイテム「🧊冷えピタ」', '🎚️ 難易度「Very Hard」が選べるように（👸返品の女王・下見ボス・😈通りすがりが出る）'],
   25: ['🏅 評価「SSS」が解禁（SSの上）', '🎁 持ち込みアイテムを2つから選べるように'],
   26: ['🏠 部屋の家具・第2弾（その2）がお店に並んだ'],
-  30: ['🏅 評価「S4」が解禁', '🔄 引き直しがお客さん1人につき2回に', '👹 最終ボスに「🚩開店ダッシュ軍団」が加わった'],
-  35: ['💗 ターン終了時のメンタル回復がさらに+1', '🎒 持ち物を5つまで持てるように'],
+  30: ['🏅 評価「S4」が解禁', '🔄 引き直しがお客さん1人につき2回に', '🎚️ 難易度「Super Hard」が選べるように（🚩開店ダッシュ軍団が出る）'],
+  35: ['💗 ステージ終了時のメンタル回復がさらに+1', '🎒 持ち物を5つまで持てるように'],
   36: ['🏠 部屋の家具・第2弾（その3）がお店に並んだ'],
   38: ['🛒 お店に新しいアイテム「🎫ポイント5倍券」'],
-  40: ['🏅 評価「S5」が解禁', '👹 最終ボスに「🕵️謎の覆面調査員」が加わった'],
+  40: ['🏅 評価「S5」が解禁', '🎚️ 難易度「Dangerous」が選べるように（🕵️謎の覆面調査員が出る）'],
   45: ['⚠️ 「注意する」の成功率+15%'],
   48: ['🛒 お店に新しいアイテム「🍱幻の高級弁当」'],
-  50: ['🏅 最上位の評価「Z」が解禁', '👑 称号「伝説のレジ係」をゲット！', '👹 最終ボスに「👺帰ってきた伝説のクレーマー」が加わった'],
+  50: ['🏅 最上位の評価「Z」が解禁', '👑 称号「伝説のレジ係」をゲット！', '🎚️ 難易度「Death」が選べるように（👺帰ってきた伝説のクレーマー・10ステージ・クリアでLRアイテム）'],
 };
 
 // ----- 接客イベント -----
-// ターンのはじめに、たまに固有のお客さんが来て選択肢が出る
-const EVENT_CHANCE = 0.35;      // 1ターンで起きる確率（1ターン目とボスのターンは起きない）
+// ステージのはじめに、たまに固有のお客さんが来て選択肢が出る
+const EVENT_CHANCE = 0.35;      // 1ステージで起きる確率（1ステージ目とボスのステージは起きない）
 const EVENT_MAX_PER_SHIFT = 2;  // 1シフトで起きる最大回数
 const EVENTS = {
-  // 最終ターンに伝説のクレーマーが来たときの2択（ランダムでは起きない）
+  // 最終ステージに伝説のクレーマーが来たときの2択（ランダムでは起きない）
   bossChoice: {
     bossOnly: true,
     emoji: '👹', name: '伝説のクレーマー来店！', text: '「ちょっと！この店の責任者はどこ！？」…どうする？',
@@ -1463,8 +1491,8 @@ const EVENTS = {
     emoji: '🕶️', name: 'お忍びの芸能人', text: 'サングラスの人…もしかして、あの有名人！？',
     choices: [
       { label: 'こっそりサインをもらう', desc: 'メンタル全回復。でも騒ぎになってお客さんが1人増える',
-        run: (g) => { g.gainMental(g.player.maxMental); g.addCustomer(weighted(SHIFT[g.turnIdx].pool)); } },
-      { label: '気づかないふりで接客', desc: 'プロ意識！このターン、カードの接客+1',
+        run: (g) => { g.gainMental(g.player.maxMental); g.addCustomer(weighted(curShift()[g.turnIdx].pool)); } },
+      { label: '気づかないふりで接客', desc: 'プロ意識！このステージ、カードの接客+1',
         run: (g) => { g.turnBonus += 1; } },
     ],
   },
@@ -1472,15 +1500,15 @@ const EVENTS = {
     emoji: '🧾', name: 'レジ故障', text: 'ピーーー…レジの調子がおかしい！',
     choices: [
       { label: 'その場で直す', desc: '体力-1。レジは元どおり', run: (g) => g.takeHit({ hp: 1 }) },
-      { label: 'だましだまし使う', desc: 'このターン、カードのコスト+1', run: (g) => { g.turnCostUp = 1; } },
+      { label: 'だましだまし使う', desc: 'このステージ、カードのコスト+1', run: (g) => { g.turnCostUp = 1; } },
     ],
   },
   timesale: {
     emoji: '⏰', name: 'タイムセール開始！', text: '「ただいまよりタイムセールでーす！」お客さんが押し寄せてくる！',
     choices: [
-      { label: '受けて立つ', desc: 'お客さん+2。このターン全員お会計できたら給料+2,000円',
-        run: (g) => { for (let i = 0; i < 2; i++) g.addCustomer(weighted(SHIFT[g.turnIdx].pool)); g.challenge = { money: 2000, fail: 0, label: '⏰タイムセール中', ok: 'タイムセールを乗り切った！', ng: 'タイムセール、さばききれなかった…' }; } },
-      { label: '隣のレジに応援を頼む', desc: 'お客さん+1だけ。ボーナスはなし', run: (g) => g.addCustomer(weighted(SHIFT[g.turnIdx].pool)) },
+      { label: '受けて立つ', desc: 'お客さん+2。このステージ全員お会計できたら給料+2,000円',
+        run: (g) => { for (let i = 0; i < 2; i++) g.addCustomer(weighted(curShift()[g.turnIdx].pool)); g.challenge = { money: 2000, fail: 0, label: '⏰タイムセール中', ok: 'タイムセールを乗り切った！', ng: 'タイムセール、さばききれなかった…' }; } },
+      { label: '隣のレジに応援を頼む', desc: 'お客さん+1だけ。ボーナスはなし', run: (g) => g.addCustomer(weighted(curShift()[g.turnIdx].pool)) },
     ],
   },
   makanai: {
@@ -1500,8 +1528,8 @@ const EVENTS = {
   teiden: {
     emoji: '🔦', name: '停電', text: 'バチン！店内が真っ暗に…！',
     choices: [
-      { label: '手さぐりで接客', desc: 'このターン、列のお客さんのタイプが全部見えない', run: (g) => { g.blackout = true; } },
-      { label: '非常用レジを使う', desc: 'お客さんは見えるけど、このターンのカードのコスト+1', run: (g) => { g.turnCostUp = 1; } },
+      { label: '手さぐりで接客', desc: 'このステージ、列のお客さんのタイプが全部見えない', run: (g) => { g.blackout = true; } },
+      { label: '非常用レジを使う', desc: 'お客さんは見えるけど、このステージのカードのコスト+1', run: (g) => { g.turnCostUp = 1; } },
     ],
   },
   kigen: {
@@ -1514,7 +1542,7 @@ const EVENTS = {
   tenchou: {
     emoji: '👔', name: '店長の抜き打ちチェック', text: '「今日の接客、ちょっと見させてもらうよ」',
     choices: [
-      { label: 'いいところを見せる', desc: 'このターン全員お会計できたら給料+1,500円。できなかったらメンタル-4',
+      { label: 'いいところを見せる', desc: 'このステージ全員お会計できたら給料+1,500円。できなかったらメンタル-4',
         run: (g) => { g.challenge = { money: 1500, fail: 4 }; } },
       { label: 'いつも通りやる', desc: '落ち着いていこう。ガード+2', run: (g) => g.gainGuard(2) },
     ],
@@ -1522,7 +1550,7 @@ const EVENTS = {
 };
 
 // ----- 注意する -----
-// 非常識なお客さん（クレーマー）が列の先頭にいるとき、体力とメンタルを払って注意して帰ってもらう。1ターン1回
+// 非常識なお客さん（クレーマー）が列の先頭にいるとき、体力とメンタルを払って注意して帰ってもらう。1ステージ1回
 // 会計ではないので給料は増えない（お会計率の計算からは外す）
 const CAUTION = {
   hp: 1, mental: 2,          // まろ決定：メンタル3→2
@@ -1538,19 +1566,19 @@ const CAUTION = {
 
 // ----- 持ち込みアイテム（シフト開始時にランダムで1つ。そのシフトの間ずっと効く） -----
 const BRING = {
-  suitou:   { icon: '🥤', name: '水筒',           desc: '休憩ターンの体力回復+2' },
+  suitou:   { icon: '🥤', name: '水筒',           desc: '休憩ステージの体力回復+2' },
   fue:      { icon: '📯', name: '笛',             desc: '1シフト1回、並んでいる全員のイライラを0にする（ボタンで使う）' },
   cream:    { icon: '🧴', name: 'ハンドクリーム', desc: 'メンタルの上限+5（満タンでスタート）' },
   omamori:  { icon: '🧿', name: 'お守り',         desc: '体力が0になるとき、1回だけ1で踏みとどまる' },
   memo2:    { icon: '📒', name: 'メモ帳',         desc: '列の2人目のお客さんのタイプも見える' },
   // お店で買って解禁（バイトレベルで並ぶ）
   neckwarmer: { icon: '🧣', name: 'ネックウォーマー', desc: '深夜シフトなら体力の上限+2（満タンでスタート）' },
-  playlist:   { icon: '🎶', name: '好きなプレイリスト', desc: '毎ターン最初の1枚では、イライラがたまらない' },
+  playlist:   { icon: '🎶', name: '好きなプレイリスト', desc: '毎ステージ最初の1枚では、イライラがたまらない' },
   oshiphoto:  { icon: '🖼️', name: '推しの写真',     desc: '体力が3以下になったとき、1回だけメンタル全回復' },
   watch:      { icon: '⌚', name: 'スマートウォッチ', desc: '列の2人目と3人目のタイプも見える' },
-  hahaonigiri: { icon: '🍙', name: '母のおにぎり',   desc: '休憩ターンで体力が全回復' },
+  hahaonigiri: { icon: '🍙', name: '母のおにぎり',   desc: '休憩ステージで体力が全回復' },
   sneaker:    { icon: '👟', name: 'いいスニーカー',   desc: '引き直しがお客さん1人につき+1回' },
-  kenshu:     { icon: '🔰', name: '研修バッジ',       desc: '最後のボスのターン、ガード+5で始まる' },
+  kenshu:     { icon: '🔰', name: '研修バッジ',       desc: '最後のボスのステージ、ガード+5で始まる' },
   densetsu:   { icon: '🦺', name: '伝説のエプロン',   desc: 'すべての接客カードの接客+1' },
 };
 const BRING_SUITOU_HP = 2;
@@ -1568,11 +1596,11 @@ const FURNITURE = {
     items: {
       h_chair:  { icon: '🪑', name: 'ゲーミングチェア', desc: 'メンタル最大+2', fx: { maxMental: 2 }, price: 3000, pos: [18, 58] },
       h_plush:  { icon: '🧸', name: 'おっきいぬいぐるみ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 3500, pos: [78, 62] },
-      h_mirror: { icon: '🪞', name: '姿見', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 5000, pos: [50, 40] },
+      h_mirror: { icon: '🪞', name: '姿見', desc: '毎ステージ最初の接客カード+1', fx: { firstPlus: 1 }, price: 5000, pos: [50, 40] },
       h_poster: { icon: '🖼️', name: '推しのポスター', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 6000, pos: [30, 18] },
       f2_hinata_1: { icon: '🌟', name: '推しのアクスタ', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
       f2_hinata_2: { icon: '🛋️', name: 'ふわふわソファ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
-      f2_hinata_3: { icon: '🎤', name: 'カラオケマイク', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+      f2_hinata_3: { icon: '🎤', name: 'カラオケマイク', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   oomoto: {
@@ -1581,22 +1609,22 @@ const FURNITURE = {
       o_nuka:    { icon: '🏺', name: 'ぬか床', desc: '休憩の体力回復+1', fx: { restHp: 1 }, price: 2500, pos: [80, 64] },
       o_glasses: { icon: '👓', name: '老眼鏡', desc: '「注意する」の成功率+20%', fx: { cautionPlus: 0.2 }, price: 3000, pos: [52, 44] },
       o_massage: { icon: '💺', name: 'マッサージチェア', desc: '体力最大+1', fx: { maxHp: 1 }, price: 3500, pos: [20, 58] },
-      o_kyusu:   { icon: '🍵', name: '急須セット', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 5000, pos: [66, 30] },
+      o_kyusu:   { icon: '🍵', name: '急須セット', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 5000, pos: [66, 30] },
       f2_oomoto_1: { icon: '🧶', name: '編み物セット', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
       f2_oomoto_2: { icon: '📺', name: '大きなテレビ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
-      f2_oomoto_3: { icon: '♨️', name: '温泉の素コレクション', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+      f2_oomoto_3: { icon: '♨️', name: '温泉の素コレクション', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   iwataya: {
     wall: '#dfe7f2', floor: '#a9b4c2',
     items: {
       i_game:   { icon: '🎮', name: 'ゲーム機', desc: 'メンタル最大+2', fx: { maxMental: 2 }, price: 3000, pos: [50, 62] },
-      i_bike:   { icon: '🚲', name: '自転車', desc: 'トイレの待ち時間-1ターン', fx: { toiletCd: 1 }, price: 3500, pos: [82, 56] },
+      i_bike:   { icon: '🚲', name: '自転車', desc: 'トイレの待ち時間-1ステージ', fx: { toiletCd: 1 }, price: 3500, pos: [82, 56] },
       i_dumb:   { icon: '🏋️', name: '筋トレ器具', desc: '体力最大+2', fx: { maxHp: 2 }, price: 4500, pos: [18, 60] },
       i_phones: { icon: '🎧', name: 'いいヘッドホン', desc: '引き直しがお客さん1人につき+1回', fx: { redraw: 1 }, price: 5000, pos: [38, 26] },
       f2_iwataya_1: { icon: '🛹', name: 'スケボー', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
       f2_iwataya_2: { icon: '📚', name: 'マンガ全巻セット', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
-      f2_iwataya_3: { icon: '💻', name: '自作パソコン', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+      f2_iwataya_3: { icon: '💻', name: '自作パソコン', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   ishimachi: {
@@ -1608,19 +1636,19 @@ const FURNITURE = {
       s_kusu:   { icon: '🪅', name: 'くす玉', desc: '大成功の確率+5%', fx: { crit: 0.05 }, price: 6000, pos: [34, 18] },
       f2_ishimachi_1: { icon: '🧸', name: 'でっかいぬいぐるみ', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
       f2_ishimachi_2: { icon: '🗓️', name: '予定びっしり手帳', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
-      f2_ishimachi_3: { icon: '🏆', name: '皆勤賞のトロフィー', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+      f2_ishimachi_3: { icon: '🏆', name: '皆勤賞のトロフィー', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   yokoyama: {
     wall: '#2b2d3a', floor: '#5a4a3a',
     items: {
       yk_register: { icon: '🧮', name: '初代のレジスター', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 25000, pos: [34, 20] },
-      yk_gym:      { icon: '🏋️', name: '指のトレーニング器具', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 25000, pos: [18, 60] },
+      yk_gym:      { icon: '🏋️', name: '指のトレーニング器具', desc: '毎ステージ最初の接客カード+1', fx: { firstPlus: 1 }, price: 25000, pos: [18, 60] },
       yk_kakejiku: { icon: '📜', name: '「一打入魂」の掛け軸', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 30000, pos: [66, 24] },
       yk_trophy:   { icon: '🏆', name: '全国レジ打ち大会の優勝杯', desc: '体力最大+1', fx: { maxHp: 1 }, price: 30000, pos: [82, 60] },
       f2_yokoyama_1: { icon: '🕯️', name: '集中のアロマ', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
       f2_yokoyama_2: { icon: '🛏️', name: '最高級ベッド', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
-      f2_yokoyama_3: { icon: '🎞️', name: '伝説の名場面の写真', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+      f2_yokoyama_3: { icon: '🎞️', name: '伝説の名場面の写真', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   inari: {
@@ -1632,7 +1660,7 @@ const FURNITURE = {
       in_photo:  { icon: '🖼️', name: 'パート仲間の集合写真', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 18000, pos: [66, 24] },
       f2_inari_1: { icon: '🌺', name: 'ハイビスカスの鉢', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
       f2_inari_2: { icon: '🛋️', name: '花柄のソファ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
-      f2_inari_3: { icon: '🎖️', name: '永年勤続の記念品', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+      f2_inari_3: { icon: '🎖️', name: '永年勤続の記念品', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   shimokuni: {
@@ -1641,10 +1669,10 @@ const FURNITURE = {
       sk_desk:  { icon: '🗄️', name: 'きれいに整った机', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 12000, pos: [18, 58] },
       sk_wine:  { icon: '🍷', name: 'ワインセラー', desc: '体力最大+1', fx: { maxHp: 1 }, price: 12000, pos: [82, 60] },
       sk_book:  { icon: '📘', name: '経営の本', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 14000, pos: [34, 20] },
-      sk_clock: { icon: '⏱️', name: '正確な置き時計', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 14000, pos: [66, 24] },
+      sk_clock: { icon: '⏱️', name: '正確な置き時計', desc: '毎ステージ最初の接客カード+1', fx: { firstPlus: 1 }, price: 14000, pos: [66, 24] },
       f2_shimokuni_1: { icon: '🪴', name: 'モダンな観葉植物', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
       f2_shimokuni_2: { icon: '🛋️', name: '革のソファ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
-      f2_shimokuni_3: { icon: '🏆', name: '優秀店舗の表彰状', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+      f2_shimokuni_3: { icon: '🏆', name: '優秀店舗の表彰状', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   tahara: {
@@ -1652,11 +1680,11 @@ const FURNITURE = {
     items: {
       t_bag:   { icon: '🎒', name: '遠征用リュック', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [18, 58] },
       t_map:   { icon: '🗺️', name: '各店舗の地図', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 8000, pos: [34, 20] },
-      t_names: { icon: '📛', name: '歴代の名札コレクション', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 10000, pos: [66, 24] },
+      t_names: { icon: '📛', name: '歴代の名札コレクション', desc: '毎ステージ最初の接客カード+1', fx: { firstPlus: 1 }, price: 10000, pos: [66, 24] },
       t_bike:  { icon: '🛵', name: '通勤用の原付', desc: '休憩の体力回復+1', fx: { restHp: 1 }, price: 10000, pos: [82, 60] },
       f2_tahara_1: { icon: '☕', name: 'コーヒーメーカー', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
       f2_tahara_2: { icon: '🛏️', name: 'いいマットレス', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
-      f2_tahara_3: { icon: '🏅', name: '全店舗制覇の記念盾', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+      f2_tahara_3: { icon: '🏅', name: '全店舗制覇の記念盾', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   yokohama: {
@@ -1664,11 +1692,11 @@ const FURNITURE = {
     items: {
       y_bonsai:  { icon: '🪴', name: '自慢の盆栽', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [20, 54] },
       y_kotatsu: { icon: '🍵', name: 'こたつと湯のみ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 6000, pos: [62, 66] },
-      y_radio:   { icon: '📻', name: '古いラジオ', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 7000, pos: [80, 40] },
+      y_radio:   { icon: '📻', name: '古いラジオ', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 7000, pos: [80, 40] },
       y_shogi:   { icon: '♟️', name: '将棋盤', desc: 'スキルカードのコスト-1', fx: { skillCost: 1 }, price: 8000, pos: [40, 22] },
       f2_yokohama_1: { icon: '🎣', name: '釣り竿', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
       f2_yokohama_2: { icon: '📷', name: '古いカメラ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
-      f2_yokohama_3: { icon: '🏯', name: 'お城のプラモデル', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+      f2_yokohama_3: { icon: '🏯', name: 'お城のプラモデル', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   chikagawa: {
@@ -1676,11 +1704,11 @@ const FURNITURE = {
     items: {
       c_phone:  { icon: '☎️', name: '黒電話', desc: 'メンタル最大+2', fx: { maxMental: 2 }, price: 3500, pos: [80, 30] },
       c_sofa:   { icon: '🛋️', name: 'ふかふかソファ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 4000, pos: [30, 66] },
-      c_teaset: { icon: '🫖', name: 'お茶会セット', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 5000, pos: [62, 64] },
-      c_board:  { icon: '📌', name: '町内会の掲示板', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 6500, pos: [22, 22] },
+      c_teaset: { icon: '🫖', name: 'お茶会セット', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 5000, pos: [62, 64] },
+      c_board:  { icon: '📌', name: '町内会の掲示板', desc: '毎ステージ最初の接客カード+1', fx: { firstPlus: 1 }, price: 6500, pos: [22, 22] },
       f2_chikagawa_1: { icon: '🧶', name: '編みかけのマフラー', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
       f2_chikagawa_2: { icon: '🌸', name: '生け花', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
-      f2_chikagawa_3: { icon: '📸', name: 'ご近所旅行の写真', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+      f2_chikagawa_3: { icon: '📸', name: 'ご近所旅行の写真', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
   kana: {
@@ -1689,10 +1717,10 @@ const FURNITURE = {
       k_map:  { icon: '🗾', name: '日本地図のポスター', desc: 'メンタル最大+2', fx: { maxMental: 2 }, price: 4000, pos: [30, 20] },
       k_rice: { icon: '🍚', name: '炊飯器', desc: '体力最大+1', fx: { maxHp: 1 }, price: 4000, pos: [80, 60] },
       k_tv:   { icon: '📺', name: '日本のドラマ録画', desc: '覚えられるボーナスの上限+1', fx: { learnMax: 1 }, price: 5500, pos: [18, 56] },
-      k_koi:  { icon: '🎏', name: 'こいのぼり', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 7000, pos: [62, 22] },
+      k_koi:  { icon: '🎏', name: 'こいのぼり', desc: '毎ステージ最初の接客カード+1', fx: { firstPlus: 1 }, price: 7000, pos: [62, 22] },
       f2_kana_1: { icon: '🍜', name: 'カップ麺コレクション', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
       f2_kana_2: { icon: '🗻', name: '富士山の写真', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
-      f2_kana_3: { icon: '🎓', name: '日本語検定の合格証', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+      f2_kana_3: { icon: '🎓', name: '日本語検定の合格証', desc: 'ステージ終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
 };
@@ -1703,7 +1731,7 @@ const BRING_PRICE = { fue: 4000, omamori: 6000, neckwarmer: 3000, playlist: 4000
 // ----- 店員アイテムの付け替え候補（お店で買って、部屋で付け替える） -----
 const CHARM_ALT = {
   hinata: [
-    { id: 'shushu', icon: '🎀', name: 'お気に入りのシュシュ', desc: '毎ターン開始時にガード+1', price: 4000, lv: 3 },
+    { id: 'shushu', icon: '🎀', name: 'お気に入りのシュシュ', desc: '毎ステージ開始時にガード+1', price: 4000, lv: 3 },
     { id: 'lip',    icon: '💄', name: '色つきリップ', desc: 'いいお客さんからのメンタル回復+2', price: 5000, lv: 5 },
   ],
   oomoto: [
@@ -1723,11 +1751,11 @@ const CHARM_ALT = {
     { id: 'cardigan', icon: '🧥', name: 'お気に入りのカーディガン', desc: '体力最大+2', price: 15000, lv: 43 },
   ],
   shimokuni: [
-    { id: 'yobimegane', icon: '🕶️', name: '予備のメガネ', desc: '毎ターン最初の3枚がコスト-1に', price: 12000, lv: 31 },
+    { id: 'yobimegane', icon: '🕶️', name: '予備のメガネ', desc: '毎ステージ最初の3枚がコスト-1に', price: 12000, lv: 31 },
     { id: 'pen', icon: '🖋️', name: '高級ボールペン', desc: 'ぴったりお会計のメンタル回復が+3に', price: 12000, lv: 33 },
   ],
   tahara: [
-    { id: 'helpbadge', icon: '🎖️', name: 'ヘルプ常連バッジ', desc: '毎ターン最初の接客カード+2', price: 9000, lv: 21 },
+    { id: 'helpbadge', icon: '🎖️', name: 'ヘルプ常連バッジ', desc: '毎ステージ最初の接客カード+2', price: 9000, lv: 21 },
     { id: 'koutsuuhi', icon: '🧾', name: '交通費の精算書', desc: 'シフトの給料+15%', price: 9000, lv: 23 },
   ],
   yokohama: [
@@ -1743,8 +1771,8 @@ const CHARM_ALT = {
     { id: 'tegami', icon: '✉️', name: '家族からの手紙', desc: 'メンタル最大+4', price: 6000, lv: 12 },
   ],
   iwataya: [
-    { id: 'cap',    icon: '🧢', name: 'まぶかなキャップ', desc: '毎ターン、キレたお客さんを1回だけ防ぐ', price: 4000, lv: 3 },
-    { id: 'enedori', icon: '🥫', name: 'エナドリ', desc: 'ターン終了時のメンタル回復+2。でも体力最大-1', price: 5000, lv: 5 },
+    { id: 'cap',    icon: '🧢', name: 'まぶかなキャップ', desc: '毎ステージ、キレたお客さんを1回だけ防ぐ', price: 4000, lv: 3 },
+    { id: 'enedori', icon: '🥫', name: 'エナドリ', desc: 'ステージ終了時のメンタル回復+2。でも体力最大-1', price: 5000, lv: 5 },
   ],
 };
 // 家具・持ち込みアイテムの解禁バイトレベル
@@ -1759,7 +1787,7 @@ const SHARED_FURN = {
   sf_slipper:  { icon: '🩴', name: 'ふわふわスリッパ', desc: '全員：体力最大+1',              fx: { maxHp: 1 },         price: 1500, lv: 2 },
   sf_bell:     { icon: '🛎️', name: '呼び鈴',         desc: '全員：「注意する」の成功率+10%',  fx: { cautionPlus: 0.1 }, price: 1200, lv: 3 },
   sf_cushion:  { icon: '🟫', name: '座布団',         desc: '全員：メンタル最大+2',            fx: { maxMental: 2 },     price: 2000, lv: 4 },
-  sf_aroma:    { icon: '🕯️', name: 'アロマキャンドル', desc: '全員：ターン終了時のメンタル回復+1', fx: { regen: 1 },     price: 2500, lv: 6 },
+  sf_aroma:    { icon: '🕯️', name: 'アロマキャンドル', desc: '全員：ステージ終了時のメンタル回復+1', fx: { regen: 1 },     price: 2500, lv: 6 },
   sf_fridge:   { icon: '🧊', name: '休憩室の冷蔵庫', desc: '全員：休憩の体力回復+1',          fx: { restHp: 1 },        price: 2500, lv: 8 },
 };
 

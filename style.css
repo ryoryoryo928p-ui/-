@@ -642,3 +642,20 @@ body.hasback .screen { padding-top: 46px; }
 .gm.gres-SSR { border-color: #f59e0b; background: linear-gradient(135deg, #fff7d6, #ffe4f1); }
 .btn.gacha10 { background: #a855f7; }
 .storefilter { justify-content: center; margin: 6px 0; }
+
+/* 🌈 LR（ファンタジーの伝説アイテム） */
+.rar-LR { background: linear-gradient(90deg, #22d3ee, #6366f1, #a855f7, #10b981); box-shadow: 0 0 6px #6366f1aa; letter-spacing: .05em; }
+.islot.lr, .fitem.lritem { border-color: #6366f1; background: linear-gradient(135deg, #ecfeff, #ede9fe 50%, #ecfdf5); box-shadow: 0 0 10px #818cf8aa; }
+.lrbox { margin: 10px auto; max-width: 380px; padding: 10px; border-radius: 14px; border: 3px solid transparent; background: linear-gradient(#fbfaff, #fbfaff) padding-box, linear-gradient(90deg, #22d3ee, #6366f1, #a855f7, #10b981) border-box; animation: lrGlow 2s ease-in-out infinite; }
+@keyframes lrGlow { 0%, 100% { box-shadow: 0 0 8px #818cf866; } 50% { box-shadow: 0 0 20px #a855f7aa; } }
+.lrchoices { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.lrpick { font: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; border-radius: 12px; border: 2px solid #c7d2fe; background: #fff; cursor: pointer; }
+.lrpick.on { border-color: #6366f1; background: #eef2ff; }
+.lrpick .gicon { font-size: 32px; }
+/* 難易度 */
+.diffs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 360px; margin: 6px auto; }
+.diff { font: inherit; border: 2px solid #e5d5b5; background: #fff; border-radius: 10px; padding: 6px 2px; display: flex; flex-direction: column; cursor: pointer; }
+.diff b { font-size: .85em; }
+.diff small { font-size: .65em; color: #777; }
+.diff.on { border-color: var(--accent); background: #fff1ec; }
+.diff.locked { background: #eee; color: #999; cursor: default; }

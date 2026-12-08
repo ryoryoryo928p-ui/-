@@ -166,7 +166,7 @@ const FX = {
     return el;
   },
 
-  // 画面中央のバナー（ターン開始など）
+  // 画面中央のバナー（ステージ開始など）
   banner(title, sub = '') {
     if (G.fast || !this.k()) return;
     this.add(`<div class="bn-title">${title}</div>${sub ? `<div class="bn-sub">${sub}</div>` : ''}`, 'fx-banner skippable', 950);
