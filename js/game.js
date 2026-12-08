@@ -32,6 +32,8 @@ const Save = {
     for (const k of ['furn', 'bring', 'charms']) if (!Array.isArray(d[k])) d[k] = [];
     if (!d.charmSel || typeof d.charmSel !== 'object') d.charmSel = {};
     if (!d.charXp || typeof d.charXp !== 'object') d.charXp = {};
+    // キャラLvの必要経験値が2倍になったので、古いセーブの経験値も2倍にしてレベルをそのままにする
+    if (!d.cxv) { for (const k of Object.keys(d.charXp)) d.charXp[k] *= 2; d.cxv = 2; }
     if (!d.hints || typeof d.hints !== 'object') d.hints = {};
     if (!d.zukan || typeof d.zukan !== 'object') d.zukan = {};
     for (const k of ['cust', 'card', 'item']) if (!d.zukan[k] || typeof d.zukan[k] !== 'object') d.zukan[k] = {};
