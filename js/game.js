@@ -2986,7 +2986,7 @@ function renderScreen() {
              🎬 演出が長いときはタップで飛ばせる。タイトルの「🎬 演出」で短め・なしにもできる<br>
              🎒 使い切りの<b>アイテムは最大${itemSlots(curLevel())}つ</b>まで（バイトレベルで増える）。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる<br>
              🎒 <b>カバン</b>：全員共通のアイテム在庫。シフトの最初に1個だけ持っていける（使ったら在庫-1、使わなければ戻る）。🎰<b>ガチャ</b>（1回${GACHA.price.toLocaleString()}円・R/SR/SSR、${GACHA.pity}回でSSR確定）で増やせて、いらないものは売れる<br>
-             🏅 <b>キャラLv</b>（最大10）：その店員で出勤するほど上がる。Lv2〜4でメンタル+1ずつ、Lv5で体力+1、Lv6〜9でスキルカードが強化、Lv10で体力・メンタル+3。上がるたびにセリフも増える。<b>バイトLvで上限が開く</b>：Lv1〜は3まで、Lv10〜6、Lv20〜7、Lv30〜8、Lv40〜9、Lv50〜10（経験値はためておける）<br>
+             🏅 <b>キャラLv</b>（最大10）：その店員で出勤するほど上がる。Lv2〜4でメンタル+1ずつ、Lv5で体力+1、Lv6〜9でスキルカードが強化、Lv10で体力・メンタル+3。上がるたびにセリフも増える。<b>バイトLvで上限が開く</b>：Lv1〜は3まで、Lv10〜6、Lv20〜7、Lv30〜8、Lv40〜9、Lv45〜10（経験値はためておける）<br>
              🧴 <b>持ち込みアイテム</b>（水筒・ハンドクリーム・メモ帳など）は、シフトごとにランダムで1つ自動で持っていく。買わなくてもOK</p>
           <p>1シフトは8ステージ。4ステージ目は休憩（店長の差し入れでアイテムが1つもらえる）。ステージを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！</p>
           <p>💴 給料は<b>所持金</b>として貯まる。🏪お店で家具や店員アイテムを買って、🏠部屋に置くと店員が強くなるよ。</p>
@@ -3125,7 +3125,7 @@ function renderScreen() {
         ${c.passive ? `<p class="passive">⭐ ${esc(c.passive)}</p>` : ''}
         ${cm ? `<p class="passive charmline">${cm.icon} 店員アイテム「${esc(cm.name)}」：${esc(cm.desc)}</p>` : ''}
         <div class="choices left">${cardHTML(skillIdOf(did), '', 'mini')}${sig}</div>
-        ${clv < 10 && SKILL_AWAKE[did] ? `<p class="hint">🌟 キャラLv10（バイトLv50で解放）で必殺が覚醒 →「${esc(SKILL_CARDS[SKILL_AWAKE[did]].name)}」</p>` : ''}
+        ${clv < 10 && SKILL_AWAKE[did] ? `<p class="hint">🌟 キャラLv10（バイトLv45で解放）で必殺が覚醒 →「${esc(SKILL_CARDS[SKILL_AWAKE[did]].name)}」</p>` : ''}
         <div class="rowbtns"><button class="btn big" onclick="G.charDetail = null; G.chooseChar('${did}')">この店員で出勤！</button>
         <button class="btn ghost" onclick="G.charDetail = null; render()">とじる</button></div>
       </div></div>`;

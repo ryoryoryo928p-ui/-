@@ -1887,7 +1887,7 @@ const SHARED_FURN = {
 // 必要経験値は v2 で2倍に（まろ決定）。古いセーブの経験値は Save.fix で2倍にしてレベルを保つ
 const CHAR_LV_XP = [0, 40, 100, 180, 280, 400, 540, 700, 880, 1080];
 // キャラLvの上限はバイトLvで解放（まろ決定）：[バイトLv, そこから上がれるキャラLv]
-const CHAR_LV_CAPS = [[1, 3], [10, 6], [20, 7], [30, 8], [40, 9], [50, 10]];
+const CHAR_LV_CAPS = [[1, 3], [10, 6], [20, 7], [30, 8], [40, 9], [45, 10]];
 const charLvCap = (blv) => CHAR_LV_CAPS.reduce((m, [l, c]) => (blv >= l ? c : m), 3);
 // 次の上限が解放されるバイトLv（なければ null）
 const charLvNextUnlock = (blv) => { const n = CHAR_LV_CAPS.find(([l]) => l > blv); return n ? { lv: n[0], cap: n[1] } : null; };
