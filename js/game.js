@@ -32,6 +32,8 @@ const Save = {
     for (const k of ['furn', 'bring', 'charms']) if (!Array.isArray(d[k])) d[k] = [];
     if (!d.charmSel || typeof d.charmSel !== 'object') d.charmSel = {};
     if (!d.charXp || typeof d.charXp !== 'object') d.charXp = {};
+    // キャラLvの必要経験値が2倍になったので、古いセーブの経験値も2倍にしてレベルをそのままにする
+    if (!d.cxv) { for (const k of Object.keys(d.charXp)) d.charXp[k] *= 2; d.cxv = 2; }
     if (!d.hints || typeof d.hints !== 'object') d.hints = {};
     if (!d.zukan || typeof d.zukan !== 'object') d.zukan = {};
     for (const k of ['cust', 'card', 'item']) if (!d.zukan[k] || typeof d.zukan[k] !== 'object') d.zukan[k] = {};
@@ -448,7 +450,7 @@ const G = {
     this.draw(Math.max(0, size - this.hand.length));
   },
   // 次の選択肢を増やす（カード効果）
-  moreOptions(n) { this.extraOffer = (this.extraOffer || 0) + n; },
+  moreOptions(n) { this.extraOffer = (this.extraOffer || 0) + n; Hint.show('more'); },
   // 今の選択肢を全部捨てて引き直す（アイテム）
   // 引き直し：お客さん1人につき1回、コストなしで今の3択を入れ替える
   redrawMax() { return 1 + ((this.ff && this.ff.redraw) || 0) + (curLevel() >= PERK_LV.redraw2 ? 1 : 0); },
@@ -500,6 +502,7 @@ const G = {
     const p = this.player;
     const fromHp = this.hpCost(cost);
     p.mental -= cost - fromHp;
+    if (cost - fromHp > 0) floatText('player', `-${cost - fromHp}💗`, 'cost');
     if (fromHp > 0) {
       p.hp -= fromHp;
       floatText('player', `無理して -${fromHp}💪`, 'dmg');
@@ -651,10 +654,12 @@ const G = {
     const ch = CAUTION.chars[this.charId] || {};
     const rate = ch.costRate || 1;
     return {
-      hp: this.player && this.player.powers.honey ? 0 : Math.floor(CAUTION.hp * rate), mental: this.player && this.player.powers.honey ? 0 : Math.ceil(CAUTION.mental * rate),
+      hp: this.cautionFree() ? 0 : Math.floor(CAUTION.hp * rate), mental: this.cautionFree() ? 0 : Math.ceil(CAUTION.mental * rate),
       success: Math.min(1, (ch.success !== undefined ? ch.success : CAUTION.success) + ((this.ff && this.ff.cautionPlus) || 0) + (curLevel() >= PERK_LV.caution ? 0.15 : 0)), penalty: ch.ratePenalty || 0,
     };
   },
+  // はちみつレモン：使っておくか、持っているだけでも次の「注意する」がタダ
+  cautionFree() { return !!(this.player && (this.player.powers.honey || (this.items || []).includes('honey'))); },
   cautionTarget() {
     { const dr = this.dailyRule(); if (dr && dr.noCaution) return null; }
     const c = this.front(1)[0];
@@ -668,6 +673,7 @@ const G = {
     if (this.player.mental < info.mental) { toast('メンタルが足りない…'); return; }
     this.cautionUsed = true;
     if (this.player.powers.honey) this.player.powers.honey = 0;
+    else if (this.items.includes('honey')) { this.items.splice(this.items.indexOf('honey'), 1); this.addLog('🍋 はちみつレモンでのどをうるおした（注意がタダ）'); }
     const def = CUSTOMERS[c.id];
     if (info.hp) this.takeHit({ hp: info.hp });
     this.loseMental(info.mental);
@@ -679,6 +685,19 @@ const G = {
       this.stats.ratePenalty = (this.stats.ratePenalty || 0) + info.penalty;
       this.addLog(`${def.name}に注意した。しぶしぶ帰っていった`);
       Sound.play('guard');
+      // ほかのお客さんもスッキリ：全員のイライラ-1、たまに次の人がお礼（メンタル+3）
+      const rest = this.waiting();
+      rest.forEach(x => { x.irr = Math.max(0, (x.irr || 0) - 1); });
+      if (rest.length) {
+        floatText('player', 'よく言った！', 'heal');
+        this.addLog('👏 並んでいる人たち「よく言った！」 全員のイライラ-1');
+        if (Math.random() < CAUTION.thanks) {
+          const nx = rest[0];
+          FX.bubble(`cust-${nx.key}`, 'ありがとね', 'happy');
+          this.addLog(`${CUSTOMERS[nx.id].emoji}「ありがとね、すっきりしたわ」 メンタル+${CAUTION.thanksMental}`);
+          this.gainMental(CAUTION.thanksMental);
+        }
+      }
     } else {
       this.addLog(`${def.name}に注意したら逆ギレされた！`);
       c.irr = (def.patience || 1) - 1;
@@ -1058,6 +1077,8 @@ const G = {
       // 岩田舎：イヤホンでメンタルへの文句は聞き流す
       if (this.charm() === 'earphone' && snap.mental) {
         floatText(`cust-${c.key}`, '🎧 聞いてない', 'guard');
+        this.addLog('🎧 イヤホンで文句を聞き流した（メンタルは減らない）');
+        Hint.show('earphone');
         this.takeHit({ hp: snap.hp });
       } else this.takeHit(snap);
       if (p.hp <= 0) break;
@@ -1594,6 +1615,8 @@ const HINTS = {
   refill: 'カードを1枚使うと、残りの手札は捨て札へ。山札から新しい3枚が自動で配られるよ（「手札に残る」カードは残る）',
   cut: '🏃このターンは割り込み客がいる！最初は並んでいないけど、カードを何枚か使うと急に先頭に割り込んでくるよ',
   shield: '✋ふせぐ＝お客さんの文句（体力・メンタルが減る）を1回なかったことにする。キレた時、またはターン終了で残ったお客さんが文句を言って帰る時に1回ずつ使われる。今使ったカードでキレても、ちゃんとふせげるよ（次のターンには消える）',
+  more: '🃏「手札+1枚」は、次に配られる選択肢が1枚増えるってこと（3枚→4枚）。重ねればもっと増えるよ',
+  earphone: '🎧「聞いてない」は岩田舎のイヤホン片耳の効果。キレられても文句を聞き流して、メンタルが減らない（体力のダメージは受ける）',
   overflow: '💡 接客であまった分は、次のお客さんに流れるよ（オーバーフロー）。手間3の人に接客5なら、残り2は2人目へ',
 };
 const Hint = {
@@ -2106,6 +2129,7 @@ function renderScreen() {
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
              😌 列が長くて「+N人」にまとめられている人は、見えていない間は<b>イライラしない</b>（ボスはいつも見えていて、イライラもたまる）<br>
+             🗣️ <b>注意する</b>：先頭の非常識なお客さんを帰らせる（1ターン1回）。成功すると並んでいる全員のイライラ-1、たまに次の人がお礼でメンタル+3<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる<br>
              ✋ <b>ふせぐ</b>：お客さんの文句（キレた時・ターン終了で残った時）を1回まるごとなかったことにする。そのカードでキレても防げる。次のターンには消える<br>
              🎬 演出が長いときはタップで飛ばせる。タイトルの「🎬 演出」で短め・なしにもできる<br>
@@ -2222,7 +2246,11 @@ function renderScreen() {
       detail = `<div class="modal" onclick="if (event.target === this) { G.charDetail = null; render(); }"><div class="modal-in chardetail">
         <div class="chead">${charIcon(c, 'cemoji')}
           <div><div class="cname2">${esc(c.name)}</div><div class="crole">${esc(c.role)}・${esc(c.style || '')}</div>
-          <div class="cstat">💪 体力 ${c.hp} ・ 💗 メンタル ${c.mental}${bonus ? `（部屋の家具で ${bonus}）` : ''}</div></div></div>
+          <div class="cstat">${(() => {
+            const hpB = cbn.hp + ff.maxHp, mB = cbn.mental + ff.maxMental;
+            const why = (lv, fu) => [lv ? `キャラLv+${lv}` : '', fu ? `家具+${fu}` : ''].filter(Boolean).join('・');
+            return `💪 体力 ${c.hp}${hpB ? `→<b>${c.hp + hpB}</b><small>（${why(cbn.hp, ff.maxHp)}）</small>` : ''} ・ 💗 メンタル ${c.mental}${mB ? `→<b>${c.mental + mB}</b><small>（${why(cbn.mental, ff.maxMental)}）</small>` : ''}`;
+          })()}<br><small class="hint">持ち込みアイテムで増えることもあるよ（🧴ハンドクリームならメンタル+${BRING_CREAM_MENTAL}）</small></div></div></div>
         <p class="passive charlvline">🏅 キャラLv${clv}/10${cbText ? `（${cbText}）` : ''}<br><small>💬「${esc(CHAR_LINES[did][clv - 1])}」</small></p>
         <p>${esc(c.desc)}</p>
         ${c.passive ? `<p class="passive">⭐ ${esc(c.passive)}</p>` : ''}

@@ -46,7 +46,7 @@ const CARDS = {
   },
   rejibukuro: {
     name: 'レジ袋ご利用ですか？', cost: 1, type: 'serve', rarity: 'common', lv: 5, dest: 'deck',
-    text: '接客2\n次の選択肢+1',
+    text: '接客2\n次の手札+1枚',
     play: (g, t) => { g.serve(t, 2); g.moreOptions(1); },
   },
   gmen: {
@@ -111,7 +111,7 @@ const CARDS = {
   // ----- Lv16〜50は5レベルごとに1枚 -----
   shinamaki: {
     name: '品出しのついでに', cost: 1, type: 'support', rarity: 'common', lv: 20, dest: 'deck',
-    text: 'ガード+2\n次の選択肢+1',
+    text: 'ガード+2\n次の手札+1枚',
     play: (g) => { g.gainGuard(2); g.moreOptions(1); },
   },
   kokoroire: {
@@ -158,7 +158,7 @@ const CARDS = {
   },
   nenmatsu: {
     name: '年末商戦モード', cost: 3, type: 'power', rarity: 'rare', lv: 10,
-    text: 'このシフト中ずっと\n毎ターン最初の\n選択肢+1',
+    text: 'このシフト中ずっと\n毎ターン最初の\n手札+1枚',
     play: (g) => { g.player.powers.offer = (g.player.powers.offer || 0) + 1; },
   },
   kanshabi: {
@@ -325,12 +325,12 @@ const CARDS = {
   // ===== 岩田舎（ぶっきらぼうな男子高校生・コンボ型） =====
   unazuku: { char: 'iwataya',
     name: '黙ってうなずく', cost: 1, type: 'guard', rarity: 'basic', dest: 'stay',
-    text: 'ガード+2\n次の選択肢+1',
+    text: 'ガード+2\n次の手札+1枚',
     play: (g) => { g.gainGuard(2); g.moreOptions(1); },
   },
   tebayaku: { char: 'iwataya',
     name: '手早くスキャン', cost: 1, type: 'serve', rarity: 'basic',
-    text: '接客3\n次の選択肢+1',
+    text: '接客3\n次の手札+1枚',
     play: (g, t) => { g.serve(t, 3); g.moreOptions(1); },
   },
   mendou: { char: 'iwataya',
@@ -546,7 +546,7 @@ const CARDS = {
   // ===== 田原くん（他店から来たベテランアルバイター・オールラウンダー） =====
   t_help: { char: 'tahara',
     name: '「ヘルプ入ります！」', cost: 1, type: 'serve', rarity: 'basic',
-    text: '接客3\n次の選択肢+1',
+    text: '接客3\n次の手札+1枚',
     play: (g, t) => { g.serve(t, 3); g.moreOptions(1); },
   },
   t_yoso: { char: 'tahara',
@@ -571,7 +571,7 @@ const CARDS = {
   },
   t_kuchikomi: { char: 'tahara',
     name: '「この店、いい店ですね」', cost: 1, type: 'support', rarity: 'common', lv: 21,
-    text: '並んでいる全員の\nイライラ-1\n次の選択肢+1',
+    text: '並んでいる全員の\nイライラ-1\n次の手札+1枚',
     play: (g) => { g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); }); g.moreOptions(1); },
   },
   t_allround: { char: 'tahara',
@@ -608,7 +608,7 @@ const CARDS = {
   },
   s_dandori: { char: 'shimokuni',
     name: '段取りの確認', cost: 1, type: 'support', rarity: 'common', lv: 30,
-    text: 'メンタル+2\n次の選択肢+1',
+    text: 'メンタル+2\n次の手札+1枚',
     play: (g) => { g.gainMental(2); g.moreOptions(1); },
   },
   s_kaigi: { char: 'shimokuni',
@@ -655,7 +655,7 @@ const CARDS = {
   },
   i_warifuri: { char: 'inari',
     name: 'レジの割りふり', cost: 2, type: 'support', rarity: 'common', lv: 41,
-    text: '並んでいる全員の\nイライラ-2\n次の選択肢+1',
+    text: '並んでいる全員の\nイライラ-2\n次の手札+1枚',
     play: (g) => { g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 2); }); g.moreOptions(1); },
   },
   i_gourei: { char: 'inari',
@@ -859,7 +859,7 @@ const CHARS = {
     hp: 12, mental: 15,
     ownCardDraw: 1,
     iiHalf: true,
-    passive: '手際がいい：岩田舎専用のカードを使うと、次の選択肢が1枚増える。でも愛想がないので、いいお客さんからのメンタル回復は半分',
+    passive: '手際がいい：岩田舎専用のカードを使うと、次に配られる手札（選択肢）が1枚増える（3枚→4枚…と重なる）。でも愛想がないので、いいお客さんからのメンタル回復は半分',
     desc: '無口だけど手は速い。カードをどんどん引いて一気にさばくコンボ型！',
     skillCard: 'kousoku',
     charm: { id: 'earphone', icon: '🎧', name: 'イヤホン（片耳）', desc: 'お客さんにキレられてもメンタルは減らない' },
@@ -870,7 +870,7 @@ const CHARS = {
     hp: 11, mental: 20,
     unlockLv: 3,
     dojiko: { crit: 0.35, doji: 0.15, super: 0.05 },
-    passive: 'ドジ：カードを使うたびに5%で超大成功（効果3倍）、35%で大成功（効果2倍）、15%でドジ（効果なし＋全員のイライラ+1）',
+    passive: 'ドジ：カードを使うたびに5%で超大成功（効果3倍）、35%で大成功（効果2倍）、15%でドジ（効果なし＋全員のイライラ+1）、残り45%はふつうに効く',
     desc: 'まだ入ったばかりの新人。運が良ければ大活躍、悪ければ大ピンチの運まかせ型！',
     skillCard: 'nantoka',
     charm: { id: 'bansoukou', icon: '🩹', name: 'ばんそうこう', desc: 'ドジったときメンタル+2' },
@@ -1201,7 +1201,7 @@ const ITEMS = {
   smile0:  { name: 'スマイル0円',   icon: '😊', price: 700,  lv: 3, text: '先頭のお客さんのイライラ0', use: (g) => { const c = g.front(1)[0]; if (c) c.irr = 0; } },
   kago:    { name: '追加のカゴ',   icon: '🧺', price: 1200, lv: 5, text: '前から2人に接客3',      use: (g) => g.front(2).forEach(c => g.serve(c, 3, false)) },
   gum:     { name: 'ミントガム',   icon: '🍃', price: 900,  lv: 6, text: '次の接客カード+3',      use: (g) => { g.player.nextBonus += 3; } },
-  honey:   { name: 'はちみつレモン', icon: '🍋', price: 1000, lv: 2, text: 'このシフト中、次の「注意する」がタダ（体力・メンタル0）', use: (g) => { g.player.powers.honey = 1; } },
+  honey:   { name: 'はちみつレモン', icon: '🍋', price: 1000, lv: 2, text: '次の「注意する」がタダ（体力・メンタル0）。持っているだけで自動で使われる', use: (g) => { g.player.powers.honey = 1; } },
   gunte:   { name: '軍手',         icon: '🧤', price: 2000, lv: 4, text: 'このシフト中ずっと、毎ターン最初のカードのコスト-1', use: (g) => { g.player.powers.gunte = 1; } },
   yusen:   { name: '有線放送',     icon: '📻', price: 1800, lv: 7, text: 'このシフト中ずっと、カード4枚ごとに全員のイライラ-1', use: (g) => { g.player.powers.yusen = 1; } },
   shifthyo: { name: 'シフト表',    icon: '📋', price: 1500, lv: 9, text: '今日の休憩で、行動を2つ選べる（休憩前に使う）', use: (g) => { g.restBonus = 1; } },
@@ -1347,6 +1347,8 @@ const EVENTS = {
 const CAUTION = {
   hp: 1, mental: 3,
   success: 0.7,           // 成功する確率。失敗するとその人がすぐキレる
+  // 成功すると並んでいる全員のイライラ-1。さらに thanks の確率で次の人がお礼（メンタル+thanksMental）
+  thanks: 0.35, thanksMental: 3,
   // キャラごとの違い
   chars: {
     oomoto:  { costRate: 0.5 },                  // ベテランなのでコスト半分
@@ -1573,7 +1575,8 @@ const SHARED_FURN = {
 };
 
 // ===== キャラごとのレベル（最大10。そのキャラで出勤すると上がる） =====
-const CHAR_LV_XP = [0, 20, 50, 90, 140, 200, 270, 350, 440, 540];
+// 必要経験値は v2 で2倍に（まろ決定）。古いセーブの経験値は Save.fix で2倍にしてレベルを保つ
+const CHAR_LV_XP = [0, 40, 100, 180, 280, 400, 540, 700, 880, 1080];
 // キャラLvのボーナス：Lv2〜4でメンタル+1ずつ、Lv5で体力+1、Lv6〜9でスキル強化、Lv10で体力・メンタル+3
 function charLvBonus(lv) {
   return {

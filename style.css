@@ -558,3 +558,4 @@ body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.n
 .irrbar { display: inline-block; width: 48px; height: 7px; border-radius: 4px; background: #e6ded3; overflow: hidden; vertical-align: middle; }
 .irrbar i { display: block; height: 100%; background: var(--accent); }
 .qchip.more small { display: block; font-size: 10px; }
+.float.cost { color: #d0609a; font-size: .85em; }
