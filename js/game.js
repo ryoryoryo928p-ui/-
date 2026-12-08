@@ -353,7 +353,7 @@ const G = {
   turnIdx: 0,     // curShift() の何番目か
   queue: [],      // レジに並んでいるお客さん
   target: null,
-  drawPile: [], hand: [], discard: [], exhausted: [],
+  drawPile: [], hand: [], discard: [], exhausted: [], benched: [],
   playedThisTurn: 0,
   stats: { served: 0, came: 0 },
   busy: false,
@@ -439,7 +439,7 @@ const G = {
     if (this.bagChoice && this.bagPre === 'none') this.bagChoice = false;
     else if (this.bagChoice && this.bagPre && this.bagPre !== 'ask' && this.applyBag(this.bagPre)) this.bagChoice = false;
     this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
-    this.hand = []; this.discard = []; this.exhausted = [];
+    this.hand = []; this.discard = []; this.exhausted = []; this.benched = [];
     this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0, hpLost: 0, byCust: {}, claimServed: 0 };
     this.eventsSeen = [];
     this.stall = 0;
@@ -703,6 +703,7 @@ const G = {
     const dest = d.type === 'power' ? 'power' : (d.dest || 'discard');
     const keep = [];
     if (dest === 'gone') this.exhausted.push(c);
+    else if (dest === 'stage') this.benched.push(c);   // このステージ中は除外、ステージ終了で捨て札へ
     else if (dest === 'stay') keep.push(c);
     else if (dest === 'deck') this.drawPile.splice(Math.floor(Math.random() * (this.drawPile.length + 1)), 0, c);
     else if (dest === 'discard') this.discard.push(c);
@@ -1644,8 +1645,9 @@ const G = {
     if (this.extraPick && this.studyPick) { this.studyPick = false; this.extraPick = false; this.gainMental(1); }
     this.extraPick = false;
     this.busy = true;
-    this.discard.push(...this.hand);
+    this.discard.push(...this.hand, ...(this.benched || []));
     this.hand = [];
+    this.benched = [];
     this.target = null;
     render();
     const p = this.player;
@@ -2101,7 +2103,7 @@ function toast(msg) {
 }
 
 // ===== 描画 =====
-const DEST_LABEL = { stay: '↩ 使っても残る', deck: '🔁 山札に戻る', gone: '✖ 使うと消える' };
+const DEST_LABEL = { stay: '↩ 使っても残る', deck: '🔁 山札に戻る', gone: '✖ 使うと消える', stage: '⏸ ステージ中は除外' };
 const TYPE_NAME = { serve: '接客', guard: '守り', support: 'サポート', power: '心得', skill: 'スキルカード' };
 
 function cardHTML(id, attrs = '', extraCls = '', hpPay = 0, costOverride = null, note = '') {
@@ -2286,6 +2288,7 @@ const DEST_HELP = {
   stay: '↩ 使っても手札に残る（次の選択肢にもそのまま残る）',
   deck: '🔁 使うと山札のどこかに戻る（またすぐ配られることも）',
   gone: '✖ 使うとこのシフト中は消える',
+  stage: '⏸ 使うとこのステージ中は除外（ステージ終了で捨て札に戻る）',
   power: '✨ 心得：使うとこのシフト中ずっと効く（カードは消える）',
 };
 const LongPress = {
