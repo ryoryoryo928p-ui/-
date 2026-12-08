@@ -1043,7 +1043,7 @@ const CHARS = {
     passive: '世間話：カードで💬世間話をためる。カードを使うたびに、世間話がたまっているお客さん全員の手間が世間話の数だけ減り、世間話は1減る（世間話は最大5。重ねるほど後からじわじわ効く）',
     desc: '話しはじめると止まらないパートさん。すぐには片づかないけど、気づけば列が終わっている毒タイプ！',
     skillCard: 'soieba',
-    charm: { id: 'gokinjo', icon: '📒', name: 'ご近所手帳', desc: 'お会計したお客さんに残っていた世間話を、次のお客さんに引きつぐ' },
+    charm: { id: 'gokinjo', icon: '📒', name: 'ご近所手帳', desc: 'ステージ開始時、先頭のお客さんに世間話+2' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'saikin', 'saikin', 'uwasa', 'unun'],
   },
   kana: {

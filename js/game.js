@@ -578,6 +578,8 @@ const G = {
     if (this.stallActive) this.addLog('🧔 買い忘れおっちゃんがまだ戻らない…最初の接客カードは空振り');
     // 来ただけでメンタルが削られるお客さん（BBQに向かう集団）
     this.queue.forEach(c => this.arriveEffect(c));
+    // ご近所手帳（近川さん）：ステージ開始時、先頭のお客さんに世間話+2
+    if (this.charm() === 'gokinjo' && this.front(1)[0]) this.gossip(this.front(1)[0], 2);
     this.extraOffer = (this.player.powers.offer || 0) + (this.turnIdx === 0 && this.charm() === 'helpmemo' ? 1 : 0);
     this.dealOffer();
     this.busy = false;
@@ -1524,12 +1526,7 @@ const G = {
     FX.burst(`cust-${c.key}`);
     this.stats.served++;
     const def = CUSTOMERS[c.id];
-    // ご近所手帳：残っていた世間話を次のお客さんへ
-    if (c.gossip > 0 && this.charm() === 'gokinjo') {
-      const nx = this.waiting().find(x => x !== c);
-      if (nx && !CUSTOMERS[nx.id].noGossip) { nx.gossip = Math.min(this.gossipMax(), (nx.gossip || 0) + c.gossip); floatText(`cust-${nx.key}`, `💬+${c.gossip}`, 'guard'); }
-      c.gossip = 0;
-    }
+    c.gossip = 0;   // 世間話はそのお客さんと一緒に消える（引きつぎなし）
     if (!this.stats.byCust) this.stats.byCust = {};
     this.stats.byCust[c.id] = (this.stats.byCust[c.id] || 0) + 1;
     if (def.kind === 'claim' || def.kind === 'boss') this.stats.claimServed = (this.stats.claimServed || 0) + 1;
