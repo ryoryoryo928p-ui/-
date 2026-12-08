@@ -101,7 +101,7 @@ const Tut = {
       <h3>${r.ok ? '✅ できた！' : '🤔 もう一歩'}　${esc(st.title)}</h3>
       <p>${esc(r.msg)}</p>
       <div class="tutsum">💪 ${T.start.hp}→${p.hp}　💗 ${T.start.mental}→${p.mental}　使ったカード ${G.playedThisTurn}枚</div>
-      <details ${T.notes.length <= 4 ? 'open' : ''}><summary>📜 なにが起きたか（${T.notes.length}件）</summary><pre class="tutlog">${esc(T.notes.join('\n'))}</pre></details>
+      <details><summary>📜 なにが起きたか（${T.notes.length}件）</summary><pre class="tutlog">${esc(T.notes.join('\n'))}</pre></details>
       <div class="rowbtns"><button class="btn ghost" onclick="Tut.retry()">↺ もう一回</button><button class="btn big" onclick="${last && st.skill ? 'Tut.finish()' : 'Tut.next()'}">${last && st.skill ? '研修おわり' : 'つぎへ'}</button></div>
     </div></div>`;
   },
