@@ -440,8 +440,12 @@ const CARDS = {
   },
   nagabanashi: { char: 'chikagawa',
     name: '長話', cost: 2, type: 'support', rarity: 'common', lv: 8,
-    text: '先頭に世間話+5',
-    play: (g, t) => g.gossip(t, 5),
+    text: '先頭に世間話+4\n並んでいるクレーマーの\nイライラ+1',
+    play: (g, t) => {
+      g.gossip(t, 4);
+      // 長話につかまって、後ろのクレーマーがイライラ（ここではキレない）
+      g.waiting().filter(c => ['claim', 'boss'].includes(CUSTOMERS[c.id].kind)).forEach(c => { const max = g.patOf(c); if (max) { c.irr = Math.min(max - 1, (c.irr || 0) + 1); floatText(`cust-${c.key}`, '😤+1', 'dmg'); } });
+    },
   },
   otokujoho: { char: 'chikagawa',
     name: 'お得情報おしえたげる', cost: 1, type: 'support', rarity: 'common', lv: 9, dest: 'deck',
@@ -450,13 +454,25 @@ const CARDS = {
   },
   idobata: { char: 'chikagawa',
     name: '井戸端会議', cost: 2, type: 'support', rarity: 'rare', lv: 10, dest: 'gone',
-    text: '全員の世間話を2倍',
-    play: (g) => g.waiting().filter(c => c.gossip > 0).forEach(c => g.gossip(c, c.gossip, true)),
+    text: '並んでいる全員に\n世間話+3',
+    play: (g) => g.waiting().forEach(c => g.gossip(c, 3)),
   },
   kuchikomi: { char: 'chikagawa',
     name: '口コミの女王', cost: 3, type: 'power', rarity: 'rare', lv: 11,
-    text: 'このシフト中ずっと\n世間話をつけるとき+1',
-    play: (g) => { g.player.powers.gossipPlus = (g.player.powers.gossipPlus || 0) + 1; },
+    text: 'このシフト中ずっと\n世間話の上限が5→7',
+    play: (g) => { g.player.powers.gossipCap = (g.player.powers.gossipCap || 0) + 2; },
+  },
+  hanashiochi: { char: 'chikagawa',
+    name: '話のオチ', cost: 1, type: 'serve', rarity: 'common', lv: 9,
+    text: '先頭の世間話を全部使って\n並んでいる全員に\nその数だけ接客',
+    play: (g, t) => {
+      const f = g.front(1)[0];
+      const n = f ? (f.gossip || 0) : 0;
+      if (!n) { g.addLog('話のオチ…先頭に世間話がなかった'); return; }
+      f.gossip = 0;
+      g.addLog(`近川「…ってわけなのよ〜！」 オチで列じゅうが笑った（接客${n}）`);
+      g.waiting().forEach(c => g.serve(c, n, false));
+    },
   },
 
   // ===== カーナくん（まじめな留学生・学習型） =====

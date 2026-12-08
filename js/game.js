@@ -1255,9 +1255,11 @@ const G = {
     if (CUSTOMERS[c.id].noGossip) { floatText(`cust-${c.key}`, '😶……', 'guard'); return; }   // 無言の客：世間話が付かない
     const add = raw ? n : n + (this.player.powers.gossipPlus || 0) + (this.charm() === 'kairanban' ? 1 : 0);
     const before = c.gossip || 0;
-    c.gossip = Math.min(GOSSIP_MAX, before + add);
-    floatText(`cust-${c.key}`, c.gossip > before ? `💬+${c.gossip - before}` : `💬上限${GOSSIP_MAX}`, 'guard');
+    c.gossip = Math.min(this.gossipMax(), before + add);
+    floatText(`cust-${c.key}`, c.gossip > before ? `💬+${c.gossip - before}` : `💬上限${this.gossipMax()}`, 'guard');
   },
+  // 世間話の上限（口コミの女王で+2）
+  gossipMax() { return GOSSIP_MAX + ((this.player && this.player.powers.gossipCap) || 0); },
   // カードを使うたびに、世間話の数だけ手間が減り、世間話は1減る（上限5・まろ決定）
   gossipTick() {
     for (const c of this.waiting()) {
@@ -1520,7 +1522,7 @@ const G = {
     // ご近所手帳：残っていた世間話を次のお客さんへ
     if (c.gossip > 0 && this.charm() === 'gokinjo') {
       const nx = this.waiting().find(x => x !== c);
-      if (nx && !CUSTOMERS[nx.id].noGossip) { nx.gossip = Math.min(GOSSIP_MAX, (nx.gossip || 0) + c.gossip); floatText(`cust-${nx.key}`, `💬+${c.gossip}`, 'guard'); }
+      if (nx && !CUSTOMERS[nx.id].noGossip) { nx.gossip = Math.min(this.gossipMax(), (nx.gossip || 0) + c.gossip); floatText(`cust-${nx.key}`, `💬+${c.gossip}`, 'guard'); }
       c.gossip = 0;
     }
     if (!this.stats.byCust) this.stats.byCust = {};
