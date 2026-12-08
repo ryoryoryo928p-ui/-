@@ -395,7 +395,7 @@ const G = {
     // たまに深夜シフト
     this.night = (dr && dr.night) || Math.random() < NIGHT.chance;
     if (this.night && this.bring === 'neckwarmer') { this.player.maxHp += 2; this.player.hp = this.player.maxHp; }
-    FX.banner(this.night ? `${this.dayLabel()}（深夜）` : this.dayLabel(), this.night ? '深夜シフト！ 客は少ないけどクセが強い…' : this.bringChoice ? 'シフトスタート！ 持ち込みアイテムを選ぼう' : this.bring ? `シフトスタート！ 持ち込み：${BRING[this.bring].icon}${BRING[this.bring].name}` : (dr ? `📅 今日のお題：${dr.name}` : 'シフトスタート！'));
+    FX.banner(this.night ? `${this.dayLabel()}（深夜）` : this.dayLabel(), this.night ? '深夜シフト！ 客は少ないけどクセが強い…' : this.bagChoice ? 'シフトスタート！ 今日の持ち込みを選ぼう' : this.bringChoice ? 'シフトスタート！ 持ち込みアイテムを選ぼう' : this.bring ? `シフトスタート！ 持ち込み：${BRING[this.bring].icon}${BRING[this.bring].name}` : (dr ? `📅 今日のお題：${dr.name}` : 'シフトスタート！'));
     this.turnIdx = 0;
     this.lastToilet = -99;
     this.log = [];
@@ -753,6 +753,12 @@ const G = {
       this.bagItem = id;
       this.bagUsed = false;
       this.addLog(`🎒 カバンから${ITEMS[id].icon}${ITEMS[id].name}を持ってきた`);
+      // 持ち込みは1個まで：カバンから持っていったら、ランダムの持ち込みはなし
+      const p = this.player;
+      if (this.bring === 'cream') { p.maxMental -= BRING_CREAM_MENTAL; p.mental = Math.min(p.mental, p.maxMental); }
+      if (this.night && this.bring === 'neckwarmer') { p.maxHp -= 2; p.hp = Math.min(p.hp, p.maxHp); }
+      this.bring = null;
+      this.bringChoice = null;
     }
     this.bagChoice = false;
     render();
@@ -2056,8 +2062,8 @@ function bagPickModal() {
   const rows = RARITIES.map(r => GACHA.pool[r].filter(id => Bag.count(id)).map(id => `<button class="evbtn" onclick="G.pickBag('${id}')"><b>${RARITY_LABEL[r]} ${ITEMS[id].icon} ${esc(ITEMS[id].name)} <small>×${Bag.count(id)}</small></b><small>${esc(ITEMS[id].text)}</small></button>`).join('')).join('');
   return `<div class="modal"><div class="modal-in evbox bagpick">
     <h2>🎒 カバンから1個持っていく？</h2>
-    <p class="hint">使ったら在庫が1個へる。使わなかったらカバンに戻るよ</p>
-    <div class="evchoices">${rows}<button class="evbtn ghostbtn" onclick="G.pickBag(null)"><b>今日は持っていかない</b></button></div>
+    <p class="hint">持ち込みは1個まで。カバンから選ぶと今日のランダム持ち込み${G.bringChoice ? '（2択）' : G.bring ? `（${BRING[G.bring].icon}${esc(BRING[G.bring].name)}）` : ''}はなしになるよ。使ったら在庫-1、使わなかったらカバンに戻る</p>
+    <div class="evchoices">${rows}<button class="evbtn ghostbtn" onclick="G.pickBag(null)"><b>カバンからは持っていかない</b><small>${G.bringChoice ? 'いつもどおり持ち込みを2つから選ぶ' : G.bring ? `いつもどおり ${BRING[G.bring].icon}${esc(BRING[G.bring].name)} を持っていく` : ''}</small></button></div>
   </div></div>`;
 }
 function bringModal() {
@@ -2713,9 +2719,9 @@ function renderScreen() {
       <div class="hand">${hand}</div>
       ${G.event && !G.eventHidden ? eventModal() : ''}
       ${!G.event && G.pendingItem ? swapModal() : ''}
-      ${!G.event && G.bringChoice ? bringModal() : ''}
+      ${!G.event && G.bagChoice ? bagPickModal() : ''}
+      ${!G.event && !G.bagChoice && G.bringChoice ? bringModal() : ''}
       ${G.reorderPick ? reorderModal() : ''}
-      ${!G.event && !G.bringChoice && G.bagChoice ? bagPickModal() : ''}
       ${!G.event && !G.bringChoice && !G.bagChoice && G.rareChoice ? rareModal() : ''}
       <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(G.skillCost()) : 0, G.skillCost())}</div>
       <div class="sidebtns">
