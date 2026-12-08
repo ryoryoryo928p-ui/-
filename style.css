@@ -559,3 +559,10 @@ body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.n
 .irrbar i { display: block; height: 100%; background: var(--accent); }
 .qchip.more small { display: block; font-size: 10px; }
 .float.cost { color: #d0609a; font-size: .85em; }
+/* SS以上のランク */
+.rank-SS { color: #f0a020; text-shadow: 0 0 8px #ffd76a; }
+.rank-SSS { color: #ff7a1a; text-shadow: 0 0 10px #ffc04a; }
+.rank-S4 { color: #e0408a; text-shadow: 0 0 10px #ff9ccf; }
+.rank-S5 { color: #8a4be0; text-shadow: 0 0 12px #c9a2ff; }
+.rank-Z { background: linear-gradient(90deg, #ff4d6d, #ffb84d, #4dd6ff, #a24dff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 6px #fff); }
+.rank.rank-SS, .rank.rank-SSS, .rank.rank-S4, .rank.rank-S5 { letter-spacing: -.04em; }

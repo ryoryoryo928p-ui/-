@@ -188,7 +188,7 @@ const CARDS = {
   },
   densetsuclerk: {
     name: '伝説のレジ係', cost: 3, type: 'power', rarity: 'rare', lv: 50,
-    text: 'このシフト中ずっと\nカードを使うたび\n前のお客さんに接客2',
+    text: 'このシフト中ずっと\nカードを使うたび\n先頭のお客さんに接客2',
     play: (g) => { g.player.powers.drawServe = (g.player.powers.drawServe || 0) + 2; },
   },
   sumimasen: {
@@ -236,7 +236,7 @@ const CARDS = {
   },
   dash: { char: 'hinata',
     name: 'ダッシュで袋詰め', cost: 1, type: 'serve', rarity: 'common', lv: 1,
-    text: '前のお客さんから\n接客2を3回',
+    text: '先頭のお客さんから\n接客2を3回',
     play: (g) => { for (let i = 0; i < 3; i++) g.serve(g.front(1)[0], 2); },
   },
   aisou: { char: 'hinata',
@@ -293,7 +293,7 @@ const CARDS = {
   },
   nagare: { char: 'oomoto',
     name: '流れるような会計', cost: 1, type: 'serve', rarity: 'common', lv: 1,
-    text: '接客2を2回\n(前のお客さんから)',
+    text: '接客2を2回\n(先頭のお客さんから)',
     play: (g) => { g.serve(g.front(1)[0], 2); g.serve(g.front(1)[0], 2); },
   },
   ocha: { char: 'oomoto',
@@ -340,7 +340,7 @@ const CARDS = {
   },
   katate: { char: 'iwataya',
     name: '片手スキャン', cost: 1, type: 'serve', rarity: 'common', lv: 1,
-    text: '前のお客さんから\n接客1を5回',
+    text: '先頭のお客さんから\n接客1を5回',
     play: (g) => { for (let i = 0; i < 5; i++) g.serve(g.front(1)[0], 1); },
   },
   arigatou: { char: 'iwataya',
@@ -360,7 +360,7 @@ const CARDS = {
   },
   zone: { char: 'iwataya',
     name: 'ゾーン突入', cost: 2, type: 'power', rarity: 'rare', lv: 3,
-    text: 'このシフト中ずっと\nカードを使うたび\n前のお客さんに接客1',
+    text: 'このシフト中ずっと\nカードを使うたび\n先頭のお客さんに接客1',
     play: (g) => { g.player.powers.drawServe = (g.player.powers.drawServe || 0) + 1; },
   },
   honki: { char: 'iwataya',
@@ -392,7 +392,7 @@ const CARDS = {
   },
   hisshi: { char: 'ishimachi',
     name: '必死のレジ打ち', cost: 2, type: 'serve', rarity: 'common', lv: 1,
-    text: '接客3を2回\n(前のお客さんから)',
+    text: '接客3を2回\n(先頭のお客さんから)',
     play: (g) => { g.serve(g.front(1)[0], 3); g.serve(g.front(1)[0], 3); },
   },
   tamatensai: { char: 'ishimachi',
@@ -472,8 +472,8 @@ const CARDS = {
   },
   benkyou: { char: 'kana',
     name: '休憩中のお勉強', cost: 1, type: 'support', rarity: 'basic', dest: 'deck',
-    text: '先頭のお客さんの\nタイプを1つ覚える',
-    play: (g) => { const c = g.front(1)[0]; if (c) g.learn(c, 1); },
+    text: '先頭のお客さんの\nタイプを1つ覚える\n残りの2枚から\nもう1枚使える\n(使わないなら💗+1)',
+    play: (g) => { const c = g.front(1)[0]; if (c) g.learn(c, 1); g.pickLeft = (g.pickLeft || 0) + 1; g.studyPick = true; },
   },
   kokoroe: { char: 'kana',
     name: '「かしこまりました」', cost: 1, type: 'serve', rarity: 'common', lv: 10,
@@ -1118,10 +1118,24 @@ const WAGE = {
   perClaimer: 300,   // クレーマーをお会計できたら
   boss: 2000,        // 伝説のクレーマーをお会計できたら
   bossMid: 1000,     // 5ターン目の伝説のクレーマー（下見）をお会計できたら
-  rankBonus: { S: 2000, A: 1000, B: 500, C: 0, D: 0 },
+  rankBonus: { Z: 30000, S5: 15000, S4: 9000, SSS: 5000, SS: 3500, S: 2000, A: 1000, B: 500, C: 0, D: 0 },
 };
 // お会計率（%）でランクが決まる。伝説のクレーマーをさばくと1段階アップ、店長に任せると1段階ダウン
+// SS・SSS はお会計率では決まらない。Sを取ったうえで条件を満たすと上がる（バイトレベルで解禁）
+// 下から順にチェックして、条件を満たすかぎり上がっていく
+const RANK_UP = [
+  { rank: 'SS',  lv: 10, rate: 95,  hpRate: 0.5, desc: 'お会計率95%以上・体力が半分以上残っている' },
+  { rank: 'SSS', lv: 25, rate: 100, hpRate: 0.8, boss: true, desc: 'お会計率100%・最後のボスを撃退・体力が8割以上残っている' },
+  { rank: 'S4',  lv: 30, rate: 100, hpRate: 0.9, boss: true, noSkip: true, desc: 'SSSの条件＋体力9割以上・店長に1回も任せない（下見のボスも自分で対応）' },
+  { rank: 'S5',  lv: 40, rate: 100, hpRate: 1, boss: true, noSkip: true, noDmg: true, desc: 'S4の条件＋体力を1回も減らさない（ノーダメージ）' },
+  { rank: 'Z',   lv: 50, rate: 100, hpRate: 1, boss: true, noSkip: true, noDmg: true, noSnap: true, desc: 'S5の条件＋1回もキレられない' },
+];
 const RANKS = [
+  { rank: 'Z', rate: 999, comment: '……これが、接客の到達点。' },
+  { rank: 'S5', rate: 999, comment: '完ぺき。店長が泣いてる' },
+  { rank: 'S4', rate: 999, comment: '伝説を超えた接客！' },
+  { rank: 'SSS', rate: 999, comment: '接客無双！！ 伝説がまた1つ増えた' },
+  { rank: 'SS', rate: 999, comment: '神接客！ お客さんから拍手が起きた！' },
   { rank: 'S', rate: 90, comment: '伝説の店員！店長も感動！' },
   { rank: 'A', rate: 80, comment: 'すばらしい接客でした' },
   { rank: 'B', rate: 65, comment: 'いい感じ！' },
@@ -1180,7 +1194,7 @@ function lvDiff(lv) {
     wage: LV_DIFF.wage * (Math.min(lv, 15) - 1) + LV_DIFF.wageLate * Math.max(0, lv - 15),
   };
 }
-const RANK_XP = { S: 30, A: 20, B: 10, C: 5, D: 0 };
+const RANK_XP = { Z: 120, S5: 80, S4: 60, SSS: 50, SS: 40, S: 30, A: 20, B: 10, C: 5, D: 0 };
 
 // ----- トイレ休憩 -----
 // プレイ中いつでも行ける。一度行ったら次は2ターン後から
@@ -1224,19 +1238,19 @@ const LV_PERKS = {
   6: ['🏪 お店に「みんなの小物」が増えた（🕯️）'],
   7: ['🗣️ 新しい店員「近川さん」が加入！'],
   8: ['🏪 お店に「みんなの小物」が増えた（🧊）'],
-  10: ['🛒 お店に新しいアイテム「🍙おにぎり」', '👹 最終ボスに「🧙ポイントカード仙人」が加わった'],
+  10: ['🏅 評価「SS」が解禁（Sの上）', '🛒 お店に新しいアイテム「🍙おにぎり」', '👹 最終ボスに「🧙ポイントカード仙人」が加わった'],
   18: ['🏠 部屋の家具・第2弾がお店に並んだ'],
   20: ['🎒 持ち物を4つまで持てるように', '🛒 お店に新しいアイテム「🧊冷えピタ」', '👹 最終ボスに「👸返品の女王」が加わった・ふつうの列に😈通りすがりの伝説のクレーマーがまぎれるように'],
-  25: ['🎁 持ち込みアイテムを2つから選べるように'],
+  25: ['🏅 評価「SSS」が解禁（SSの上）', '🎁 持ち込みアイテムを2つから選べるように'],
   26: ['🏠 部屋の家具・第2弾（その2）がお店に並んだ'],
-  30: ['🔄 引き直しがお客さん1人につき2回に', '👹 最終ボスに「🚩開店ダッシュ軍団」が加わった'],
+  30: ['🏅 評価「S4」が解禁', '🔄 引き直しがお客さん1人につき2回に', '👹 最終ボスに「🚩開店ダッシュ軍団」が加わった'],
   35: ['🎒 持ち物を5つまで持てるように'],
   36: ['🏠 部屋の家具・第2弾（その3）がお店に並んだ'],
   38: ['🛒 お店に新しいアイテム「🎫ポイント5倍券」'],
-  40: ['👹 最終ボスに「🕵️謎の覆面調査員」が加わった'],
+  40: ['🏅 評価「S5」が解禁', '👹 最終ボスに「🕵️謎の覆面調査員」が加わった'],
   45: ['⚠️ 「注意する」の成功率+15%'],
   48: ['🛒 お店に新しいアイテム「🍱幻の高級弁当」'],
-  50: ['👑 称号「伝説のレジ係」をゲット！', '👹 最終ボスに「👺帰ってきた伝説のクレーマー」が加わった'],
+  50: ['🏅 最上位の評価「Z」が解禁', '👑 称号「伝説のレジ係」をゲット！', '👹 最終ボスに「👺帰ってきた伝説のクレーマー」が加わった'],
 };
 
 // ----- 接客イベント -----
@@ -1363,6 +1377,15 @@ const BRING = {
   cream:    { icon: '🧴', name: 'ハンドクリーム', desc: 'メンタルの上限+5（満タンでスタート）' },
   omamori:  { icon: '🧿', name: 'お守り',         desc: '体力が0になるとき、1回だけ1で踏みとどまる' },
   memo2:    { icon: '📒', name: 'メモ帳',         desc: '列の2人目のお客さんのタイプも見える' },
+  // お店で買って解禁（バイトレベルで並ぶ）
+  neckwarmer: { icon: '🧣', name: 'ネックウォーマー', desc: '深夜シフトなら体力の上限+2（満タンでスタート）' },
+  playlist:   { icon: '🎶', name: '好きなプレイリスト', desc: '毎ターン最初の1枚では、イライラがたまらない' },
+  oshiphoto:  { icon: '🖼️', name: '推しの写真',     desc: '体力が3以下になったとき、1回だけメンタル全回復' },
+  watch:      { icon: '⌚', name: 'スマートウォッチ', desc: '列の2人目と3人目のタイプも見える' },
+  hahaonigiri: { icon: '🍙', name: '母のおにぎり',   desc: '休憩ターンで体力が全回復' },
+  sneaker:    { icon: '👟', name: 'いいスニーカー',   desc: '引き直しがお客さん1人につき+1回' },
+  kenshu:     { icon: '🔰', name: '研修バッジ',       desc: '最後のボスのターン、ガード+5で始まる' },
+  densetsu:   { icon: '🦺', name: '伝説のエプロン',   desc: 'すべての接客カードの接客+1' },
 };
 const BRING_SUITOU_HP = 2;
 const BRING_CREAM_MENTAL = 5;
@@ -1509,7 +1532,7 @@ const FURNITURE = {
 };
 // 持ち込みアイテムのうち、最初から使えるもの。残りはお店で解禁
 const BRING_START = ['suitou', 'cream', 'memo2'];
-const BRING_PRICE = { fue: 4000, omamori: 6000 };
+const BRING_PRICE = { fue: 4000, omamori: 6000, neckwarmer: 3000, playlist: 4000, oshiphoto: 6000, watch: 6000, hahaonigiri: 8000, sneaker: 8000, kenshu: 10000, densetsu: 15000 };
 
 // ----- 店員アイテムの付け替え候補（お店で買って、部屋で付け替える） -----
 const CHARM_ALT = {
@@ -1560,7 +1583,7 @@ const CHARM_ALT = {
 };
 // 家具・持ち込みアイテムの解禁バイトレベル
 const FURN_LV = { c_phone: 7, c_sofa: 7, c_teaset: 8, c_board: 9, f2_chikagawa_1: 18, f2_chikagawa_2: 26, f2_chikagawa_3: 36, yk_register: 50, yk_gym: 50, yk_kakejiku: 50, yk_trophy: 50, f2_yokoyama_1: 18, f2_yokoyama_2: 26, f2_yokoyama_3: 36, in_shift: 40, in_massage: 40, in_candy: 41, in_photo: 41, f2_inari_1: 18, f2_inari_2: 26, f2_inari_3: 36, sk_desk: 30, sk_wine: 30, sk_book: 31, sk_clock: 31, f2_shimokuni_1: 18, f2_shimokuni_2: 26, f2_shimokuni_3: 36, t_bag: 20, t_map: 20, t_names: 20, t_bike: 21, f2_tahara_1: 18, f2_tahara_2: 26, f2_tahara_3: 36, f2_hinata_1: 18, f2_hinata_2: 26, f2_hinata_3: 36, f2_oomoto_1: 18, f2_oomoto_2: 26, f2_oomoto_3: 36, f2_iwataya_1: 18, f2_iwataya_2: 26, f2_iwataya_3: 36, f2_ishimachi_1: 18, f2_ishimachi_2: 26, f2_ishimachi_3: 36, f2_kana_1: 18, f2_kana_2: 26, f2_kana_3: 36, f2_yokohama_1: 18, f2_yokohama_2: 26, f2_yokohama_3: 36, y_bonsai: 15, y_kotatsu: 15, y_radio: 15, y_shogi: 15, k_map: 10, k_rice: 10, k_tv: 11, k_koi: 12, s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
-const BRING_LV = { fue: 2, omamori: 4 };
+const BRING_LV = { fue: 2, omamori: 4, neckwarmer: 6, playlist: 8, oshiphoto: 12, watch: 15, hahaonigiri: 25, sneaker: 30, kenshu: 40, densetsu: 50 };
 
 // ----- みんなの小物（休憩室に置く。安くて、全キャラに効く） -----
 const SHARED_FURN = {
@@ -1606,7 +1629,10 @@ const CHAR_LINES = {
 const ACHIEVEMENTS = [
   { id: 'first',     icon: '🔰', name: 'はじめての出勤',   desc: 'シフトを1回終える',                    coin: 500,   check: (r) => r.shifts >= 1 },
   { id: 'nodmg',     icon: '🛡️', name: '無傷の接客',       desc: '体力を一度も減らさずにシフトを最後まで', coin: 3000,  title: '鉄壁レジ',       check: (r, s) => s && !s.fainted && !s.hpLost },
-  { id: 'rankS',     icon: '🌟', name: '伝説の店員',       desc: 'ランクSを取る',                         coin: 2000,  title: 'Sランク店員',    check: (r) => r.bestRank === 'S' },
+  { id: 'rankS',     icon: '🌟', name: '伝説の店員',       desc: 'ランクSを取る',                         coin: 2000,  title: 'Sランク店員',    check: (r) => r.bestRank && RANK_ORDER.indexOf(r.bestRank) <= RANK_ORDER.indexOf('S') },
+  { id: 'rankSS',    icon: '💫', name: '神接客',           desc: 'ランクSSを取る',                        coin: 5000,  title: 'SSランク店員',   check: (r) => r.bestRank && RANK_ORDER.indexOf(r.bestRank) <= RANK_ORDER.indexOf('SS') },
+  { id: 'rankSSS',   icon: '👑', name: '接客無双',         desc: 'ランクSSSを取る',                       coin: 15000, title: '接客無双',       check: (r) => r.bestRank && RANK_ORDER.indexOf(r.bestRank) <= RANK_ORDER.indexOf('SSS') },
+  { id: 'rankZ',     icon: '🌌', name: '到達点',           desc: 'ランクZを取る',                         coin: 50000, title: 'Z',              check: (r) => r.bestRank === 'Z' },
   { id: 'yopparai',  icon: '🍺', name: '酔っぱらい担当',   desc: '酔っぱらいを10回お会計',                coin: 2000,  title: '夜の番人',       check: (r) => (r.cust.yopparai || 0) >= 10 },
   { id: 'bbq',       icon: '🍖', name: 'パリピさばき',     desc: 'BBQに向かう集団を10回お会計',           coin: 2000,  check: (r) => (r.cust.bbq || 0) >= 10 },
   { id: 'claim50',   icon: '😤', name: 'クレーム処理班',   desc: 'クレーマー系を合計50人お会計',          coin: 3000,  title: 'クレーム処理班', check: (r) => r.claims >= 50 },
