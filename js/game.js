@@ -16,6 +16,10 @@ const weighted = (pool) => {
   return entries[0][0];
 };
 const wait = (ms) => new Promise(r => setTimeout(r, G.fast ? 0 : ms));
+// 開発者モード（js/dev.js）が動いているか。ONの間はセーブに書かない
+const devOn = () => typeof Dev !== 'undefined' && Dev.on;
+// 開発者モードで確率を固定していればその値、していなければ def
+const devFix = (key, def) => (devOn() && Dev.prob[key] !== undefined && Dev.prob[key] !== 'rand') ? Dev.probValue(key) : def;
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ===== セーブ（バイトレベル） =====
@@ -49,6 +53,7 @@ const Save = {
     return d;
   },
   store() {
+    if (devOn()) return;   // 開発者モード中は本編のセーブに書かない
     this.data.savedAt = Date.now();
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { /* 保存できない環境 */ }
     if (typeof CloudSave !== 'undefined') CloudSave.queue('save', JSON.stringify(this.data));
@@ -84,6 +89,8 @@ const SaveCode = {
   },
   load() {
     const ta = document.getElementById('savecode-in');
+    // 開発者モードの合言葉なら ON/OFF（通常のセーブコードとは別）
+    if (typeof DEV_CODE !== 'undefined' && ta && ta.value.trim() === DEV_CODE) { ta.value = ''; G.saveModal = false; Dev.toggle(); return; }
     const d = this.read(ta && ta.value);
     if (!d) { toast('⚠️ セーブコードが読めなかった…'); return; }
     Save.data = { xp: 0, plays: 0, best: null, coins: 0, furn: [], bring: [], charms: [], charmSel: {}, ...d };
@@ -159,6 +166,7 @@ function buyBring(id) {
 // いま付けている店員アイテム
 function charmDef(charId) {
   Save.fix();
+  if (devOn() && Dev.charm[charId]) { const any = [CHARS[charId].charm, ...(CHARM_ALT[charId] || [])].find(c => c.id === Dev.charm[charId]); if (any) return any; }
   const sel = Save.data.charmSel[charId];
   const alt = (CHARM_ALT[charId] || []).find(c => c.id === sel && Save.data.charms.includes(c.id));
   return alt || CHARS[charId].charm;
@@ -241,6 +249,7 @@ const Gacha = {
     let r;
     if (Save.data.gachaPity >= GACHA.pity) r = 'SSR';   // 天井
     else { const x = Math.random(); r = x < GACHA.rates.SSR ? 'SSR' : x < GACHA.rates.SSR + GACHA.rates.SR ? 'SR' : 'R'; }
+    r = devFix('gacha', r);
     if (r === 'SSR') Save.data.gachaPity = 0;
     const id = pick(GACHA.pool[r]);
     G.gachaLast = { id, r };
@@ -378,7 +387,7 @@ const G = {
     const cs = charmStat(this.charId);
     this.player.maxHp += ff.maxHp + cs.hp; this.player.hp = this.player.maxHp;
     this.player.maxMental += ff.maxMental + cs.mental; this.player.mental = this.player.maxMental;
-    this.bring = pick(bringUnlocked());
+    this.bring = devOn() && Dev.bring ? (Dev.bring === 'none' ? null : Dev.bring) : pick(bringUnlocked());
     this.bringUsed = false;
     this.oshiUsed = false;
     const dr = this.dailyRule();
@@ -398,14 +407,14 @@ const G = {
     this.chiefCount = 0;
     // Lv25からは持ち込みアイテムを2つから選べる
     this.bringChoice = null;
-    if (this.bring && curLevel() >= PERK_LV.bringChoice && bringUnlocked().length > 1) {
+    if (this.bring && curLevel() >= PERK_LV.bringChoice && bringUnlocked().length > 1 && !(devOn() && Dev.bring)) {
       this.bringChoice = shuffle(bringUnlocked()).slice(0, 2);
       this.bring = this.bringChoice[0];
     }
     if (this.bring === 'cream') { this.player.maxMental += BRING_CREAM_MENTAL; this.player.mental = this.player.maxMental; }
     // カバンからアイテムを1個持っていける（使ったら在庫-1、使わなければカバンに戻る）
     this.bagItem = null; this.bagUsed = false;
-    this.bagChoice = Bag.total() > 0 && !(dr && dr.noBring);
+    this.bagChoice = (Bag.total() > 0 || devOn()) && !(dr && dr.noBring) && !this.tutorial;
     // キャラ詳細で先に選んであれば、そのまま持っていく（在庫がなければ出勤してから選ぶ）
     if (this.bagChoice && this.bagPre === 'none') this.bagChoice = false;
     else if (this.bagChoice && this.bagPre && this.bagPre !== 'ask' && this.applyBag(this.bagPre)) this.bagChoice = false;
@@ -421,7 +430,7 @@ const G = {
     this.layout = this.diff().death ? SHIFT_DEATH : SHIFT;
     this.counts = this.stageCounts();
     // たまに深夜シフト
-    this.night = (dr && dr.night) || Math.random() < NIGHT.chance;
+    this.night = devFix('night', (dr && dr.night) || Math.random() < NIGHT.chance);
     if (this.night && this.bring === 'neckwarmer') { this.player.maxHp += 2; this.player.hp = this.player.maxHp; }
     FX.banner(this.night ? `${this.dayLabel()}（深夜）` : this.dayLabel(), this.night ? '深夜シフト！ 客は少ないけどクセが強い…' : this.bagChoice ? 'シフトスタート！ 今日の持ち込みを選ぼう' : this.bringChoice ? 'シフトスタート！ 持ち込みアイテムを選ぼう' : this.bring ? `シフトスタート！ 持ち込み：${BRING[this.bring].icon}${BRING[this.bring].name}` : (dr ? `📅 今日のお題：${dr.name}` : 'シフトスタート！'));
     this.turnIdx = 0;
@@ -497,6 +506,9 @@ const G = {
         ids[i] = weighted(claimPool); need--;
       }
     }
+    // 開発者モード・研修：並べるお客さんを指定
+    const forced = this.tutorial ? this.tutorial.queue : (devOn() && Dev.queue.length ? Dev.queue : null);
+    if (forced) { ids.length = 0; ids.push(...forced); }
     // 部活帰りの中学生集団は3人で並ぶ
     const grouped = [];
     ids.forEach(id => { const n = CUSTOMERS[id].group || 1; for (let i = 0; i < n; i++) grouped.push(id); });
@@ -506,7 +518,7 @@ const G = {
     if (t.boss) ids.push(...fb.ids);
     if (midBoss) ids.push(fb.mid);
     // Lv20〜：ふつうのステージに、たまに通りすがりの伝説のクレーマーがまぎれる
-    if (!t.boss && this.turnIdx > 0 && df.stray && Math.random() < STRAY_BOSS.chance) ids.push('bossStray');
+    if (!t.boss && this.turnIdx > 0 && devFix('stray', df.stray && Math.random() < STRAY_BOSS.chance)) ids.push('bossStray');
     const scale = (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * df.need;
     const bossN = fb.ids.length;
     this.queue = ids.map((id, i) => {
@@ -554,7 +566,7 @@ const G = {
     const evIds = Object.keys(EVENTS).filter(k => !EVENTS[k].bossOnly && !this.eventsSeen.includes(k));
     let evId = null;
     if (t.boss || midBoss) evId = 'bossChoice';
-    else if (this.turnIdx > 0 && evIds.length && this.eventsSeen.length < EVENT_MAX_PER_SHIFT && Math.random() < EVENT_CHANCE) {
+    else if (this.turnIdx > 0 && evIds.length && this.eventsSeen.length < EVENT_MAX_PER_SHIFT && devFix('event', Math.random() < EVENT_CHANCE) && !this.tutorial) {
       evId = pick(evIds);
       this.eventsSeen.push(evId);
     }
@@ -631,6 +643,7 @@ const G = {
   canPay(cost) { return this.hpCost(cost) < this.player.hp; },
   pay(cost) {
     const p = this.player;
+    if (devOn() && Dev.god) return;
     const fromHp = this.hpCost(cost);
     p.mental -= cost - fromHp;
     if (cost - fromHp > 0) floatText('player', `-${cost - fromHp}💗`, 'cost');
@@ -655,6 +668,7 @@ const G = {
     const d = CARDS[c.id];
     const cost = this.cardCost(d);
     if (!this.canPay(cost)) { toast('メンタルも体力も足りない…'); return; }
+    this._devPre = { hp: this.player.hp, mental: this.player.mental, logLen: (this.fullLog || []).length };   // 詳細ログ：コストを払う前の数字
     this.pay(cost);
     const el = document.querySelectorAll('.hand .card')[i];
     FX.flyCard(el && el.getBoundingClientRect(), cardHTML(c.id));
@@ -755,6 +769,7 @@ const G = {
     this.stats.came++;
   },
   loseMental(n) {
+    if (devOn() && Dev.god) return;
     this.player.mental = Math.max(0, this.player.mental - n);
     floatText('player', `-${n}💗`, 'dmg');
     this.histLog(`　💔 メンタル-${n} → 💗${this.player.mental}/${this.player.maxMental}`);
@@ -816,7 +831,7 @@ const G = {
   },
   applyBag(id, loud = false) {
     {
-      if (!Bag.count(id)) return false;
+      if (!Bag.count(id) && !devOn()) return false;
       if (this.items.length >= itemSlots(curLevel())) { if (loud) toast('持ち物がいっぱい…'); return false; }
       this.items.push(id);
       this.bagItem = id;
@@ -875,13 +890,14 @@ const G = {
     const info = this.cautionInfo();
     if (this.player.mental < info.mental) { toast('メンタルが足りない…'); return; }
     this.cautionUsed = true;
+    if (typeof Dev !== 'undefined') Dev.before(this, '🗣️ 注意する');
     if (this.player.powers.honey) this.player.powers.honey = 0;
     else if (this.items.includes('honey')) { this.items.splice(this.items.indexOf('honey'), 1); if (this.bagItem === 'honey' && !this.bagUsed) { this.bagUsed = true; Bag.take('honey'); Save.store(); } this.addLog('🍋 はちみつレモンでのどをうるおした（注意がタダ）'); }
     const def = CUSTOMERS[c.id];
     if (info.hp) this.takeHit({ hp: info.hp });
     this.loseMental(info.mental);
     FX.bubble('player', 'お客様、困ります！', 'angry');
-    if (Math.random() < info.success) {
+    if (this.tutorial || devFix('caution', Math.random() < info.success)) {   // 研修では必ず成功
       c.done = true; c.left = true; c.cautioned = true; c.justLeft = true;
       this.stats.came--;
       this.stats.cautioned = (this.stats.cautioned || 0) + 1;
@@ -906,6 +922,7 @@ const G = {
       c.irr = (this.patOf(c) || 1) - 1;
       this.tickIrritation();
     }
+    if (typeof Dev !== 'undefined') Dev.after(this);
     render();
     if (this.player.hp <= 0) { this.busy = true; wait(700).then(() => this.endShift(true)); return; }
     if (this.waiting().length === 0) { this.busy = true; wait(700).then(() => this.allServed()); }
@@ -944,9 +961,11 @@ const G = {
     // カバンから持ってきたアイテムを使ったら在庫-1
     if (this.bagItem === id && !this.bagUsed) { this.bagUsed = true; Bag.take(id); Save.store(); }
     const it = ITEMS[id];
+    if (typeof Dev !== 'undefined') Dev.before(this, `🎒「${it.name}」`);
     this.addLog(`${it.name}を使った！`);
     this.cardBonus = 0;
     it.use(this);
+    if (typeof Dev !== 'undefined') Dev.after(this);
     render();
     if (this.waiting().length === 0) {
       this.busy = true;
@@ -998,6 +1017,7 @@ const G = {
     const d = SKILL_CARDS[skillIdOf(this.charId)];
     if (!this.canPay(this.skillCost())) { toast('メンタルも体力も足りない…'); return; }
     if (d.canUse && !d.canUse(this)) { toast('今は使えない（クレーマーがいない）'); return; }
+    this._devPre = { hp: this.player.hp, mental: this.player.mental, logLen: (this.fullLog || []).length };
     this.pay(this.skillCost());
     this.skillUsed = true;
     this.busy = true;
@@ -1041,6 +1061,7 @@ const G = {
   },
   resolveCard(d, card = null) {
     const p = this.player;
+    if (typeof Dev !== 'undefined') Dev.before(this, `${d.type === 'skill' ? '💥必殺' : '🃏'}「${d.name}」`, d);
     const isServe = d.type === 'serve' || d.type === 'skill';
     this.cardBonus = this.bonusParts(d).reduce((a, x) => a + x.n, 0);
     const pending = p.nextBonus;
@@ -1054,7 +1075,7 @@ const G = {
       const doji = p.powers.noDojiTurn === this.turnIdx + 1 ? 0 : Math.max(0, dj.doji - (ff.dojiDown || 0));   // なんとかなった〜！のステージはドジらない
       const sup = dj.super || 0;
       const r = Math.random();
-      luck = r < doji ? 'doji' : r < doji + sup ? 'super' : r < doji + sup + crit ? 'crit' : null;
+      luck = devFix('luck', r < doji ? 'doji' : r < doji + sup ? 'super' : r < doji + sup + crit ? 'crit' : null);
     }
     if (card) this.nextCostUp = 0;
     if (card && isServe && this.stallActive) { luck = 'stall'; this.stallActive = false; }
@@ -1114,6 +1135,7 @@ const G = {
     const every = CHARS[this.charId].irrEvery || IRR_EVERY;
     // 好きなプレイリスト：毎ステージ最初の1枚ではイライラがたまらない
     if (!(this.bring === 'playlist' && this.playedThisTurn === 1)) this.tickIrritation(this.playedThisTurn % every !== 0);
+    if (typeof Dev !== 'undefined') Dev.after(this);
     if (p.hp <= 0) {
       this.busy = true;
       render();
@@ -1130,6 +1152,7 @@ const G = {
   // 体力・メンタルを削られる（ガードで体力ダメージを防ぐ）
   takeHit(left) {
     const p = this.player;
+    if (devOn() && Dev.god) { floatText('player', '無敵', 'guard'); this.histLog(`　🛡️ 無敵（開発者モード）：💪-${left.hp || 0} 💗-${left.mental || 0} を無効`); return; }
     if (left.hp) {
       const blocked = Math.min(p.guard, left.hp);
       p.guard -= blocked;
@@ -1244,7 +1267,7 @@ const G = {
     const odd = this.playedThisTurn % IRR_EVERY;   // 次の1枚でたまるなら1
     return IRR_EVERY * left - odd;
   },
-  charm() { const c = this.charId && charmDef(this.charId); return c ? c.id : null; },
+  charm() { if (this.tutorial) return null; const c = this.charId && charmDef(this.charId); return c ? c.id : null; },
   arriveEffect(c) {
     const def = CUSTOMERS[c.id];
     if (!def.arrive) return;
@@ -1543,6 +1566,7 @@ const G = {
 
   // 全員さばけた
   allServed() {
+    if (this.tutorial) { Tut.clear(); return; }
     this.addLog('レジが空いた！');
     this.endTurn(true);
   },
@@ -1582,6 +1606,7 @@ const G = {
       render();
       await wait(600);
     }
+    if (typeof Dev !== 'undefined') Dev.before(this, '⏹️ ステージ終了（残ったお客さんの文句）');
     for (const c of this.waiting()) {
       await wait(500);
       const def = CUSTOMERS[c.id];
@@ -1607,11 +1632,13 @@ const G = {
       c.justLeft = true;
       render();
       if (p.hp <= 0) {
+        if (typeof Dev !== 'undefined') Dev.after(this);
         await wait(600);
         this.endShift(true);
         return;
       }
     }
+    if (typeof Dev !== 'undefined') Dev.after(this);
     // ステージ終了時にメンタル回復
     const regen = MENTAL_REGEN + ((this.ff && this.ff.regen) || 0) + (this.charm() === 'enedori' ? 2 : 0) + (CHARS[this.charId].regenPlus || 0) + (p.powers.regen || 0) + (curLevel() >= 20 ? 1 : 0) + (curLevel() >= 35 ? 1 : 0);   // Lv20・35で+1ずつ
     p.mental = Math.min(p.maxMental, p.mental + regen);
@@ -1624,6 +1651,7 @@ const G = {
 
   // ---------- 本日の評価 ----------
   endShift(fainted) {
+    if (this.tutorial) { Tut.faint(); return; }
     this.returnBagItem();
     const st = this.stats;
     const rate = Math.max(0, (st.came ? Math.round((st.served / st.came) * 100) : 0) - (st.ratePenalty || 0));
@@ -1987,6 +2015,7 @@ const Hint = {
   queue: [],
   el: null,
   show(key) {
+    if (G.tutorial) { G.tutorial.flags[key] = 1; return; }   // 研修では説明パネルが代わり（ステップの判定に使う）
     if (G.fast || !HINTS[key] || Save.data.hints[key]) return;
     Save.data.hints[key] = 1;
     Save.store();
@@ -2131,7 +2160,7 @@ function topbar() {
   return `<div class="topbar">
     <span>💪 ${p.hp}/${p.maxHp}</span>
     <span>💗 ${p.mental}/${p.maxMental}</span>
-    <span>${G.dayLabel()} ${t}/${curShift().length}</span>
+    <span>${G.tutorial ? '🔰研修' : G.dayLabel()} ${t}/${curShift().length}</span>
     ${MODES[G.mode].days > 1 ? `<span>💴${G.money}</span>` : ''}
     <button class="btn small" onclick="showDeck()">🃏${G.deck.length}</button>
     ${muteBtn()}
@@ -2292,7 +2321,7 @@ function reorderModal() {
 // 持ち込みアイテムを2つから選ぶ画面（Lv25〜）
 const RARITY_LABEL = { LR: '<span class="rar rar-LR">LR</span>', SSR: '<span class="rar rar-SSR">SSR</span>', SR: '<span class="rar rar-SR">SR</span>', R: '<span class="rar rar-R">R</span>' };
 function bagPickModal() {
-  const rows = RARITIES.map(r => GACHA.pool[r].filter(id => Bag.count(id)).map(id => `<button class="evbtn" onclick="G.pickBag('${id}')"><b>${RARITY_LABEL[r]} ${ITEMS[id].icon} ${esc(ITEMS[id].name)} <small>×${Bag.count(id)}</small></b><small>${esc(ITEMS[id].text)}</small></button>`).join('')).join('');
+  const rows = RARITIES.map(r => GACHA.pool[r].filter(id => Bag.count(id) || devOn()).map(id => `<button class="evbtn" onclick="G.pickBag('${id}')"><b>${RARITY_LABEL[r]} ${ITEMS[id].icon} ${esc(ITEMS[id].name)} <small>×${devOn() ? '∞（開発）' : Bag.count(id)}</small></b><small>${esc(ITEMS[id].text)}</small></button>`).join('')).join('');
   return `<div class="modal"><div class="modal-in evbox bagpick">
     <h2>🎒 カバンから1個持っていく？</h2>
     <p class="hint">持ち込みは1個まで。カバンから選ぶと今日のランダム持ち込み${G.bringChoice ? '（2択）' : G.bring ? `（${BRING[G.bring].icon}${esc(BRING[G.bring].name)}）` : ''}はなしになるよ。使ったら在庫-1、使わなかったらカバンに戻る</p>
@@ -2376,6 +2405,7 @@ const Run = {
   SKIP: new Set(['busy', 'justDrawn', 'eventHidden', 'enterAnim', 'fast', 'charDetail', 'saveModal', 'roomChar']),
   SCREENS: ['turn', 'reward', 'rest', 'shop', 'result'],
   autosave() {
+    if (devOn() || G.tutorial) return;
     if (!this.SCREENS.includes(G.screen)) return;
     if (G.screen === 'result' && G.result && G.result.weekOver) { this.clear(); return; }   // シフト（週）が終わったら消す
     if (G.screen === 'turn' && G.busy && !G.event) return;   // ステージ中の演出の途中は保存しない
@@ -2416,6 +2446,7 @@ const Run = {
     render();
   },
   clear() {
+    if (devOn() || G.tutorial) return;   // 開発者モード・研修では本編の続きデータを消さない
     try { localStorage.removeItem(RUN_KEY); } catch (e) { /* */ }
     if (typeof CloudSave !== 'undefined') CloudSave.queue('run', null);
   },
@@ -2487,6 +2518,7 @@ function render() {
   if (G.screen === 'turn' && G.checkGreet()) renderScreen();
   fixBackButton();
   Run.autosave();
+  if (typeof Dev !== 'undefined') Dev.overlay();
   if (typeof BGM !== 'undefined') BGM.update();
 }
 
@@ -2522,6 +2554,7 @@ function renderScreen() {
         <p class="sub">スーパーのレジ店員ローグライク・カードゲーム</p>
         <div class="titlebtns">
           ${Run.peek() ? `<button class="modebtn resume" onclick="Run.resume()"><b>▶ 続きから</b><small>${esc(Run.label())}</small></button>` : ''}
+          ${!Save.data.tutorialDone ? `<button class="modebtn tutbtn ${Save.data.plays ? '' : 'recommend'}" onclick="Tut.start()"><b>🔰 研修</b><small>${Save.data.plays ? '' : 'はじめての人におすすめ！'}3ステージで基本を練習・修了で${TUTORIAL.reward.coins.toLocaleString()}円</small></button>` : ''}
           <button class="modebtn go" onclick="G.screen='modes'; render()"><b>🏃 出勤する</b></button>
           <button class="modebtn room" onclick="G.roomChar = G.roomChar || 'hinata'; G.screen='room'; render()"><b>🏠 部屋</b></button>
           <button class="modebtn store" onclick="G.screen='store'; render()"><b>🏪 お店</b></button>
@@ -2529,7 +2562,7 @@ function renderScreen() {
           <button class="modebtn gacha" onclick="G.gachaLast = null; G.gachaMulti = null; G.screen='gacha'; render()"><b>🎰 ガチャ</b><small>1回 ${GACHA.price.toLocaleString()}円</small></button></div>
           <button class="modebtn daily" onclick="G.screen='daily'; render()"><b>📅 今日のお題</b><small>${Save.data.dailyDone === todayStr() ? '✅ 今日はクリア済み' : `クリアで +${DAILY.reward.toLocaleString()}円`}</small></button>
         </div>
-        <div class="titlesub"><button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button><button class="btn ghost small howtobtn" onclick="G.saveModal = true; render()">💾 セーブコード</button><button class="btn ghost small howtobtn" onclick="G.screen='zukan'; render()">📖 図鑑</button><button class="btn ghost small howtobtn" onclick="G.screen='records'; render()">🏆 実績・成績</button><button class="btn ghost small howtobtn" onclick="FX.toggleMode()">🎬 演出：${FX.MODES[FX.mode()].label}</button></div>
+        <div class="titlesub"><button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button><button class="btn ghost small howtobtn" onclick="G.saveModal = true; render()">💾 セーブコード</button><button class="btn ghost small howtobtn" onclick="G.screen='zukan'; render()">📖 図鑑</button>${Save.data.tutorialDone ? '<button class="btn ghost small howtobtn" onclick="Tut.start()">🔰 研修</button>' : ''}<button class="btn ghost small howtobtn" onclick="G.screen='records'; render()">🏆 実績・成績</button><button class="btn ghost small howtobtn" onclick="FX.toggleMode()">🎬 演出：${FX.MODES[FX.mode()].label}</button></div>
       </div>${SaveCode.modal()}`;
     return;
   }
@@ -2881,6 +2914,7 @@ function renderScreen() {
     return;
   }
 
+  if (s === 'tut') { Tut.screen(root); return; }
   if (s === 'turn') {
     const p = G.player;
     const tgt = G.currentTarget();
@@ -2950,6 +2984,7 @@ function renderScreen() {
     const skillCls = G.skillUsed ? 'used' : (!G.canPay(G.skillCost()) || (sk.canUse && !sk.canUse(G))) ? 'unplayable' : '';
     root.innerHTML = `${topbar()}<div class="screen turn">
       ${shiftTrack()}
+      ${G.tutorial ? Tut.bar() : ''}
       <div class="queue">${queue}</div>
       <div class="log ${G.log.length ? '' : 'blank'}" onclick="G.logOpen = true; render()" title="タップでログを見返す">${G.log.slice(0, 2).map(esc).join('<br>')}<span class="logmore">📜</span></div>
       ${G.logOpen ? logModal() : ''}
@@ -2995,14 +3030,15 @@ function renderScreen() {
       ${!G.event && G.bagChoice ? bagPickModal() : ''}
       ${!G.event && !G.bagChoice && G.bringChoice ? bringModal() : ''}
       ${G.reorderPick ? reorderModal() : ''}
+      ${G.tutorial && G.tutorial.phase === 'clear' ? Tut.resultModal() : ''}
       ${!G.event && !G.bringChoice && !G.bagChoice && G.rareChoice ? rareModal() : ''}
       <div class="skillrow"><div class="skillslot">${cardHTML(skillIdOf(G.charId), 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(G.skillCost()) : 0, G.skillCost())}</div>
       <div class="sidebtns">
         ${G.cautionTarget() && !G.cautionUsed ? (() => { const ci = G.cautionInfo(); return `<button class="btn caution" onclick="G.caution()" ${G.busy ? 'disabled' : ''}>🗣️ 注意する<small>${ci.hp ? `💪-${ci.hp} ` : ''}💗-${ci.mental}${ci.success < 1 ? `・成功${Math.round(ci.success * 100)}%` : ''}</small></button>`; })() : ''}
         ${G.front(1)[0] ? `<button class="btn redraw" onclick="G.redraw()" ${G.canRedraw() ? '' : 'disabled'}>🔄 引き直し<small>${(G.front(1)[0].redrawn || 0) >= G.redrawMax() ? 'このお客さんには使った' : `3枚入れかえ・無料・${G.redrawMax() > 1 ? `のこり${G.redrawMax() - (G.front(1)[0].redrawn || 0)}回` : '1人1回'}`}</small></button>` : ''}
         ${G.bring === 'fue' && !G.bringUsed ? `<button class="btn fue" onclick="G.useFue()" ${G.busy ? 'disabled' : ''}>📯 笛<small>イライラ全員0</small></button>` : ''}
-        <button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.dailyRule() && G.dailyRule().noToilet ? 'お題で禁止' : G.toiletReady() ? `💗+${TOILET.mental}` : `ステージ${G.lastToilet + G.toiletCd() + 1}から`}</small></button>
-        <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ステージ終了</button>
+        ${G.tutorial ? '' : `<button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.dailyRule() && G.dailyRule().noToilet ? 'お題で禁止' : G.toiletReady() ? `💗+${TOILET.mental}` : `ステージ${G.lastToilet + G.toiletCd() + 1}から`}</small></button>
+        <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ステージ終了</button>`}
       </div></div>
     </div>`;
     return;

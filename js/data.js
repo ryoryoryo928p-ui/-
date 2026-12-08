@@ -1229,6 +1229,49 @@ const SHIFT = [
 // Death 用：10ステージ（休憩は4ステージ目と7ステージ目、ボスは10ステージ目）
 const SHIFT_DEATH = [SHIFT[0], SHIFT[1], SHIFT[2], { rest: true }, SHIFT[4], SHIFT[5], { rest: true }, SHIFT[5], SHIFT[6], SHIFT[7]];
 
+// ----- 🔰 研修（チュートリアル）：3ステージ・ボスなし。並び・出てくるカードは固定 -----
+// draws: 山札から出てくる順番（3枚ずつ選択肢になる）。need: お客さんごとの手間（並び順）
+const TUT_REP = (arr, n) => Array.from({ length: n }, () => arr).flat();
+const TUTORIAL = {
+  char: 'hinata',
+  reward: { coins: 3000, item: 'coffee' },   // 初回クリアだけ
+  layout: [{ count: 2, pool: { kaishain: 1 } }, { count: 2, pool: { kaishain: 1 } }, { count: 2, pool: { kaishain: 1 } }],
+  steps: [
+    { stage: 0, title: '① カードは3枚から1枚えらぶ',
+      text: '下に出ている3枚から1枚を使うと、使わなかった2枚は捨て札へ。山札から新しい3枚が出てくるよ。<b>「笑顔であいさつ」（接客3）</b>で会社員2人をお会計しよう。気に入らない3枚なら「🔄引き直し」（お客さん1人に1回・タダ）もOK',
+      queue: ['kaishain', 'kaishain'], need: [4, 4], hp: 10, mental: 20,
+      draws: TUT_REP(['egao', 'chotto', 'speed', 'chotto', 'egao', 'speed'], 6),
+      check: (g, t) => t.flags.refill ? { ok: true, msg: '使わなかったカードは捨て札へ、新しい3枚が出てきたね。下の「山札・捨て札」の数も見てみて' } : { ok: true, msg: 'カードを使うたびに選択肢が入れかわるよ' } },
+    { stage: 0, title: '② あまった接客は次の人へ（オーバーフロー）',
+      text: '接客であまった分は、うしろのお客さんに流れるよ。手間3のおばあちゃんに<b>「元気100%」（接客7）</b>を使うと、のこり4が会社員へ。1枚で2人さばいてみよう',
+      queue: ['obaachan', 'kaishain'], need: [3, 4], hp: 10, mental: 20,
+      draws: TUT_REP(['genki', 'chotto', 'egao'], 10),
+      check: (g, t) => t.flags.overflow ? { ok: true, msg: 'あまった分が次の人に流れた！大きい接客カードは、手間の少ない人に使うとムダがないよ' } : { ok: false, msg: '今回はあまりが出なかったみたい。「元気100%」を先頭のおばあちゃんに使うと流れるよ' } },
+    { stage: 1, title: '③ イライラと「ふせぐ」',
+      text: 'お客さんの「😤あと◯」は、キレるまでのカード枚数。クレーマー系（ポイントカード忘れた人）はカード1枚ごとに、ほかの人は2枚ごとにイライラする。キレると体力・メンタルが減るけど、<b>「ちょっと待ってくださいね」（✋ふせぐ）</b>を先に使っておけば1回なかったことにできるよ',
+      queue: ['pointwasure', 'obaachan'], need: [13, 3], hp: 10, mental: 20,
+      draws: TUT_REP(['egao', 'chotto', 'egao', 'egao', 'egao', 'chotto'], 6),
+      check: (g, t) => t.blocked ? { ok: true, msg: `ふせぐで文句を${t.blocked}回止めた！キレそうな人がいるときは先に使っておこう` } : { ok: false, msg: 'ふせぐを使う前にキレられちゃった（または使わずに終わった）。↺でもう一回ためせるよ' } },
+    { stage: 1, title: '④ メンタルが0でも「無理して」働ける',
+      text: 'カード左上の数字はメンタル💗のコスト。<b>メンタルが足りないぶんは体力💪で払う</b>（カードに「💪-1」と出る）。いまはメンタル1。カードを2枚使って会社員をお会計してみよう。体力が0になる使い方はできないよ',
+      queue: ['kaishain'], need: [6], hp: 10, mental: 1,
+      draws: TUT_REP(['egao', 'egao', 'chotto'], 10),
+      check: (g, t) => t.flags.hppay ? { ok: true, msg: '足りないメンタルを体力で払った！ステージ終了でメンタルは+5回復するけど、体力は休憩くらいでしか戻らないから使いすぎに注意' } : { ok: false, msg: '体力で払わずに終わったみたい' } },
+    { stage: 2, title: '⑤ 困ったお客さんには「注意する」',
+      text: () => { const ci = G.cautionInfo(); return `先頭がクレーマー系のときだけ<b>「🗣️注意する」</b>が出るよ。体力-${ci.hp}・メンタル-${ci.mental}で、ふだんは成功${Math.round(CAUTION.success * 100)}%（失敗するとすぐキレる。研修では必ず成功）。1ステージ1回。成功するとそのお客さんは帰って、並んでいる人のイライラ-1。手間20の「店長呼べ」おじさんに注意して、うしろの会社員をお会計しよう`; },
+      queue: ['tenchouyobe', 'kaishain'], need: [20, 3], hp: 10, mental: 20,
+      draws: TUT_REP(['egao', 'chotto', 'egao'], 10),
+      check: (g, t) => t.cautioned ? { ok: true, msg: '注意して帰ってもらった！手間の多いクレーマーはこれで一気に片づくことも。ただし失敗するとキレられるから、体力に余裕があるときに' } : { ok: false, msg: '注意しないでさばききった！それもアリ。↺で「注意する」もためせるよ' } },
+    { stage: 2, info: true, title: '⑥ 装備と持ち込み',
+      text: '<b>🏠部屋</b>：キャラごとの「固有アイテム」（いつでも効く装備）を付けかえられる。家具を置くとステータスもアップ。<br><b>🎒カバン</b>：ガチャやごほうびで手に入れたアイテム。出勤するときに<b>1個だけ</b>持っていける（使ったら1個へる、使わなければカバンに戻る）。<br><b>今日の持込</b>：出勤のたびにランダムで1つもらえるおまけ（水筒・笛など）。<br>キャラを選ぶ画面の「固有」「カバン」のボタンからも、その場で選べるよ' },
+    { stage: 2, skill: true, title: '🌟 おまけ：必殺を使ってみる',
+      text: '画面左下の大きいカードが<b>必殺</b>（1ステージ1回）。海枝の「看板娘スマイル」は、<b>このステージで使ったカードの枚数×2</b>だけ並んでいる全員に接客。カードを2枚使ってから押してみよう。必殺を使ってもステージは終わらないよ',
+      queue: ['kaishain', 'kaishain', 'kaishain'], need: [4, 4, 4], hp: 10, mental: 20,
+      draws: TUT_REP(['egao', 'chotto', 'egao'], 10),
+      check: (g) => g.skillUsed ? { ok: true, msg: '必殺で全員にまとめて接客！カードを何枚か使ってから撃つと強いよ' } : { ok: false, msg: '必殺を使わずにさばききった！↺で必殺もためせるよ' } },
+  ],
+};
+
 // ----- 🎚️ 難易度（出勤時に選ぶ。バイトLvは「選べる上限」だけを決める・まろ決定） -----
 // ルールは変えず、数字と編成だけを変える
 // need: 手間の倍率 / total: 1シフトの総人数（ボス込み） / claim: クレーマーの出やすさ / midClaim: 後半ステージに最低これだけクレーマー

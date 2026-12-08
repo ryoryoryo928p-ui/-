@@ -659,3 +659,33 @@ body.hasback .screen { padding-top: 46px; }
 .diff small { font-size: .65em; color: #777; }
 .diff.on { border-color: var(--accent); background: #fff1ec; }
 .diff.locked { background: #eee; color: #999; cursor: default; }
+
+/* ===== 🛠 開発者モード ===== */
+.devbtn { position: fixed; right: 8px; bottom: 8px; z-index: 300; border: 2px solid #333; background: #ffe36e; border-radius: 20px; padding: 4px 10px; font-size: 16px; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.devmini { position: fixed; left: 6px; right: 70px; bottom: 8px; z-index: 290; background: rgba(20,20,30,.85); color: #c8f7c5; font: 10px/1.3 monospace; white-space: pre-wrap; max-height: 64px; overflow: hidden; border-radius: 6px; padding: 4px 6px; pointer-events: auto; }
+.devwrap { position: fixed; inset: 0; z-index: 310; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+.devpanel { background: #fff; width: min(520px, 100%); max-height: 88vh; overflow-y: auto; border-radius: 14px 14px 0 0; padding: 12px 14px 20px; font-size: 13px; }
+.devpanel h3 { margin: 0 0 8px; } .devpanel h3 small { font-size: 11px; color: #888; }
+.devpanel h4 { margin: 12px 0 4px; font-size: 13px; }
+.devrow { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
+.devrow label { min-width: 120px; font-weight: bold; }
+.devrow input[type=number] { width: 90px; padding: 3px; }
+.devrow select { max-width: 230px; padding: 3px; }
+.devrow .btn.on { background: #ff8a80; }
+.devnote { font-size: 11px; color: #888; margin: 0; }
+.devq { display: flex; flex-wrap: wrap; gap: 4px; }
+#dev-log { width: 100%; box-sizing: border-box; font: 10px/1.35 monospace; }
+
+/* ===== 🔰 研修 ===== */
+.modebtn.tutbtn { background: #2f9bd6; color: #fff; }
+.modebtn.tutbtn.recommend { animation: tutPulse 1.6s ease-in-out infinite; }
+@keyframes tutPulse { 50% { box-shadow: 0 0 0 4px rgba(106,183,232,.45); } }
+.tutbar { background: #e8f7ff; border: 2px solid #6ab7e8; border-radius: 10px; padding: 5px 8px; margin: 2px 0 4px; font-size: 12px; line-height: 1.4; }
+.tuthead { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.tuthead .btn.small { padding: 2px 8px; margin-left: 4px; }
+.tuttext { margin-top: 2px; }
+.tutres { max-width: 460px; }
+.tutsum { background: #fff7d6; border-radius: 8px; padding: 6px 8px; margin: 6px 0; font-size: 13px; }
+.tutlog { white-space: pre-wrap; font: 10.5px/1.35 monospace; background: #1e2230; color: #d6f5d0; border-radius: 6px; padding: 6px; max-height: 38vh; overflow-y: auto; text-align: left; }
+.tutscreen p, .tutinfo { text-align: left; line-height: 1.6; }
+.tutlist { text-align: left; line-height: 1.7; }
