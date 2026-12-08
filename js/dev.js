@@ -67,7 +67,7 @@ const Dev = {
     const p = g.player || {};
     return {
       hp: p.hp, mental: p.mental, guard: p.guard || 0, shield: p.shield || 0,
-      cust: (g.queue || []).map(c => ({ key: c.key, id: c.id, rest: c.rest, need: c.need, irr: c.irr || 0, done: !!c.done, left: !!c.left, caut: !!c.cautioned })),
+      cust: (g.queue || []).map(c => ({ key: c.key, id: c.id, no: c.no || 0, rest: c.rest, need: c.need, irr: c.irr || 0, done: !!c.done, left: !!c.left, caut: !!c.cautioned, handed: !!c.handed })),
       logLen: (g.fullLog || []).length,
     };
   },
@@ -88,7 +88,7 @@ const Dev = {
     const s = this.stack.pop();
     if (!s) return;
     const now = this.snap(g);
-    const name = (k) => { const c = s.cust.find(x => x.key === k); return c ? `${CUSTOMERS[c.id].emoji}${CUSTOMERS[c.id].name}` : '?'; };
+    const name = (k) => { const c = s.cust.find(x => x.key === k) || now.cust.find(x => x.key === k); return c ? custLabel(c) : '?'; };
     const lines = [];
     const front = s.front !== null ? name(s.front) : 'だれもいない';
     lines.push(`#${++this.n} [ステージ${s.stage + 1}] ${s.label}${s.cost !== null ? `（コスト${s.cost}）` : ''} → 先頭：${front}`);
@@ -97,14 +97,21 @@ const Dev = {
     for (const b of s.cust) {
       const a = now.cust.find(x => x.key === b.key && x.id === b.id);
       if (!a || b.done) continue;
-      if (a.rest !== b.rest) served.push(`${name(b.key)} -${b.rest - a.rest}（手間 ${b.rest}→${Math.max(0, a.rest)}/${a.need}）`);
-      if (a.done && !a.left) gone.push(`${name(b.key)} お会計🙆`);
+      // 手間が増えた（返品・お菓子・残高不足など）ときは「+」で出す（マイナスのマイナスにしない）
+      if (a.rest < b.rest) served.push(`${name(b.key)} -${b.rest - a.rest}（手間 ${b.rest}→${Math.max(0, a.rest)}/${a.need}）`);
+      else if (a.rest > b.rest) served.push(`${name(b.key)} 手間+${a.rest - b.rest}（${b.rest}→${a.rest}/${a.need}）`);
+      if (a.done && a.handed) gone.push(`${name(b.key)} 店長に任せた👔`);
+      else if (a.done && !a.left) gone.push(`${name(b.key)} お会計🙆`);
       else if (a.done && a.caut) gone.push(`${name(b.key)} 注意で帰った🗣️`);
       else if (a.done && a.left) gone.push(`${name(b.key)} 帰った💨`);
       if (!a.done && a.irr !== b.irr) irr.push(`${name(b.key)} ${b.irr}→${a.irr}`);
     }
     // 途中で列に入った人（割り込み・取り巻き）
-    for (const a of now.cust) if (!s.cust.find(x => x.key === a.key && x.id === a.id) && !a.done) irr.push(`${CUSTOMERS[a.id].emoji}${CUSTOMERS[a.id].name} が列に入った`);
+    for (const a of now.cust) {
+      if (s.cust.find(x => x.key === a.key && x.id === a.id)) continue;
+      irr.push(`${custLabel(a)} が列に入った`);
+      if (a.done && !a.left) gone.push(`${custLabel(a)} お会計🙆`);   // 入ってすぐさばかれた人も数える
+    }
     if (served.length) lines.push(`  接客：${served.join(' ／ ')}`);
     if (irr.length) lines.push(`  イライラ：${irr.join(' ／ ')}`);
     if (gone.length) lines.push(`  結果：${gone.join(' ／ ')}`);
@@ -113,6 +120,13 @@ const Dev = {
     const why = (g.fullLog || []).slice(s.logLen).map(t => t.replace(/^\[[^\]]*\]\s*/, '').trim()).filter(Boolean);
     if (why.length) lines.push(`  理由：${why.join(' ／ ')}`);
     const text = lines.join('\n');
+    this.logs.push(text);
+    if (this.logs.length > 400) this.logs.shift();
+    if (g.tutorial && typeof Tut !== 'undefined') Tut.note(text);
+  },
+  // 集計や効果の発動など、1行だけの記録
+  note(g, text) {
+    if (!this.active(g)) return;
     this.logs.push(text);
     if (this.logs.length > 400) this.logs.shift();
     if (g.tutorial && typeof Tut !== 'undefined') Tut.note(text);

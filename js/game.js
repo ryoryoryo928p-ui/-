@@ -375,9 +375,14 @@ const G = {
   },
   toTitle() { this.screen = 'title'; render(); },
 
-  chooseChar(id) {
+  chooseChar(id, force = false) {
     const c = CHARS[id];
     if (charLocked(c)) return;
+    // シフト途中のセーブがあるときは、消える前に確認する
+    if (!force && !devOn() && !this.tutorial && Run.peek()) {
+      askConfirm('前のシフトの続きが消えます', `いま「▶ 続きから」で再開できるシフト（${Run.label()}）があります。新しいシフトを始めると、その続きは消えます。よいですか？`, '消して始める', () => { Run.clear(); this.chooseChar(id, true); });
+      return;
+    }
     this.charId = id;
     this.deck = c.deck.map(makeCard);
     // 単発シフト：前回ボス撃退でもらったレアカードを最初から持ち込む（専用カードはそのキャラのときだけ）
@@ -410,6 +415,7 @@ const G = {
     this.bring = devOn() && Dev.bring ? (Dev.bring === 'none' ? null : Dev.bring) : pick(bringUnlocked());
     this.bringUsed = false;
     this.oshiUsed = false;
+    this.shiftEnded = false;
     const dr = this.dailyRule();
     if (dr && dr.noBring) this.bring = null;
     if (dr && dr.hpMinus) { this.player.maxHp = Math.max(1, this.player.maxHp - dr.hpMinus); this.player.hp = this.player.maxHp; }
@@ -440,7 +446,7 @@ const G = {
     else if (this.bagChoice && this.bagPre && this.bagPre !== 'ask' && this.applyBag(this.bagPre)) this.bagChoice = false;
     this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
     this.hand = []; this.discard = []; this.exhausted = []; this.benched = [];
-    this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0, hpLost: 0, byCust: {}, claimServed: 0 };
+    this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0, hpLost: 0, byCust: {}, claimServed: 0, stg: {} };
     this.eventsSeen = [];
     this.stall = 0;
     this.restBonus = 0;
@@ -479,6 +485,7 @@ const G = {
   // ---------- ステージ ----------
   startTurn() {
     this.folded = [];
+    this.stageOver = false;
     const t = curShift()[this.turnIdx];
     if (t.rest) { this.enterRest(); return; }
     const p = this.player;
@@ -556,6 +563,10 @@ const G = {
       return false;
     });
     this.queue.forEach((c, i) => { c.key = i; });
+    // 割り込み客の画面用の番号は、列の人と重ならないようにしておく
+    this.pendingCuts.forEach((x, i) => { x.c.key = this.queue.length + i; });
+    // 同じタイプが何人いても見分けられるように ①②… を付ける
+    { const cnt = {}; [...this.queue, ...this.pendingCuts.map(x => x.c)].forEach(c => { cnt[c.id] = (cnt[c.id] || 0) + 1; c.no = cnt[c.id]; }); }
     // 伝説のクレーマーは来るたびに行動が変わる
     this.queue.forEach(c => { const def = CUSTOMERS[c.id]; if (def.moods) c.mood = pick(def.moods); });
     // ボスの特殊能力（帰ってきた伝説のクレーマーはランダム）
@@ -564,8 +575,9 @@ const G = {
       if (!a) return;
       c.abil = a === 'random2' ? shuffle(Object.keys(BOSS_ABIL)).slice(0, 2) : a === 'random1' ? shuffle(Object.keys(BOSS_ABIL)).slice(0, 1) : a.slice();
     });
+    // 来店人数：先に並んだ人数を数える（取り巻きは addCustomer で1人ずつ数える＝二重に数えない）
+    this.addCame(this.queue.length);
     this.queue.filter(c => c.abil && c.abil.includes('escort')).forEach(() => { for (let i = 0; i < 2; i++) this.addCustomer('torimaki'); });
-    this.stats.came += this.queue.length;
     this.enterAnim = true;
     Sound.play('turn');
     FX.banner(`ステージ ${this.turnIdx + 1}`, t.boss ? `${fb.name}が来店…！` : midBoss ? `${fb.name}が下見に来た…！` : `お客さんが ${this.queue.length}人 並んだ`);
@@ -691,6 +703,9 @@ const G = {
     const cost = this.cardCost(d);
     if (!this.canPay(cost)) { toast('メンタルも体力も足りない…'); return; }
     this._devPre = { hp: this.player.hp, mental: this.player.mental, logLen: (this.fullLog || []).length };   // 詳細ログ：コストを払う前の数字
+    if (this.player.powers.gunte && this.playedThisTurn === 0 && d.cost > 0) this.fxNote(null, '🧤軍手 コスト-1', `🧤 軍手：最初のカード「${d.name}」のコスト-1（${cost}）`, 'guard');
+    if (this.turnCostUp && this.playedThisTurn === 0) this.histLog(`　⚠️ レジ故障・停電：このステージのカードはコスト+${this.turnCostUp}`);
+    if (this.nextCostUp) this.fxNote(null, `🍱温め中 コスト+${this.nextCostUp}`, `🍱 お弁当の温め：このカードのコスト+${this.nextCostUp}`);
     this.pay(cost);
     const el = document.querySelectorAll('.hand .card')[i];
     FX.flyCard(el && el.getBoundingClientRect(), cardHTML(c.id));
@@ -783,7 +798,7 @@ const G = {
     this.queue.filter(c => isBoss(c) && !c.done && !!CUSTOMERS[c.id].mid === !!mid).forEach(c => {
       c.done = true;
       c.handed = true;
-      this.stats.came--;
+      this.addCame(-1, 'handed');
     });
     this.stats.bossSkips = (this.stats.bossSkips || 0) + 1;
     if (!mid) this.stats.bossSkipped = true;
@@ -791,9 +806,38 @@ const G = {
   },
   addCustomer(id) {
     const need = Math.max(this.diff().minNeed || 1, Math.round(CUSTOMERS[id].need * (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * this.diff().need));
-    const key = this.queue.length;
-    this.queue.push({ key, id, need, rest: need, done: false, pat: this.patFor(id) });
-    this.stats.came++;
+    const key = this.nextKey();
+    this.queue.push({ key, id, need, rest: need, done: false, pat: this.patFor(id), no: this.nextNo(id) });
+    this.addCame(1);
+  },
+  // 列の中で重ならない番号（画面の id に使う）
+  nextKey() { return Math.max(-1, ...this.queue.map(x => x.key), ...(this.pendingCuts || []).map(x => x.c.key)) + 1; },
+  // 同じタイプのお客さんの何人目か（①②…で見分ける）
+  nextNo(id) { return Math.max(0, ...this.queue.filter(x => x.id === id).map(x => x.no || 0), ...(this.pendingCuts || []).filter(x => x.c.id === id).map(x => x.c.no || 0)) + 1; },
+  // ===== お会計人数の集計（ステージごと＋累計） =====
+  stageStat(i = this.turnIdx) {
+    const st = this.stats;
+    if (!st.stg) st.stg = {};
+    return st.stg[i] = st.stg[i] || { came: 0, served: 0, left: 0, handed: 0, cautioned: 0 };
+  },
+  // 来店人数を増減（店長に任せた・注意で帰した人は来店から外す）
+  addCame(n, why = null) {
+    this.stats.came += n;
+    const s = this.stageStat();
+    s.came += n;
+    if (why) s[why] = (s[why] || 0) + 1;
+  },
+  // ステージの集計を詳細ログに出す
+  stageSummary(note = '') {
+    const s = this.stageStat(), st = this.stats;
+    const keys = Object.keys(st.stg || {}).map(Number).filter(i => i <= this.turnIdx);
+    const sumServed = keys.reduce((a, i) => a + st.stg[i].served, 0);
+    const sumCame = keys.reduce((a, i) => a + st.stg[i].came, 0);
+    const extra = [s.left ? `帰った${s.left}` : '', s.handed ? `店長${s.handed}` : '', s.cautioned ? `注意${s.cautioned}` : ''].filter(Boolean).join('・');
+    const ok = sumServed === st.served && sumCame === st.came;
+    const text = `📊 ステージ${this.turnIdx + 1}${note} お会計${s.served}人 / 来店${s.came}人${extra ? `（${extra}）` : ''} ｜ 累計 お会計${st.served}人 / 来店${st.came}人${ok ? '' : ` ⚠️ステージ合計とズレ（合計 ${sumServed}/${sumCame}）`}`;
+    if (typeof Dev !== 'undefined') Dev.note(this, text);
+    return text;
   },
   loseMental(n) {
     if (devOn() && Dev.god) return;
@@ -932,7 +976,7 @@ const G = {
       Sound.play('guard');
     } else if (this.tutorial || devFix('caution', Math.random() < info.success)) {   // 研修では必ず成功
       c.done = true; c.left = true; c.cautioned = true; c.justLeft = true;
-      this.stats.came--;
+      this.addCame(-1, 'cautioned');
       this.stats.cautioned = (this.stats.cautioned || 0) + 1;
       this.stats.ratePenalty = (this.stats.ratePenalty || 0) + info.penalty;
       this.addLog(`${def.name}に注意した。しぶしぶ帰っていった`);
@@ -1025,9 +1069,14 @@ const G = {
     if (this.pickMode === 'receipt') {
       if (this.isFinalBoss(c)) { toast('最後のボスには使えない'); return; }
       this.reorderPick = false; this.pickMode = null;
+      if (typeof Dev !== 'undefined') Dev.before(this, '🧾 黄金のレシート（お客さんを選んだ）');
       this.addLog(`🧾 黄金のレシート：${CUSTOMERS[c.id].name}をすぐお会計！`);
-      this.cardBonus = 0;
-      this.serve(c, c.rest, false);
+      // 手間に関係なくその場でお会計（残高不足・世間話などで残らないように直接お会計する）
+      c.charged = true;
+      c.rest = 0;
+      floatText(`cust-${c.key}`, '🧾即お会計', 'serve');
+      this.finish(c);
+      if (typeof Dev !== 'undefined') Dev.after(this);
       render();
       if (this.waiting().length === 0) { this.busy = true; wait(700).then(() => this.allServed()); }
       return;
@@ -1076,7 +1125,8 @@ const G = {
   // 並んでいる全員のイライラを0に（効いた人に表示）
   calmAll() {
     let n = 0;
-    this.waiting().forEach(c => { if ((c.irr || 0) > 0) { n++; floatText(`cust-${c.key}`, '😌0', 'guard'); } c.irr = 0; });
+    this.waiting().forEach(c => { if ((c.irr || 0) > 0) { n++; popText(`cust-${c.key}`, `😌イライラ${c.irr}→0`, 'guard'); } c.irr = 0; });
+    if (!n) popText('player', '😌イライラ0（対象なし）', 'guard');
     this.addLog(n ? `${n}人のイライラが0になった` : '（いまイライラしている人はいなかった）');
   },
   // このステージの接客の倍率（ミントガム×2・神対応マニュアル×3）
@@ -1168,7 +1218,8 @@ const G = {
     // 有線放送：カード4枚ごとに全員のイライラ-1
     if (p.powers.yusen && this.playedThisTurn % 4 === 0) {
       let n = 0;
-      this.waiting().forEach(c => { if ((c.irr || 0) > 0) { c.irr--; n++; floatText(`cust-${c.key}`, '📻-1😤', 'guard'); } });
+      this.waiting().forEach(c => { if ((c.irr || 0) > 0) { c.irr--; n++; popText(`cust-${c.key}`, '📻イライラ-1', 'guard'); } });
+      if (!n) popText('player', '📻有線放送', 'guard');
       this.addLog(n ? `📻 有線放送で${n}人のイライラ-1` : '📻 有線放送（いまイライラしている人はいない）');
     }
     this.bossAbilityTick();
@@ -1177,6 +1228,7 @@ const G = {
     const every = CHARS[this.charId].irrEvery || IRR_EVERY;
     // 好きなプレイリスト：毎ステージ最初の1枚ではイライラがたまらない
     if (!(this.bring === 'playlist' && this.playedThisTurn === 1)) this.tickIrritation(this.playedThisTurn % every !== 0);
+    else this.fxNote(null, '🎧イライラ止め', '🎧 好きなプレイリスト：最初の1枚なのでイライラがたまらない', 'guard');
     if (typeof Dev !== 'undefined') Dev.after(this);
     if (p.hp <= 0) {
       this.busy = true;
@@ -1222,8 +1274,10 @@ const G = {
       if (p.hp === 0 && this.bring === 'omamori' && !this.bringUsed) {
         this.bringUsed = true;
         p.hp = 1;
-        this.addLog('🧿 お守りのおかげで踏みとどまった！');
+        this.stats.omamori = true;
+        this.fxNote(null, '🧿お守り 体力1で踏みとどまった！', `🧿 お守り発動！体力0になるところを1で踏みとどまった（ダメージ${dmg}）`, 'heal', true);
         FX.banner('🧿 お守り', 'ギリギリ踏みとどまった！');
+        toast('🧿 お守りが守ってくれた！（体力1で踏みとどまった）');
       }
       // 推しの写真：体力が3以下になったら1回だけメンタル全回復
       if (this.bring === 'oshiphoto' && !this.oshiUsed && p.hp > 0 && p.hp <= 3 && hpBefore > 3) {
@@ -1335,7 +1389,7 @@ const G = {
       const front = this.front(1)[0];
       const i = front ? this.queue.indexOf(front) : this.queue.length;
       this.queue.splice(i, 0, c);
-      this.stats.came++;
+      this.addCame(1);
       const def = CUSTOMERS[c.id];
       this.addLog(`${def.emoji}${def.name}「${def.say}」 いきなり先頭に割り込んできた！`);
       c.justCut = true;
@@ -1351,8 +1405,7 @@ const G = {
       if (def.snack && (c.snackN || 0) < 2 && Math.random() < 0.2) {
         c.snackN = (c.snackN || 0) + 1;
         c.need += 2; c.rest += 2;
-        floatText(`cust-${c.key}`, '🍬+2', 'dmg');
-        this.addLog(`${def.emoji}${def.snackSay}（手間+2）`);
+        this.fxNote(c, '🍬お菓子 手間+2', `${def.snackSay}（お菓子追加：手間+2 → ${c.rest}/${c.need}）`, 'dmg', true);
       }
     }
     for (const c of this.waiting()) {
@@ -1363,14 +1416,13 @@ const G = {
         if (c.rc % 3 === 0 && c.rest < c.need) {
           const add = Math.min(3, c.need - c.rest);
           c.rest += add;
-          floatText(`cust-${c.key}`, `↩️+${add}`, 'dmg');
-          this.addLog(`${def.name}「やっぱりこれ返品で！」手間+${add}`);
+          this.fxNote(c, `↩️返品 手間+${add}`, `「やっぱりこれ返品で！」返品：手間+${add} → ${c.rest}/${c.need}`, 'dmg', true);
         }
       }
       if (c.abil.includes('inspect')) {
         this.stats.ratePenalty = (this.stats.ratePenalty || 0) + 1;
         this.stats.inspect = (this.stats.inspect || 0) + 1;
-        floatText(`cust-${c.key}`, '📋-1%', 'dmg');
+        this.fxNote(c, '📋評価-1%', `覆面調査：お会計率-1%（累計-${this.stats.inspect}%）`);
       }
     }
   },
@@ -1383,7 +1435,7 @@ const G = {
     if (this.charm() === 'udecover' && !this.charmUsed && this.waiting().some(c => ['claim', 'boss'].includes(CUSTOMERS[c.id].kind))) {
       armSkip = true;
       this.charmUsed = true;
-      floatText('player', '🧤 まあまあ', 'guard');
+      this.fxNote(null, '🧤腕カバー イライラ無効', '🧤 年季の入った腕カバー：このカードではクレーマーのイライラがたまらない', 'guard');
     }
     for (const c of this.waiting()) {
       const def = CUSTOMERS[c.id];
@@ -1397,6 +1449,7 @@ const G = {
       c.irr = (c.irr || 0) + 1;
       if (c.irr < max) continue;
       c.irr = c.abil && c.abil.includes('points') ? 1 : 0;   // 仙人はキレても話が終わらない
+      if (c.irr) this.fxNote(c, '🎫話が終わらない', 'ポイントカード仙人：キレても話が終わらない（イライラ1から）');
       const snap = this.snapOf(c);
       if (!snap.hp && !snap.mental) continue;
       const say = def.snapSay || (c.mood ? c.mood.say : def.say);
@@ -1469,8 +1522,7 @@ const G = {
       if (c.rest <= 0 && CUSTOMERS[c.id].shortPay && !c.charged && Math.random() < 0.35) {
         c.charged = true;
         c.rest = 3; c.need += 3;
-        floatText(`cust-${c.key}`, '残高不足…', 'dmg');
-        this.addLog(`${CUSTOMERS[c.id].emoji}「あれ、残高不足…ちょっとチャージします」（手間+3）`);
+        this.fxNote(c, '💳残高不足 手間+3', '「あれ、残高不足…ちょっとチャージします」（手間+3）', 'dmg', true);
         if (!overflow) break;
         continue;
       }
@@ -1515,6 +1567,7 @@ const G = {
     return true;
   },
   finish(c) {
+    if (!c || c.done) return;   // もうお会計・退場した人は数えない（二重カウント防止）
     // Death：最後のボスは二段階目がある（手間が一部戻って、キレるのがさらに早くなる）
     if (this.diff().phase2 && this.isFinalBoss(c) && !c.phase2) {
       c.phase2 = true;
@@ -1522,6 +1575,7 @@ const G = {
       c.irr = 0;
       c.pat = Math.max(1, this.patOf(c) - 1);
       FX.banner('👹 第二形態！', 'まだ終わってなかった…！ 手間が戻ってキレやすくなった');
+      popText(`cust-${c.key}`, `👹第二形態 手間+${c.rest}`, 'dmg');
       this.addLog(`${CUSTOMERS[c.id].name}「まだまだぁ！」 第二形態（手間${c.rest}・キレるまで${c.pat}）`);
       return;
     }
@@ -1531,13 +1585,14 @@ const G = {
     Sound.play('paid');
     FX.burst(`cust-${c.key}`);
     this.stats.served++;
+    this.stageStat().served++;
     const def = CUSTOMERS[c.id];
     c.gossip = 0;   // 世間話はそのお客さんと一緒に消える（引きつぎなし）
     if (!this.stats.byCust) this.stats.byCust = {};
     this.stats.byCust[c.id] = (this.stats.byCust[c.id] || 0) + 1;
     if (def.kind === 'claim' || def.kind === 'boss') this.stats.claimServed = (this.stats.claimServed || 0) + 1;
     // お弁当だけのOL：「温めますか？」で次のカードのコスト+1
-    if (def.warm) { this.nextCostUp = 1; this.addLog(`${def.emoji}「温めてください」 次のカードのコスト+1`); }
+    if (def.warm) { this.nextCostUp = 1; this.fxNote(null, '🍱次のカード コスト+1', `${def.emoji}「温めてください」 次のカードのコスト+1`, 'dmg', true); }
     // 部活帰りの中学生集団：全員さばくとメンタル+2
     if (def.group && !this.queue.some(x => x !== c && x.id === c.id && x.grp === c.grp && !x.done)) {
       this.gainMental(2);
@@ -1546,10 +1601,11 @@ const G = {
     // 酔っぱらい：1回目のお会計のあと、手間半分で列の最後に並び直す
     if (def.again && !c.again) {
       const need = Math.max(1, Math.ceil(c.need / 2));
-      const again = { key: Math.max(...this.queue.map(x => x.key)) + 1, id: c.id, need, rest: need, done: false, again: true, pat: this.patFor(c.id) };
+      const again = { key: this.nextKey(), id: c.id, need, rest: need, done: false, again: true, pat: this.patFor(c.id), no: c.no };
       this.queue.push(again);
-      this.stats.came++;
-      this.addLog(`${def.emoji}${def.name}「${def.againSay}」 列の最後に並び直した`);
+      this.addCame(1);
+      this.addLog(`${def.emoji}${def.name}「${def.againSay}」 列の最後に並び直した（手間${need}・来店+1人）`);
+      popText(`cust-${c.key}`, '🍺もう1回並ぶ', 'dmg');
       FX.bubble(`cust-${c.key}`, def.againSay, '');
     }
     // 横山：お会計するたびに全員のイライラ-1
@@ -1582,7 +1638,7 @@ const G = {
       if (x === c || !x.abil || !x.abil.includes('points')) return;
       const max = this.patOf(x) || 99;
       x.irr = Math.min(max - 1, (x.irr || 0) + 1);
-      floatText(`cust-${x.key}`, '🎫+1😤', 'dmg');
+      this.fxNote(x, '🎫イライラ+1', 'ポイントカード仙人：ほかの人のお会計でイライラ+1');
     });
     if (def.done && def.done.money) {
       this.stats.bonus += def.done.money;
@@ -1620,6 +1676,12 @@ const G = {
     Sound.play('heal');
   },
   addLog(t) { this.log.unshift(t); this.log = this.log.slice(0, 3); this.histLog(t); },
+  // 見えにくい効果の発動：対象の近くにポップ＋詳細ログ（log=true なら画面のログにも）
+  fxNote(c, pop, text, cls = 'dmg', log = false) {
+    popText(c ? `cust-${c.key}` : 'player', pop, cls);
+    const who = c ? `${custLabel(c)}：` : '';
+    if (log) this.addLog(`${who}${text}`); else this.histLog(`　${who}${text}`);
+  },
   // 見返せるログ（シフトごと・最大300行）。画面の3行とは別に、体力・メンタルの増減も残す
   histLog(t) {
     if (!this.fullLog) this.fullLog = [];
@@ -1649,6 +1711,9 @@ const G = {
   },
   async endTurn(skipConfirm = false) {
     if (this.busy && !skipConfirm) return;
+    // 同じステージの終了が2回走らない（ダブルスキャンなどで「レジが空いた」が2回来ても1回だけ）
+    if (this.stageOver) return;
+    this.stageOver = true;
     if (this.extraPick && this.studyPick) { this.studyPick = false; this.extraPick = false; this.gainMental(1); }
     this.extraPick = false;
     this.busy = true;
@@ -1685,6 +1750,7 @@ const G = {
         Sound.play('guard');
         this.addLog(`${def.name}は待ってくれた`);
         c.done = true; c.left = true; c.justLeft = true;
+        this.stageStat().left++;
         render();
         continue;
       }
@@ -1695,6 +1761,7 @@ const G = {
       c.done = true;
       c.left = true;
       c.justLeft = true;
+      this.stageStat().left++;
       render();
       if (p.hp <= 0) {
         if (typeof Dev !== 'undefined') Dev.after(this);
@@ -1704,6 +1771,7 @@ const G = {
       }
     }
     if (typeof Dev !== 'undefined') Dev.after(this);
+    this.stageSummary();
     // ステージ終了時にメンタル回復
     const regen = MENTAL_REGEN + ((this.ff && this.ff.regen) || 0) + (this.charm() === 'enedori' ? 2 : 0) + (CHARS[this.charId].regenPlus || 0) + (p.powers.regen || 0) + (curLevel() >= 20 ? 1 : 0) + (curLevel() >= 35 ? 1 : 0);   // Lv20・35で+1ずつ
     p.mental = Math.min(p.maxMental, p.mental + regen);
@@ -1717,8 +1785,20 @@ const G = {
   // ---------- 本日の評価 ----------
   endShift(fainted) {
     if (this.tutorial) { Tut.faint(); return; }
+    if (this.shiftEnded) return;   // 倒れた判定が2か所から来ても結果は1回だけ
+    this.shiftEnded = true;
     this.returnBagItem();
     const st = this.stats;
+    // 詳細ログ：最後のステージの集計と、結果画面に出す数字（ステージ合計と一致するか）
+    if (fainted && this.screen === 'turn') {
+      const w = this.waiting().length;
+      this.stageSummary(`（ここで倒れた${w ? `・まだ並んでいた${w}人` : ''}）`);
+    }
+    if (typeof Dev !== 'undefined') {
+      const stg = Object.entries(st.stg || {}).sort((a, b) => a[0] - b[0]);
+      const ss = stg.reduce((a, [, v]) => a + v.served, 0), sc = stg.reduce((a, [, v]) => a + v.came, 0);
+      Dev.note(this, `🏁 結果画面：お会計 ${st.served} / ${st.came} 人 ｜ ステージ合計 ${ss} / ${sc} 人（${stg.map(([i, v]) => `S${+i + 1}:${v.served}/${v.came}`).join(' ')}）${ss === st.served && sc === st.came ? ' ✅一致' : ' ⚠️ズレあり'}`);
+    }
     const rate = Math.max(0, (st.came ? Math.round((st.served / st.came) * 100) : 0) - (st.ratePenalty || 0));
     let rank = 'D';
     let bossReward = null;
@@ -2044,6 +2124,46 @@ const G = {
 };
 
 // ===== 演出 =====
+// お客さんの表示名（同じタイプが複数いるときは ①② を付ける）
+function custLabel(c) {
+  const d = CUSTOMERS[c.id];
+  return `${d.emoji}${d.name}${c.no ? custNo(c.no) : ''}`;
+}
+function custNo(n) { return n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `(${n})`; }
+
+// 確認ダイアログ（ブラウザの confirm はアプリ内で出ないことがあるので自前）
+function askConfirm(title, text, yes, onYes) {
+  const old = document.getElementById('askconfirm');
+  if (old) old.remove();
+  const w = document.createElement('div');
+  w.id = 'askconfirm';
+  w.className = 'modal';
+  w.innerHTML = `<div class="modal-in askbox"><h3>⚠️ ${esc(title)}</h3><p>${esc(text)}</p><div class="rowbtns"><button class="btn ghost" data-a="no">やめる</button><button class="btn danger" data-a="yes">${esc(yes)}</button></div></div>`;
+  w.addEventListener('click', e => {
+    const a = e.target.closest('[data-a]');
+    if (!a && e.target !== w) return;
+    w.remove();
+    if (a && a.dataset.a === 'yes') onYes();
+  });
+  document.body.appendChild(w);
+}
+// 効果のポップ：画面の描き直しで消えないように、body の上に重ねて出す（同じ場所で重なったら少しずらす）
+const PopLayer = { live: {} };
+function popText(targetId, text, cls = 'dmg') {
+  requestAnimationFrame(() => {
+    const el = document.getElementById(targetId);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const n = PopLayer.live[targetId] = (PopLayer.live[targetId] || 0) + 1;
+    const f = document.createElement('div');
+    f.className = `fxpop ${cls}`;
+    f.textContent = text;
+    f.style.left = `${r.left + r.width / 2}px`;
+    f.style.top = `${Math.max(4, r.top + 4 + (n - 1) * 22)}px`;
+    document.body.appendChild(f);
+    setTimeout(() => { f.remove(); PopLayer.live[targetId] = Math.max(0, (PopLayer.live[targetId] || 1) - 1); }, 1700);
+  });
+}
 function floatText(targetId, text, cls) {
   requestAnimationFrame(() => {
     const el = document.getElementById(targetId);
@@ -3031,22 +3151,26 @@ function renderScreen() {
     const bossBack = backList.find(c => CUSTOMERS[c.id].kind === 'boss' && !showSet.has(c));
     if (bossBack && showSet.size) { showSet.delete(backList[BACK_MAX - 1]); showSet.add(bossBack); }
     let doneN = 0, backN = 0, overN = 0;
+    // 同じタイプが2人以上いるステージは ①② と色で見分ける
+    const dupIds = new Set();
+    { const cnt = {}; [...G.queue, ...(G.pendingCuts || []).map(x => x.c)].forEach(c => { cnt[c.id] = (cnt[c.id] || 0) + 1; if (cnt[c.id] > 1) dupIds.add(c.id); }); }
+    const noTag = c => (dupIds.has(c.id) && c.no ? `<span class="cno n${((c.no - 1) % 4) + 1}">${custNo(c.no)}</span>` : '');
     const custHTML = c => {
       const def = CUSTOMERS[c.id];
       // 次のお客さんだけタイプが分かる。後ろの人は伏せておく
       const hidden = !c.done && ((c !== next && c !== next2 && c !== next3 && G.charm() !== 'incom') || G.blackout);
-      const cls = [c.done ? (c.left ? 'gone' : 'paid') : '', tgt === c ? 'target' : '', hidden ? 'hidden' : '', !hidden && def.kind === 'boss' ? 'boss' : '',
+      const cls = [!hidden && dupIds.has(c.id) && c.no ? `dup n${((c.no - 1) % 4) + 1}` : '', c.done ? (c.left ? 'gone' : 'paid') : '', tgt === c ? 'target' : '', hidden ? 'hidden' : '', !hidden && def.kind === 'boss' ? 'boss' : '',
         G.enterAnim ? 'enter' : '', c.justPaid ? 'justpaid' : '', c.justLeft ? 'justleft' : '', c.justSnapped ? 'justleft' : '', c.justCut ? 'cutin' : ''].join(' ');
       c.justPaid = false; c.justLeft = false; c.justSnapped = false; c.justCut = false;
       const isFront = c === next;
       let body;
       if (c.done) {
-        body = `<div class="cemo">${c.handed ? '👔' : c.left ? '💨' : '🙆'}</div>`;
+        body = `<div class="cemo">${c.handed ? '👔' : c.left ? '💨' : '🙆'}</div>${noTag(c)}`;
       } else if (!isFront || hidden) {
         const pct = Math.max(0, Math.min(100, (c.rest / c.need) * 100));
-        body = `<div class="cemo">${hidden ? '👤' : def.emoji}</div><div class="minibar"><i style="width:${pct}%"></i></div>${restMini(c)}${irrGauge(c, true)}${c.gossip > 0 ? `<div class="gossip mini">💬${c.gossip}</div>` : ''}`;
+        body = `<div class="cemo">${hidden ? '👤' : def.emoji}</div>${hidden ? '' : noTag(c)}<div class="minibar"><i style="width:${pct}%"></i></div>${restMini(c)}${irrGauge(c, true)}${c.gossip > 0 ? `<div class="gossip mini">💬${c.gossip}</div>` : ''}`;
       } else {
-        body = `<div class="cemo">${def.emoji}</div><div class="cinfo"><div class="cn">${esc(def.name)}</div>
+        body = `<div class="cemo">${def.emoji}</div><div class="cinfo"><div class="cn">${esc(def.name)}${dupIds.has(c.id) && c.no ? ` <span class="cno inline n${((c.no - 1) % 4) + 1}">${custNo(c.no)}</span>` : ''}</div>
           ${bar(c.rest, c.need, 'need')}${irrGauge(c)}${c.gossip > 0 ? `<div class="gossip">💬 世間話${c.gossip}<small>（カード1枚ごとに手間-${c.gossip}）</small></div>` : ''}<div class="eff">${effectText(def, c)}</div></div>`;
       }
       return `<div class="cust ${cls} ${c.done ? 'done' : ''} ${isFront ? 'front' : 'small'}" id="cust-${c.key}" style="--i:${c.key}" ${c.done ? '' : `data-lp="cust:${c.key}:${hidden ? 1 : 0}" onclick="showInfo('cust:${c.key}:${hidden ? 1 : 0}')"`}>${isFront ? '<div class="nexttag">先頭</div>' : ''}${body}</div>`;

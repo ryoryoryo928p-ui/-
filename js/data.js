@@ -1561,7 +1561,7 @@ const EVENTS = {
       { label: '一緒にママを探す', desc: 'メンタル-3。見つかったらお礼にアイテムをもらえる', givesItem: true,
         run: (g) => { g.loseMental(3); g.giveRandomItem(); } },
       { label: '店内放送をかける', desc: '放送のあいだ列が止まる（並んでいる全員の手間+1）',
-        run: (g) => g.waiting().forEach(c => { c.need++; c.rest++; }) },
+        run: (g) => g.waiting().forEach(c => { c.need++; c.rest++; g.fxNote(c, '📢放送待ち 手間+1', `店内放送で列が止まった（手間+1 → ${c.rest}/${c.need}）`); }) },
     ],
   },
   fugou: {

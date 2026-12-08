@@ -704,3 +704,25 @@ body.hasback .screen { padding-top: 46px; }
 .pausebox { display: flex; flex-direction: column; gap: 8px; width: min(84vw, 340px); }
 .pausebox h3 { margin: 0 0 4px; }
 .pausebox .hint { text-align: left; margin: 4px 0 0; }
+
+/* 同じタイプのお客さんの見分け（①②・色） */
+.cust { position: relative; }
+.cno { position: absolute; top: -6px; right: -4px; min-width: 1.35em; height: 1.35em; line-height: 1.35em; border-radius: 99px; font-size: .78em; font-weight: bold; color: #fff; text-align: center; box-shadow: 0 1px 2px #0004; z-index: 2; }
+.cno.inline { position: static; display: inline-block; margin-left: 3px; vertical-align: middle; }
+.cno.n1 { background: #2563eb; } .cno.n2 { background: #db2777; } .cno.n3 { background: #059669; } .cno.n4 { background: #d97706; }
+.cust.dup.n1:not(.done) { box-shadow: inset 0 -4px 0 #2563eb, 0 2px 6px #0002; }
+.cust.dup.n2:not(.done) { box-shadow: inset 0 -4px 0 #db2777, 0 2px 6px #0002; }
+.cust.dup.n3:not(.done) { box-shadow: inset 0 -4px 0 #059669, 0 2px 6px #0002; }
+.cust.dup.n4:not(.done) { box-shadow: inset 0 -4px 0 #d97706, 0 2px 6px #0002; }
+
+/* 見えにくい効果のポップ（返品 +3・軍手 コスト-1 など） */
+.fxpop { position: fixed; transform: translateX(-50%); z-index: 70; pointer-events: none; white-space: nowrap;
+  font-weight: bold; font-size: .82em; padding: 2px 8px; border-radius: 99px; background: #fff; border: 2px solid currentColor;
+  box-shadow: 0 2px 6px #0003; animation: fxPop 1.7s ease-out forwards; }
+.fxpop.dmg { color: #c2410c; } .fxpop.guard { color: #1d4ed8; } .fxpop.heal { color: #15803d; } .fxpop.serve { color: #b45309; }
+@keyframes fxPop { 0% { opacity: 0; margin-top: 8px; } 12% { opacity: 1; margin-top: 0; } 75% { opacity: 1; } 100% { opacity: 0; margin-top: -18px; } }
+
+/* 確認ダイアログ */
+#askconfirm { z-index: 80; }
+.askbox { max-width: 360px; }
+.askbox p { text-align: left; line-height: 1.6; }
