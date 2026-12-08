@@ -598,3 +598,8 @@ body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.n
 .gpools { margin: 10px 0; text-align: left; max-width: 340px; margin-inline: auto; }
 .gpool { margin: 3px 0; font-size: .9em; }
 .bagpick .evchoices { max-height: 60vh; overflow-y: auto; }
+
+/* 覚醒した必殺 */
+.card.awake { border-color: #f59e0b; background: linear-gradient(160deg, #fff8e1, #ffe4f1 60%, #e9e3ff); box-shadow: 0 0 10px #f59e0b99, 0 3px 6px #0002; }
+.card.awake .cname { color: #b45309; }
+.awakebox { margin: 8px auto; padding: 8px; border: 2px solid #f59e0b; border-radius: 12px; background: #fff8e1; text-align: center; max-width: 340px; }

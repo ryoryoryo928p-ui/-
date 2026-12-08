@@ -290,6 +290,8 @@ const curLevel = () => levelOf(Save.data.xp);
 const charXp = (id) => { Save.fix(); return Save.data.charXp[id] || 0; };
 const charLevelOf = (xp) => { let lv = 1; CHAR_LV_XP.forEach((need, i) => { if (xp >= need) lv = i + 1; }); return lv; };
 const charLv = (id) => charLevelOf(charXp(id));
+// いま使う必殺（キャラLv10で覚醒版）
+const skillIdOf = (id) => (charLv(id) >= 10 && SKILL_AWAKE[id]) ? SKILL_AWAKE[id] : CHARS[id].skillCard;
 const RANK_ORDER = ['Z', 'S5', 'S4', 'SSS', 'SS', 'S', 'A', 'B', 'C', 'D'];
 const BASE_RANKS = ['S', 'A', 'B', 'C', 'D'];
 
@@ -612,7 +614,7 @@ const G = {
   },
 
   skillCost() {
-    const d = SKILL_CARDS[CHARS[this.charId].skillCard];
+    const d = SKILL_CARDS[skillIdOf(this.charId)];
     return Math.max(0, d.cost - ((this.ff && this.ff.skillCost) || 0));
   },
 
@@ -904,6 +906,7 @@ const G = {
     const first = this.queue.findIndex(x => !x.done);
     this.queue.splice(first < 0 ? this.queue.length : first, 0, c);
     this.addLog(`${CUSTOMERS[c.id].name}を先にご案内`);
+    if (skillIdOf(this.charId) === 'kochira_x') c.irr = 0;   // 段取り十割：選んだ人のイライラ0
     this.cardBonus = 0;
     this.serve(c, 5 + this.skillUp() * 2, false);
     if (this.hand.length === 0 && !this.busy) this.dealOffer();
@@ -912,7 +915,7 @@ const G = {
   tapSkill() {
     if (this.busy) return;
     if (this.skillUsed) { toast('このターンはもう使った！'); return; }
-    const d = SKILL_CARDS[CHARS[this.charId].skillCard];
+    const d = SKILL_CARDS[skillIdOf(this.charId)];
     if (!this.canPay(this.skillCost())) { toast('メンタルも体力も足りない…'); return; }
     if (d.canUse && !d.canUse(this)) { toast('今は使えない（クレーマーがいない）'); return; }
     this.pay(this.skillCost());
@@ -962,7 +965,7 @@ const G = {
     if (dj) {
       const ff = this.ff || {};
       const crit = dj.crit + (ff.crit || 0) + (p.powers.luck || 0) + (this.charm() === 'clover' ? 0.1 : 0);
-      const doji = Math.max(0, dj.doji - (ff.dojiDown || 0));
+      const doji = p.powers.noDojiTurn === this.turnIdx + 1 ? 0 : Math.max(0, dj.doji - (ff.dojiDown || 0));   // なんとかなった〜！のターンはドジらない
       const sup = dj.super || 0;
       const r = Math.random();
       luck = r < doji ? 'doji' : r < doji + sup ? 'super' : r < doji + sup + crit ? 'crit' : null;
@@ -1879,11 +1882,11 @@ const TYPE_NAME = { serve: '接客', guard: '守り', support: 'サポート', p
 function cardHTML(id, attrs = '', extraCls = '', hpPay = 0, costOverride = null, note = '') {
   const d = CARDS[id] || SKILL_CARDS[id];
   const cost = costOverride !== null ? costOverride : d.cost;
-  return `<div class="card ${d.type} ${d.rarity} ${extraCls}" ${attrs}>
+  return `<div class="card ${d.type} ${d.rarity} ${d.awake ? 'awake' : ''} ${extraCls}" ${attrs}>
     <div class="cost ${cost < d.cost ? 'down' : ''}">${cost}</div>
     ${hpPay ? `<div class="hptag">💪-${hpPay}</div>` : ''}
     <div class="cname">${esc(d.name)}</div>
-    <div class="ctype">${TYPE_NAME[d.type]}</div>
+    <div class="ctype">${d.awake ? '🌟覚醒' : TYPE_NAME[d.type]}</div>
     <div class="ctext">${esc(d.text).replace(/\n/g, '<br>')}</div>
     ${DEST_LABEL[d.dest] ? `<div class="dest dest-${d.dest}">${DEST_LABEL[d.dest]}</div>` : ''}
     ${note}
@@ -2026,13 +2029,13 @@ function charLvBox(r) {
     if (l <= 4) gains.push('💗メンタル+1');
     if (l === 5) gains.push('💪体力+1');
     if (l >= 6 && l <= 9) gains.push('✨スキルカード強化');
-    if (l === 10) gains.push('💪体力+3・💗メンタル+3');
+    if (l === 10) gains.push('💪体力+3・💗メンタル+3', `🌟必殺が覚醒！「${SKILL_CARDS[skillIdOf(G.charId)].name}」`);
   }
   return `<div class="charlv ${up ? 'up' : ''}">${charIcon(ch, 'jicon')}<div>
     <b>${up ? '🎉 ' : ''}${esc(ch.name)} キャラLv${lv}${up ? ' にアップ！' : ''}</b>
     ${nxt ? bar(xp - cur, nxt - cur, 'xp') : '<small>キャラLv最大！</small>'}
     ${up ? `<small>${gains.map(esc).join('・')}</small><small class="newline">💬「${esc(CHAR_LINES[G.charId][lv - 1])}」</small>` : ''}
-  </div></div>`;
+  </div></div>${up && lv === 10 && r.charBefore < 10 && SKILL_AWAKE[G.charId] ? `<div class="awakebox"><b>🌟 必殺が覚醒した！</b><div class="choices">${cardHTML(SKILL_AWAKE[G.charId], '', 'mini')}</div></div>` : ''}`;
 }
 // 横山：指サックで入れるレアを選ぶ画面
 function rareModal() {
@@ -2237,7 +2240,7 @@ const Zukan = {
     const front = G.screen === 'turn' && !G.blackout ? G.front(1)[0] : null;
     (G.queue || []).forEach(c => { if ((c.done && !c.handed) || c === front) this.note('cust', c.id); });   // 顔を見たお客さんだけ
     (G.deck || []).forEach(c => this.note('card', c.id));
-    if (G.charId && CHARS[G.charId]) this.note('card', CHARS[G.charId].skillCard);
+    if (G.charId && CHARS[G.charId]) this.note('card', skillIdOf(G.charId));
     (G.items || []).forEach(id => this.note('item', id));
     if (G.bring) this.note('item', 'b_' + G.bring);
     if (this.dirty) { this.dirty = false; Save.store(); }
@@ -2429,7 +2432,7 @@ function renderScreen() {
     const lists = {
       cust: { label: '🧑 お客さん', ids: custIds, html: custIds.map(custTile) },
       boss: { label: '👹 ボス', ids: bossIds, html: bossIds.map(custTile) },
-      card: { label: '🃏 カード', ids: cardIds, html: cardIds.map(k => { const d = CARDS[k] || SKILL_CARDS[k]; const owner = d.char ? CHARS[d.char].name + '専用' : d.rarity === 'skill' ? '必殺' : '共通'; return tile(z.card[k], d.rarity === 'rare' ? '🌟' : d.rarity === 'skill' ? '💥' : '🃏', d.name, `${owner}・コスト${d.cost}${d.rarity === 'rare' ? '・レア' : ''}`, d.text.replace(/\n/g, ' ')); }) },
+      card: { label: '🃏 カード', ids: cardIds, html: cardIds.map(k => { const d = CARDS[k] || SKILL_CARDS[k]; const owner = d.char ? CHARS[d.char].name + '専用' : d.rarity === 'skill' ? (d.awake ? '覚醒必殺' : '必殺') : '共通'; return tile(z.card[k], d.rarity === 'rare' ? '🌟' : d.rarity === 'skill' ? '💥' : '🃏', d.name, `${owner}・コスト${d.cost}${d.rarity === 'rare' ? '・レア' : ''}`, d.text.replace(/\n/g, ' ')); }) },
       item: { label: '🎒 アイテム', ids: itemIds, html: itemIds.map(k => { if (k.startsWith('b_')) { const b = BRING[k.slice(2)]; return tile(z.item[k], b.icon, b.name, '持ち込み', b.desc); } const it = ITEMS[k]; return tile(z.item[k], it.icon, it.name, '使い切り', it.text); }) },
     };
     const zk = { cust: 'cust', boss: 'cust', card: 'card', item: 'item' };
@@ -2595,7 +2598,8 @@ function renderScreen() {
           const opts = [c.charm, ...own].map(x => `<button class="charmpick ${x.id === cm.id ? 'on' : ''}" onclick="equipCharm('${did}', '${x.id}')"><span class="ficon">${x.icon}</span><div><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></div>${x.id === cm.id ? '<span class="fstate">装備中</span>' : ''}</button>`).join('');
           return `${unequippedCharms(did).length ? '<p class="warnline">⚠️ 買った店員アイテムを付けてないよ！タップで装備できる</p>' : '<p class="hint">店員アイテム（タップで付け替え）</p>'}<div class="flist">${opts}</div>`;
         })()}
-        <div class="choices left">${cardHTML(c.skillCard, '', 'mini')}${sig}</div>
+        <div class="choices left">${cardHTML(skillIdOf(did), '', 'mini')}${sig}</div>
+        ${clv < 10 && SKILL_AWAKE[did] ? `<p class="hint">🌟 キャラLv10で必殺が覚醒 →「${esc(SKILL_CARDS[SKILL_AWAKE[did]].name)}」</p>` : ''}
         <div class="rowbtns"><button class="btn big" onclick="G.charDetail = null; G.chooseChar('${did}')">この店員で出勤！</button>
         <button class="btn ghost" onclick="G.charDetail = null; render()">とじる</button></div>
       </div></div>`;
@@ -2676,7 +2680,7 @@ function renderScreen() {
     G.justDrawn = new Set();
     G.enterAnim = false;
     const ch = CHARS[G.charId];
-    const sk = SKILL_CARDS[ch.skillCard];
+    const sk = SKILL_CARDS[skillIdOf(G.charId)];
     const skillCls = G.skillUsed ? 'used' : (!G.canPay(G.skillCost()) || (sk.canUse && !sk.canUse(G))) ? 'unplayable' : '';
     root.innerHTML = `${topbar()}<div class="screen turn">
       ${shiftTrack()}
@@ -2723,7 +2727,7 @@ function renderScreen() {
       ${!G.event && !G.bagChoice && G.bringChoice ? bringModal() : ''}
       ${G.reorderPick ? reorderModal() : ''}
       ${!G.event && !G.bringChoice && !G.bagChoice && G.rareChoice ? rareModal() : ''}
-      <div class="skillrow"><div class="skillslot">${cardHTML(ch.skillCard, 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(G.skillCost()) : 0, G.skillCost())}</div>
+      <div class="skillrow"><div class="skillslot">${cardHTML(skillIdOf(G.charId), 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(G.skillCost()) : 0, G.skillCost())}</div>
       <div class="sidebtns">
         ${G.cautionTarget() && !G.cautionUsed ? (() => { const ci = G.cautionInfo(); return `<button class="btn caution" onclick="G.caution()" ${G.busy ? 'disabled' : ''}>🗣️ 注意する<small>${ci.hp ? `💪-${ci.hp} ` : ''}💗-${ci.mental}${ci.success < 1 ? `・成功${Math.round(ci.success * 100)}%` : ''}</small></button>`; })() : ''}
         ${G.front(1)[0] ? `<button class="btn redraw" onclick="G.redraw()" ${G.canRedraw() ? '' : 'disabled'}>🔄 引き直し<small>${(G.front(1)[0].redrawn || 0) >= G.redrawMax() ? 'このお客さんには使った' : `3枚入れかえ・無料・${G.redrawMax() > 1 ? `のこり${G.redrawMax() - (G.front(1)[0].redrawn || 0)}回` : '1人1回'}`}</small></button>` : ''}

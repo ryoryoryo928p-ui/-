@@ -833,6 +833,145 @@ const SKILL_CARDS = {
   },
 };
 
+// ----- 🌟 キャラLv10で必殺が「覚醒版」になる（まろ決定） -----
+// 覚醒版は SKILL_CARDS に入れて、CHARS の skillCard のかわりに使う（game.js skillIdOf）
+const SKILL_AWAKE = {
+  hinata: 'kanban_x', iwataya: 'kousoku_x', ishimachi: 'nantoka_x', oomoto: 'veteran_x', chikagawa: 'soieba_x',
+  kana: 'keigo_x', yokohama: 'mukashi_x', tahara: 'makasete_x', shimokuni: 'kochira_x', inari: 'ouenonegai_x', yokoyama: 'ichida_x',
+};
+Object.assign(SKILL_CARDS, {
+  kanban_x: {
+    name: '町いちばんの看板娘', cost: 2, type: 'skill', rarity: 'skill', awake: true,
+    text: '並んでいる全員に\n接客(このターン使った\nカードの枚数×2)\n＋全員のイライラ0\n1ターンに1回',
+    play: (g) => {
+      g.addLog('海枝「いらっしゃいませ〜！ 今日もいい日になりますように！」 お店じゅうが笑顔に！');
+      const n = g.playedThisTurn * 2 + g.skillUp();
+      g.waiting().forEach(c => g.serve(c, n, false));
+      g.waiting().forEach(c => { c.irr = 0; });
+    },
+  },
+  kousoku_x: {
+    name: '無言の神速レジ', cost: 1, type: 'skill', rarity: 'skill', awake: true,
+    text: '選択肢を全部捨てて\n接客(捨てた枚数×4)\n捨てた枚数＋1枚の\n選択肢を引き直す\n1ターンに1回',
+    canUse: (g) => g.hand.length > 0,
+    play: (g) => {
+      const n = g.hand.length;
+      g.discard.push(...g.hand);
+      g.hand = [];
+      g.addLog(`岩田舎「……」 ${n}枚、見えない速さで打ち抜いた！`);
+      g.cardBonus = 0;
+      g.serve(g.front(1)[0], n * 4 + g.skillUp() * 2);
+      g.moreOptions(Math.max(1, n + 1 - OFFER_SIZE));
+    },
+  },
+  nantoka_x: {
+    name: 'なんとかなった〜！', cost: 2, type: 'skill', rarity: 'skill', awake: true,
+    text: 'ランダムで2つ起きる\n・全員に接客4\n・メンタル全回復\n・全員のイライラ0\n大成功なら3つ全部！\nこのターンはドジらない\n1ターンに1回',
+    play: (g) => {
+      g.player.powers.noDojiTurn = g.turnIdx + 1;
+      const dj = CHARS.ishimachi.dojiko;
+      const ff = g.ff || {};
+      const critRate = dj.crit + dj.super + (ff.crit || 0) + (g.player.powers.luck || 0) + (g.charm() === 'clover' ? 0.1 : 0);
+      const all = Math.random() < critRate;
+      const picks = all ? [0, 1, 2] : shuffle([0, 1, 2]).slice(0, 2);
+      if (all) { floatText('player', '大成功！', 'heal'); FX.superFlash(); }
+      g.addLog(all ? '🌟 石町「なんとかなった〜！！」 ぜんぶうまくいった！（このターンはドジらない）' : '石町「なんとかなった〜！」（このターンはドジらない）');
+      if (picks.includes(0)) g.waiting().forEach(c => g.serve(c, (all ? 6 : 4) + g.skillUp(), false));
+      if (picks.includes(1)) g.gainMental(g.player.maxMental);
+      if (picks.includes(2)) g.waiting().forEach(c => { c.irr = 0; });
+      if (g.skillUp()) g.gainGuard(g.skillUp());
+    },
+  },
+  veteran_x: {
+    name: '伝説のパート魂', cost: 3, type: 'skill', rarity: 'skill', awake: true,
+    text: 'クレーマー1人を\nすぐにおとなしくさせる\n(大物には手間半分)\n＋全員のイライラ-2\n・ガード+3\n1ターンに1回',
+    canUse: (g) => g.waiting().some(c => isClaim(c) || isBoss(c)),
+    play: (g) => {
+      g.addLog('大元「はいはい、お話はあちらで聞きますからね」 店じゅうが落ち着いた');
+      const t = g.currentTarget();
+      const c = (t && isClaim(t)) ? t : g.waiting().find(x => isClaim(x)) || g.waiting().find(x => isBoss(x));
+      if (!c) return;
+      g.cardBonus = 0;
+      g.serve(c, isClaim(c) ? c.rest : Math.ceil(c.rest / 2) + g.skillUp() * 2, false);
+      g.waiting().forEach(x => { x.irr = Math.max(0, (x.irr || 0) - 2); });
+      g.gainGuard(3 + g.skillUp());
+    },
+  },
+  soieba_x: {
+    name: 'ここだけの話なんだけどね…', cost: 2, type: 'skill', rarity: 'skill', awake: true,
+    text: '並んでいる全員に\n世間話+3\n＋全員のイライラ-1\n1ターンに1回',
+    play: (g) => {
+      g.addLog('近川「ここだけの話なんだけどね…」 列じゅうが聞き入って、少し落ち着いた');
+      g.waiting().forEach(c => g.gossip(c, 3 + g.skillUp(), false, true));
+      g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); });
+    },
+  },
+  keigo_x: {
+    name: 'かんぺきなケイゴ', cost: 2, type: 'skill', rarity: 'skill', awake: true,
+    text: '覚えたボーナスの合計\n＋4だけ前から接客\n先頭のタイプを1つ覚える\n1ターンに1回',
+    play: (g) => {
+      g.addLog('カーナ「誠に恐れ入りますが、少々お待ちくださいませ」 かんぺきだ！');
+      const f = g.front(1)[0];
+      g.serve(f, g.learnTotal() + 4 + g.skillUp() * 2);
+      if (f) g.learnKind(g.kindGroup(f), 1);
+    },
+  },
+  mukashi_x: {
+    name: 'わしが若いころはのう…', cost: 1, type: 'skill', rarity: 'skill', awake: true,
+    text: '長話で並んでいる\n全員のイライラ0\nメンタル+5・ガード+3\n＋全員に接客2\n1ターンに1回',
+    play: (g) => {
+      g.addLog('横浜「わしが若いころはのう、そろばんでレジを…」 話しながら手も動いている！');
+      g.waiting().forEach(c => { c.irr = 0; });
+      g.gainMental(5 + g.skillUp());
+      g.gainGuard(3 + g.skillUp());
+      g.cardBonus = 0;
+      g.waiting().forEach(c => g.serve(c, 2, false));
+    },
+  },
+  makasete_x: {
+    name: 'ここは全部任せて', cost: 3, type: 'skill', rarity: 'skill', awake: true,
+    text: '先頭のお客さんを\nすぐにお会計\n(大物クレーマーには接客8)\n2人目に接客6\n1ターンに1回',
+    play: (g) => {
+      g.addLog('田原「ここは全部任せて。どこの店でも、やることは同じなんで」');
+      const c = g.front(1)[0];
+      if (!c) return;
+      g.cardBonus = 0;
+      g.serve(c, isBoss(c) ? 8 + g.skillUp() * 2 : c.rest, false);
+      const n = g.front(1)[0];
+      if (n) g.serve(n, 6 + g.skillUp() * 2, false);
+    },
+  },
+  kochira_x: {
+    name: '段取り十割', cost: 2, type: 'skill', rarity: 'skill', awake: true,
+    text: '並んでいる人から1人\n選んで先頭にして\n接客5・その人のイライラ0\nメンタル+3\n1ターンに1回',
+    play: (g) => {
+      g.addLog('下国「すべて段取りどおりです。お客様、こちらへどうぞ」');
+      g.gainMental(3);
+      if (g.waiting().length <= 1) { const c = g.front(1)[0]; if (c) c.irr = 0; g.cardBonus = 0; g.serve(c, 5 + g.skillUp() * 2, false); return; }
+      g.reorderPick = true;
+    },
+  },
+  ouenonegai_x: {
+    name: '「全員集合〜！レジ応援！」', cost: 3, type: 'skill', rarity: 'skill', awake: true,
+    text: '並んでいる全員に接客5\n全員のイライラ-3\n1ターンに1回',
+    play: (g) => {
+      g.addLog('稲荷「全員集合〜！ 1番から5番まで、ぜんぶ開けるよ〜！」');
+      g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 3); });
+      g.waiting().forEach(c => g.serve(c, 5 + g.skillUp(), false));
+    },
+  },
+  ichida_x: {
+    name: '伝説の一打・極', cost: 3, type: 'skill', rarity: 'skill', awake: true,
+    text: '先頭から順に\n手間0になるまで\n接客し続ける\n(合計22まで)\n＋全員のイライラ-1\n1ターンに1回',
+    play: (g) => {
+      g.addLog('横山「……これが、伝説の一打だ。」 レジの音しか聞こえない！');
+      g.cardBonus = 0;
+      g.serve(g.front(1)[0], 22 + g.skillUp() * 3, true);
+      g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); });
+    },
+  },
+});
+
 // ----- キャラクター（全員レジ店員） -----
 const CHARS = {
   hinata: {
