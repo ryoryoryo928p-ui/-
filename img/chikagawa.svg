@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="50" fill="#f6e6ef"/>
+  <!-- からだ：白シャツ＋緑のエプロン -->
+  <path d="M16 100 C18 80 32 72 50 72 C68 72 82 80 84 100 Z" fill="#fff"/>
+  <path d="M28 100 L30 80 C37 77 44 76 50 76 C56 76 63 77 70 80 L72 100 Z" fill="#2f8f5b"/>
+  <path d="M37 76 L35 70 M63 76 L65 70" stroke="#2f8f5b" stroke-width="4" stroke-linecap="round"/>
+  <path d="M43 72 L50 80 L57 72" fill="none" stroke="#ddd" stroke-width="2"/>
+  <!-- 名札 -->
+  <rect x="54" y="84" width="13" height="7" rx="1.5" fill="#fff" stroke="#c9a46a" stroke-width="1"/>
+  <rect x="56" y="86.5" width="9" height="2" rx="1" fill="#d95f9b"/>
+  <!-- 首と顔 -->
+  <rect x="45" y="62" width="10" height="11" rx="4" fill="#efc7a4"/>
+  <!-- うしろ髪（茶色のボブ） -->
+  <path d="M27 50 C25 28 38 20 50 20 C62 20 75 28 73 50 L73 60 C70 62 66 62 64 58 L36 58 C34 62 30 62 27 60 Z" fill="#7a4a2e"/>
+  <ellipse cx="50" cy="46" rx="19" ry="20" fill="#f6d5b8"/>
+  <!-- 前髪 -->
+  <path d="M31 40 C32 26 44 22 52 23 C62 24 70 30 69 40 C63 34 55 31 47 34 C41 36 36 38 31 40 Z" fill="#8b5636"/>
+  <!-- イヤリング -->
+  <circle cx="31" cy="54" r="2.2" fill="#d95f9b"/><circle cx="69" cy="54" r="2.2" fill="#d95f9b"/>
+  <!-- 目（ぱっちり） -->
+  <ellipse cx="42" cy="46" rx="2.3" ry="2.8" fill="#3b2f2a"/>
+  <ellipse cx="58" cy="46" rx="2.3" ry="2.8" fill="#3b2f2a"/>
+  <path d="M38 41 L45 40 M55 40 L62 41" stroke="#6b3e25" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- ほっぺ -->
+  <ellipse cx="37" cy="54" rx="4" ry="2.5" fill="#f2a0a0" opacity=".6"/>
+  <ellipse cx="63" cy="54" rx="4" ry="2.5" fill="#f2a0a0" opacity=".6"/>
+  <!-- しゃべっている口と、口元にそえた手 -->
+  <ellipse cx="50" cy="58" rx="4" ry="3" fill="#a5453a"/>
+  <path d="M60 66 C64 60 70 58 72 62 C73 65 68 68 63 69 Z" fill="#f6d5b8" stroke="#e0b090" stroke-width="1"/>
+  <!-- 吹き出し -->
+  <path d="M74 14 h18 a4 4 0 0 1 4 4 v8 a4 4 0 0 1 -4 4 h-10 l-5 5 v-5 h-3 a4 4 0 0 1 -4 -4 v-8 a4 4 0 0 1 4 -4 z" fill="#fff" stroke="#d95f9b" stroke-width="1.5"/>
+  <circle cx="78" cy="22" r="1.6" fill="#d95f9b"/><circle cx="83" cy="22" r="1.6" fill="#d95f9b"/><circle cx="88" cy="22" r="1.6" fill="#d95f9b"/>
+</svg>

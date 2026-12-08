@@ -416,6 +416,49 @@ const CARDS = {
     play: (g) => g.front(3).forEach(c => g.serve(c, 4, false)),
   },
 
+  // ===== 近川さん（話好きのパートさん・世間話タイプ） =====
+  // 💬世間話：カードを使うたびに、そのお客さんの手間が世間話の数だけ減り、世間話は1減る
+  saikin: { char: 'chikagawa',
+    name: '「最近どう？」', cost: 1, type: 'serve', rarity: 'basic',
+    text: '接客1\n世間話+2',
+    play: (g, t) => { g.gossip(t, 2); g.serve(t, 1); },
+  },
+  uwasa: { char: 'chikagawa',
+    name: 'ご近所のうわさ話', cost: 1, type: 'support', rarity: 'basic', dest: 'deck',
+    text: '前から2人に\n世間話+2',
+    play: (g) => g.front(2).forEach(c => g.gossip(c, 2)),
+  },
+  unun: { char: 'chikagawa',
+    name: 'うんうん、わかるわ〜', cost: 1, type: 'guard', rarity: 'basic', dest: 'stay',
+    text: 'ガード+2\n先頭に世間話+1',
+    play: (g, t) => { g.gainGuard(2); g.gossip(t, 1); },
+  },
+  tenki: { char: 'chikagawa',
+    name: 'お天気の話', cost: 1, type: 'support', rarity: 'common', lv: 7,
+    text: '並んでいる全員に\n世間話+1',
+    play: (g) => g.waiting().forEach(c => g.gossip(c, 1)),
+  },
+  nagabanashi: { char: 'chikagawa',
+    name: '長話', cost: 2, type: 'support', rarity: 'common', lv: 8,
+    text: '先頭に世間話+5',
+    play: (g, t) => g.gossip(t, 5),
+  },
+  otokujoho: { char: 'chikagawa',
+    name: 'お得情報おしえたげる', cost: 1, type: 'support', rarity: 'common', lv: 9, dest: 'deck',
+    text: '世間話がたまっている\n全員に世間話+2',
+    play: (g) => g.waiting().filter(c => c.gossip > 0).forEach(c => g.gossip(c, 2)),
+  },
+  idobata: { char: 'chikagawa',
+    name: '井戸端会議', cost: 2, type: 'support', rarity: 'rare', lv: 10, dest: 'gone',
+    text: '全員の世間話を2倍',
+    play: (g) => g.waiting().filter(c => c.gossip > 0).forEach(c => g.gossip(c, c.gossip, true)),
+  },
+  kuchikomi: { char: 'chikagawa',
+    name: '口コミの女王', cost: 3, type: 'power', rarity: 'rare', lv: 11,
+    text: 'このシフト中ずっと\n世間話をつけるとき+1',
+    play: (g) => { g.player.powers.gossipPlus = (g.player.powers.gossipPlus || 0) + 1; },
+  },
+
   // ===== カーナくん（まじめな留学生・学習型） =====
   teinei: { char: 'kana',
     name: 'ていねいなお辞儀', cost: 1, type: 'serve', rarity: 'basic',
@@ -670,6 +713,11 @@ const CARDS = {
 };
 
 const SKILL_CARDS = {
+  soieba: {
+    name: 'そういえばね…', cost: 2, type: 'skill', rarity: 'skill',
+    text: '並んでいる全員に\n世間話+3\n1ターンに1回',
+    play: (g) => { g.addLog(`近川「${pick(['そういえばね、聞いた？', 'ここだけの話なんだけど…', 'あらやだ、知らないの？'])}」 列じゅうが世間話に巻きこまれた！`); g.waiting().forEach(c => g.gossip(c, 3 + g.skillUp(), false, true)); },
+  },
   ichida: {
     name: '伝説の一打', cost: 3, type: 'skill', rarity: 'skill',
     text: '先頭から順に\n手間0になるまで\n接客し続ける\n(合計15まで)\n1ターンに1回',
@@ -827,6 +875,17 @@ const CHARS = {
     skillCard: 'nantoka',
     charm: { id: 'bansoukou', icon: '🩹', name: 'ばんそうこう', desc: 'ドジったときメンタル+2' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'awawa', 'awawa', 'ganbarimasu', 'sumimasen'],
+  },
+  chikagawa: {
+    name: '近川さん', emoji: '🗣️', icon: 'img/chikagawa.svg', role: '話好きのパートさん', style: '世間話タイプ',
+    hp: 10, mental: 22,
+    unlockLv: 7,
+    gossiper: true,
+    passive: '世間話：カードで💬世間話をためる。カードを使うたびに、世間話がたまっているお客さん全員の手間が世間話の数だけ減り、世間話は1減る（重ねるほど後からじわじわ効く）',
+    desc: '話しはじめると止まらないパートさん。すぐには片づかないけど、気づけば列が終わっている毒タイプ！',
+    skillCard: 'soieba',
+    charm: { id: 'gokinjo', icon: '📒', name: 'ご近所手帳', desc: 'お会計したお客さんに残っていた世間話を、次のお客さんに引きつぐ' },
+    deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'saikin', 'saikin', 'uwasa', 'unun'],
   },
   kana: {
     name: 'カーナくん', emoji: '🙋‍♂️', icon: 'img/kana.svg', role: 'まじめな留学生バイト', style: '成長タイプ',
@@ -1075,6 +1134,8 @@ const SHOP = {
   count: 5,
   price: { common: 2000, rare: 4000 },
   removePrice: 1500,
+  goods: 4,          // アイテムの並ぶ数
+  goodsReroll: 300,  // アイテムの品ぞろえ入れかえ
 };
 
 // ----- バイトレベル（ブラウザに保存される） -----
@@ -1135,7 +1196,15 @@ const ITEMS = {
   drink:   { name: '栄養ドリンク', icon: '🧃', price: 1200, text: '体力+2',                  use: (g) => g.healHp(2) },
   coupon:  { name: '割引クーポン', icon: '🎟️', price: 1000, text: '接客中のお客さんの手間-4', use: (g) => g.serve(g.currentTarget(), 4) },
   memo:    { name: '接客メモ',     icon: '📝', price: 800,  text: '今の選択肢を引き直す',    use: (g) => g.rerollOffer() },
-  kairo:   { name: 'カイロ',       icon: '🧤', price: 1000, text: 'お客さんの文句を1回ふせぐ', use: (g) => g.addShield(1) },
+  kairo:   { name: 'カイロ',       icon: '🔥', price: 1000, text: 'お客さんの文句を1回ふせぐ', use: (g) => g.addShield(1) },
+  ryokucha: { name: '緑茶',         icon: '🍵', price: 900,  lv: 2, text: 'メンタル+3・ガード+1',  use: (g) => { g.gainMental(3); g.gainGuard(1); } },
+  smile0:  { name: 'スマイル0円',   icon: '😊', price: 700,  lv: 3, text: '先頭のお客さんのイライラ0', use: (g) => { const c = g.front(1)[0]; if (c) c.irr = 0; } },
+  kago:    { name: '追加のカゴ',   icon: '🧺', price: 1200, lv: 5, text: '前から2人に接客3',      use: (g) => g.front(2).forEach(c => g.serve(c, 3, false)) },
+  gum:     { name: 'ミントガム',   icon: '🍃', price: 900,  lv: 6, text: '次の接客カード+3',      use: (g) => { g.player.nextBonus += 3; } },
+  honey:   { name: 'はちみつレモン', icon: '🍋', price: 1000, lv: 2, text: 'このシフト中、次の「注意する」がタダ（体力・メンタル0）', use: (g) => { g.player.powers.honey = 1; } },
+  gunte:   { name: '軍手',         icon: '🧤', price: 2000, lv: 4, text: 'このシフト中ずっと、毎ターン最初のカードのコスト-1', use: (g) => { g.player.powers.gunte = 1; } },
+  yusen:   { name: '有線放送',     icon: '📻', price: 1800, lv: 7, text: 'このシフト中ずっと、カード4枚ごとに全員のイライラ-1', use: (g) => { g.player.powers.yusen = 1; } },
+  shifthyo: { name: 'シフト表',    icon: '📋', price: 1500, lv: 9, text: '今日の休憩で、行動を2つ選べる（休憩前に使う）', use: (g) => { g.restBonus = 1; } },
   // バイトレベルで増えるアイテム
   onigiri: { name: 'おにぎり',     icon: '🍙', price: 1500, lv: 10, text: '体力+1・メンタル+4',      use: (g) => { g.healHp(1); g.gainMental(4); } },
   hiepita: { name: '冷えピタ',     icon: '🧊', price: 1500, lv: 20, text: '並んでいる全員のイライラ-3', use: (g) => g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 3); }) },
@@ -1153,6 +1222,7 @@ const LV_PERKS = {
   3: ['🏪 お店に「みんなの小物」が増えた（🛎️）'],
   4: ['🏪 お店に「みんなの小物」が増えた（🟫）'],
   6: ['🏪 お店に「みんなの小物」が増えた（🕯️）'],
+  7: ['🗣️ 新しい店員「近川さん」が加入！'],
   8: ['🏪 お店に「みんなの小物」が増えた（🧊）'],
   10: ['🛒 お店に新しいアイテム「🍙おにぎり」', '👹 最終ボスに「🧙ポイントカード仙人」が加わった'],
   18: ['🏠 部屋の家具・第2弾がお店に並んだ'],
@@ -1410,6 +1480,18 @@ const FURNITURE = {
       f2_yokohama_3: { icon: '🏯', name: 'お城のプラモデル', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
     },
   },
+  chikagawa: {
+    wall: '#f6e6ef', floor: '#b89a7e',
+    items: {
+      c_phone:  { icon: '☎️', name: '黒電話', desc: 'メンタル最大+2', fx: { maxMental: 2 }, price: 3500, pos: [80, 30] },
+      c_sofa:   { icon: '🛋️', name: 'ふかふかソファ', desc: '体力最大+1', fx: { maxHp: 1 }, price: 4000, pos: [30, 66] },
+      c_teaset: { icon: '🫖', name: 'お茶会セット', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 5000, pos: [62, 64] },
+      c_board:  { icon: '📌', name: '町内会の掲示板', desc: '毎ターン最初の接客カード+1', fx: { firstPlus: 1 }, price: 6500, pos: [22, 22] },
+      f2_chikagawa_1: { icon: '🧶', name: '編みかけのマフラー', desc: 'メンタル最大+3', fx: { maxMental: 3 }, price: 6000, pos: [74, 84] },
+      f2_chikagawa_2: { icon: '🌸', name: '生け花', desc: '体力最大+1', fx: { maxHp: 1 }, price: 8000, pos: [90, 22] },
+      f2_chikagawa_3: { icon: '📸', name: 'ご近所旅行の写真', desc: 'ターン終了時のメンタル回復+1', fx: { regen: 1 }, price: 10000, pos: [8, 28] },
+    },
+  },
   kana: {
     wall: '#e3f0e6', floor: '#bba58a',
     items: {
@@ -1461,6 +1543,10 @@ const CHARM_ALT = {
     { id: 'tsue',    icon: '🦯', name: 'おしゃれな杖', desc: '体力最大+2', price: 8000, lv: 15 },
     { id: 'sensu',   icon: '🪭', name: 'ご隠居の扇子', desc: 'いいお客さんをお会計すると、並んでいる全員のイライラ-1', price: 8000, lv: 15 },
   ],
+  chikagawa: [
+    { id: 'kairanban', icon: '📋', name: '回覧板', desc: '世間話をつけるとき、いつも+1多くつく', price: 6000, lv: 8 },
+    { id: 'senbei', icon: '🍘', name: 'おすそわけのおせんべい', desc: '世間話の効果でお会計できたらメンタル+1', price: 5000, lv: 9 },
+  ],
   kana: [
     { id: 'denshijisho', icon: '📟', name: '電子辞書', desc: '覚えられるボーナスの上限+2', price: 7000, lv: 11 },
     { id: 'tegami', icon: '✉️', name: '家族からの手紙', desc: 'メンタル最大+4', price: 6000, lv: 12 },
@@ -1471,7 +1557,7 @@ const CHARM_ALT = {
   ],
 };
 // 家具・持ち込みアイテムの解禁バイトレベル
-const FURN_LV = { yk_register: 50, yk_gym: 50, yk_kakejiku: 50, yk_trophy: 50, f2_yokoyama_1: 18, f2_yokoyama_2: 26, f2_yokoyama_3: 36, in_shift: 40, in_massage: 40, in_candy: 41, in_photo: 41, f2_inari_1: 18, f2_inari_2: 26, f2_inari_3: 36, sk_desk: 30, sk_wine: 30, sk_book: 31, sk_clock: 31, f2_shimokuni_1: 18, f2_shimokuni_2: 26, f2_shimokuni_3: 36, t_bag: 20, t_map: 20, t_names: 20, t_bike: 21, f2_tahara_1: 18, f2_tahara_2: 26, f2_tahara_3: 36, f2_hinata_1: 18, f2_hinata_2: 26, f2_hinata_3: 36, f2_oomoto_1: 18, f2_oomoto_2: 26, f2_oomoto_3: 36, f2_iwataya_1: 18, f2_iwataya_2: 26, f2_iwataya_3: 36, f2_ishimachi_1: 18, f2_ishimachi_2: 26, f2_ishimachi_3: 36, f2_kana_1: 18, f2_kana_2: 26, f2_kana_3: 36, f2_yokohama_1: 18, f2_yokohama_2: 26, f2_yokohama_3: 36, y_bonsai: 15, y_kotatsu: 15, y_radio: 15, y_shogi: 15, k_map: 10, k_rice: 10, k_tv: 11, k_koi: 12, s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
+const FURN_LV = { c_phone: 7, c_sofa: 7, c_teaset: 8, c_board: 9, f2_chikagawa_1: 18, f2_chikagawa_2: 26, f2_chikagawa_3: 36, yk_register: 50, yk_gym: 50, yk_kakejiku: 50, yk_trophy: 50, f2_yokoyama_1: 18, f2_yokoyama_2: 26, f2_yokoyama_3: 36, in_shift: 40, in_massage: 40, in_candy: 41, in_photo: 41, f2_inari_1: 18, f2_inari_2: 26, f2_inari_3: 36, sk_desk: 30, sk_wine: 30, sk_book: 31, sk_clock: 31, f2_shimokuni_1: 18, f2_shimokuni_2: 26, f2_shimokuni_3: 36, t_bag: 20, t_map: 20, t_names: 20, t_bike: 21, f2_tahara_1: 18, f2_tahara_2: 26, f2_tahara_3: 36, f2_hinata_1: 18, f2_hinata_2: 26, f2_hinata_3: 36, f2_oomoto_1: 18, f2_oomoto_2: 26, f2_oomoto_3: 36, f2_iwataya_1: 18, f2_iwataya_2: 26, f2_iwataya_3: 36, f2_ishimachi_1: 18, f2_ishimachi_2: 26, f2_ishimachi_3: 36, f2_kana_1: 18, f2_kana_2: 26, f2_kana_3: 36, f2_yokohama_1: 18, f2_yokohama_2: 26, f2_yokohama_3: 36, y_bonsai: 15, y_kotatsu: 15, y_radio: 15, y_shogi: 15, k_map: 10, k_rice: 10, k_tv: 11, k_koi: 12, s_plant: 3, s_futon: 3, s_manual: 3, s_kusu: 4, h_chair: 1, h_plush: 1, h_mirror: 2, h_poster: 4, o_nuka: 5, o_glasses: 5, o_massage: 5, o_kyusu: 6, i_game: 1, i_bike: 1, i_dumb: 2, i_phones: 4 };
 const BRING_LV = { fue: 2, omamori: 4 };
 
 // ----- みんなの小物（休憩室に置く。安くて、全キャラに効く） -----
@@ -1498,6 +1584,7 @@ function charLvBonus(lv) {
 }
 // キャラLvが上がるたびに増えるセリフ（Lv1〜10）
 const CHAR_LINES = {
+  chikagawa: ['あらあら、よろしくね〜', 'ねえ聞いた？ 駅前に新しいパン屋さんできたのよ', 'お客さんの顔と名前、だいたい覚えちゃった', '話してるうちに、お会計終わってるでしょ？', '常連さんのお孫さんの名前まで知ってるわよ', 'うわさ話も、使いようなのよ〜', 'クレーマーさん？ 話してみたらいい人だったわ', 'この町のことなら、なんでも聞いてちょうだい', '「近川さんと話すと元気出る」って言われちゃった', 'レジは社交場よ〜！ さあ、次の方どうぞ〜'],
   hinata: ['いらっしゃいませー！今日もがんばります！', 'レジ打ち、だいぶ慣れてきたかも！', '常連さんに名前覚えてもらえた〜！', '笑顔は無料、でも効果は抜群！', '推しのライブ代のために、今日も稼ぐぞ〜！', 'スマイルにも磨きがかかってきた気がする！', 'クレーマーさんも、笑顔で包んじゃいます！', '後輩に「海枝さんみたいになりたい」って言われた…！', 'このレジは、わたしのステージ！', '看板娘、ここに極まれり！いらっしゃいませ〜！'],
   oomoto: ['はいはい、今日もよろしくね', '若い子には負けてられないわよ', 'あら、そのお野菜なら今日は安いわよ', '腰は痛いけど、レジは軽快よ', 'この道20年、だてじゃないのよ', 'クレームなんて、お茶の子さいさい', 'みんなのお母さん、なんて言われちゃって', '店長より店のことは知ってるわよ', 'あと10年は現役でいくわよ', 'ベテランの意地、見せてあげるわ'],
   iwataya: ['…っす', '…まあ、慣れてきたっす', '…バイト代、ゲームに消えるんで', '…別に、楽しくなくはないっす', '…あざっす（ちょっと笑顔）', '…今日は早く上がれそうっすね', '…先輩に褒められたっす。別にうれしくないっすけど', '…クレーマー、慣れたっす', '…このレジ、わりと好きっす', '…自分、ここで働けてよかったっす'],
@@ -1526,7 +1613,7 @@ const ACHIEVEMENTS = [
   { id: 'week',      icon: '📅', name: '1週間おつかれ',    desc: '1週間シフトを金曜まで',                 coin: 3000,  check: (r) => r.weeks >= 1 },
   { id: 'serve500',  icon: '🛒', name: '500人のお客さん',  desc: '累計500人お会計',                       coin: 5000,  title: 'ベテランレジ',   check: (r) => r.served >= 500 },
   { id: 'serve2000', icon: '🏪', name: '2000人のお客さん', desc: '累計2000人お会計',                      coin: 15000, title: 'レジの鬼',       check: (r) => r.served >= 2000 },
-  { id: 'allChars',  icon: '👥', name: 'みんなで出勤',     desc: '10人ぜんいんで出勤する',                coin: 5000,  check: (r) => Object.keys(CHARS).every(k => r.chars[k] && r.chars[k].shifts) },
+  { id: 'allChars',  icon: '👥', name: 'みんなで出勤',     desc: '店員ぜんいんで出勤する',                coin: 5000,  check: (r) => Object.keys(CHARS).every(k => r.chars[k] && r.chars[k].shifts) },
   { id: 'charLv10',  icon: '🎖️', name: '極めた店員',       desc: 'どれかのキャラをLv10にする',            coin: 5000,  title: 'レジ職人',       check: (r, s, lvMax) => lvMax >= 10 },
   { id: 'zukan',     icon: '📖', name: 'お客さん博士',     desc: 'お客さん図鑑（ボス以外）をコンプリート', coin: 5000,  title: 'お客さん博士',   check: (r, s, lvMax, z) => Object.keys(CUSTOMERS).filter(k => CUSTOMERS[k].kind !== 'boss').every(k => z.cust[k]) },
   { id: 'daily1',    icon: '✅', name: 'お題デビュー',     desc: '今日のお題をクリア',                    coin: 1000,  check: (r) => r.dailyClears >= 1 },

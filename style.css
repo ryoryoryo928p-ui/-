@@ -546,3 +546,12 @@ body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.n
 .screen .dchar { justify-content: center; margin: 4px 0; }
 .bossbreak { margin: 6px auto; max-width: 420px; padding: 8px; border-radius: 14px; background: #fff3e0; border: 2px solid #f0b060; }
 .bossbreak .restopts { margin-top: 6px; }
+/* 近川さんの世間話 */
+.gossip { display: inline-block; margin: 2px 0; padding: 0 8px; border-radius: 999px; background: #f9e0ef; color: #a0306a; font-weight: bold; font-size: .8em; }
+.gossip small { font-weight: normal; font-size: .85em; color: #a05a80; }
+.gossip.mini { position: absolute; top: 0; left: 0; padding: 0 4px; font-size: .7em; }
+.restbtn.used { opacity: .45; }
+.shopgood { position: relative; }
+.shopgood.sale { border-color: #e0574f; }
+.saletag { position: absolute; top: -8px; right: -4px; background: #e0574f; color: #fff; font-size: .65em; font-weight: bold; padding: 1px 6px; border-radius: 999px; }
+.stockline { margin: 4px auto 8px; max-width: 380px; padding: 6px 10px; border-radius: 12px; background: #fff6d6; border: 2px solid #f0c040; font-size: .85em; }

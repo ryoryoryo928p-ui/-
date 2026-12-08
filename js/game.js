@@ -231,6 +231,15 @@ const G = {
     if (charLocked(c)) return;
     this.charId = id;
     this.deck = c.deck.map(makeCard);
+    // 単発シフト：前回ボス撃退でもらったレアカードを最初から持ち込む（専用カードはそのキャラのときだけ）
+    this.stockUsed = null;
+    const sk = Save.data.bossStock;
+    if (MODES[this.mode].days === 1 && sk && CARDS[sk] && (!CARDS[sk].char || CARDS[sk].char === id)) {
+      this.deck.push(makeCard(sk));
+      this.stockUsed = sk;
+      Save.data.bossStock = null;
+      Save.store();
+    }
     this.items = [];
     this.day = 0;
     this.money = 0;
@@ -281,6 +290,7 @@ const G = {
     this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0, hpLost: 0, byCust: {}, claimServed: 0 };
     this.eventsSeen = [];
     this.stall = 0;
+    this.restBonus = 0;
     // 今日の最終ボス（バイトレベルで候補が増える）
     this.bossIdx = FINAL_BOSSES.indexOf(pick(FINAL_BOSSES.filter(b => b.lv <= curLevel())));
     // たまに深夜シフト
@@ -396,6 +406,7 @@ const G = {
     this.target = null;
     this.log = [];
     // シフトの最初に、キャラLvで増えたセリフを1つ
+    if (this.turnIdx === 0 && this.stockUsed && this.day === 0) this.addLog(`🎁 前回のごほうび「${CARDS[this.stockUsed].name}」を持ち込んだ！`);
     if (this.turnIdx === 0 && CHAR_LINES[this.charId]) this.addLog(`${CHARS[this.charId].name}「${pick(CHAR_LINES[this.charId].slice(0, charLv(this.charId)))}」`);
     if (this.pendingCuts.length) Hint.show('cut');
     if (this.stallActive) this.addLog('🧔 買い忘れおっちゃんがまだ戻らない…最初の接客カードは空振り');
@@ -639,7 +650,7 @@ const G = {
     const ch = CAUTION.chars[this.charId] || {};
     const rate = ch.costRate || 1;
     return {
-      hp: Math.floor(CAUTION.hp * rate), mental: Math.ceil(CAUTION.mental * rate),
+      hp: this.player && this.player.powers.honey ? 0 : Math.floor(CAUTION.hp * rate), mental: this.player && this.player.powers.honey ? 0 : Math.ceil(CAUTION.mental * rate),
       success: Math.min(1, (ch.success !== undefined ? ch.success : CAUTION.success) + ((this.ff && this.ff.cautionPlus) || 0) + (curLevel() >= PERK_LV.caution ? 0.15 : 0)), penalty: ch.ratePenalty || 0,
     };
   },
@@ -655,6 +666,7 @@ const G = {
     const info = this.cautionInfo();
     if (this.player.mental < info.mental) { toast('メンタルが足りない…'); return; }
     this.cautionUsed = true;
+    if (this.player.powers.honey) this.player.powers.honey = 0;
     const def = CUSTOMERS[c.id];
     if (info.hp) this.takeHit({ hp: info.hp });
     this.loseMental(info.mental);
@@ -701,6 +713,8 @@ const G = {
     const id = this.items[i];
     if (!id) return;
     if (id === 'coupon' && !this.currentTarget()) { toast('接客中のお客さんがいない'); return; }
+    if (id === 'shifthyo' && SHIFT.findIndex(t => t.rest) < this.turnIdx) { toast('今日の休憩はもう終わった…（次のシフトで使おう）'); return; }
+    if (id === 'shifthyo' && this.restBonus) { toast('もう使ってあるよ'); return; }
     this.items.splice(i, 1);
     const it = ITEMS[id];
     this.addLog(`${it.name}を使った！`);
@@ -719,7 +733,7 @@ const G = {
   // カードの実際のコスト（下国さん：毎ターン最初の2枚はコスト-1）
   cardCost(d) {
     const ch = CHARS[this.charId];
-    const up = (this.turnCostUp || 0) + (this.nextCostUp || 0);   // レジ故障・停電・お弁当の温め
+    const up = (this.turnCostUp || 0) + (this.nextCostUp || 0) - (this.player.powers.gunte && this.playedThisTurn === 0 && d.cost > 0 ? 1 : 0);   // レジ故障・停電・お弁当の温め／軍手
     if (ch && ch.smart && this.playedThisTurn < (this.charm() === 'yobimegane' ? 3 : 2)) return Math.max(0, d.cost - 1) + up;
     return d.cost + up;
   },
@@ -825,6 +839,9 @@ const G = {
       p.mental = Math.min(p.maxMental, p.mental + 1);
       floatText('player', '+1💗 推し！', 'heal');
     }
+    this.gossipTick();
+    // 有線放送：カード4枚ごとに全員のイライラ-1
+    if (p.powers.yusen && this.playedThisTurn % 4 === 0) this.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); });
     this.bossAbilityTick();
     this.checkCutIns();
     // クレーマーは毎回、ほかのお客さんはカード2枚ごとにイライラ+1
@@ -883,6 +900,28 @@ const G = {
   },
   // ----- カーナくん：日本語勉強中 -----
   kindGroup(c) { const k = CUSTOMERS[c.id].kind; return k === 'boss' ? 'claim' : k; },
+  // ===== 💬世間話（近川さん） =====
+  gossip(c, n, raw = false) {
+    if (!c || c.done) c = this.front(1)[0];
+    if (!c || n <= 0) return;
+    const add = raw ? n : n + (this.player.powers.gossipPlus || 0) + (this.charm() === 'kairanban' ? 1 : 0);
+    c.gossip = (c.gossip || 0) + add;
+    floatText(`cust-${c.key}`, `💬+${add}`, 'guard');
+  },
+  // カードを使うたびに、世間話の数だけ手間が減り、世間話は1減る
+  gossipTick() {
+    for (const c of this.waiting()) {
+      if (!c.gossip || c.gossip <= 0 || c.done) continue;
+      const take = Math.min(c.rest, c.gossip);
+      c.rest -= take;
+      c.gossip -= 1;
+      if (take > 0) floatText(`cust-${c.key}`, `💬-${take}`, 'serve');
+      if (c.rest <= 0) {
+        this.finish(c);
+        if (this.charm() === 'senbei') this.gainMental(1);
+      }
+    }
+  },
   learnMax() {
     const ch = CHARS[this.charId];
     if (!ch.learner) return 0;
@@ -1057,6 +1096,12 @@ const G = {
     FX.burst(`cust-${c.key}`);
     this.stats.served++;
     const def = CUSTOMERS[c.id];
+    // ご近所手帳：残っていた世間話を次のお客さんへ
+    if (c.gossip > 0 && this.charm() === 'gokinjo') {
+      const nx = this.waiting().find(x => x !== c);
+      if (nx) { nx.gossip = (nx.gossip || 0) + c.gossip; floatText(`cust-${nx.key}`, `💬+${c.gossip}`, 'guard'); }
+      c.gossip = 0;
+    }
     if (!this.stats.byCust) this.stats.byCust = {};
     this.stats.byCust[c.id] = (this.stats.byCust[c.id] || 0) + 1;
     if (def.kind === 'claim' || def.kind === 'boss') this.stats.claimServed = (this.stats.claimServed || 0) + 1;
@@ -1235,7 +1280,10 @@ const G = {
     if (st.boss || st.bossMid) {
       // バイトレベルに関係なく、このキャラが使えるレアカードから1枚
       const rares = Object.keys(CARDS).filter(k => CARDS[k].rarity === 'rare' && (!CARDS[k].char || CARDS[k].char === this.charId) && !this.deck.some(c => c.id === k));
-      if (rares.length) { bossReward = pick(rares); this.deck.push(makeCard(bossReward)); }
+      if (rares.length) {
+        bossReward = pick(rares); this.deck.push(makeCard(bossReward));
+        if (MODES[this.mode].days === 1) Save.data.bossStock = bossReward;   // 次の単発シフトに持ち込み（1枚まで・上書き）
+      }
     }
     const lines = [
       ['基本給', fainted ? Math.floor(WAGE.base / 2) : WAGE.base],
@@ -1353,8 +1401,7 @@ const G = {
       const id = pick(pool);
       if (!items.some(x => x.id === id)) items.push({ id, price: SHOP.price[rarity], sold: false });
     }
-    const goods = shuffle(itemPool(curLevel())).slice(0, 3).map(id => ({ id, price: ITEMS[id].price, sold: false }));
-    this.shop = { items, goods, removed: false, removing: false };
+    this.shop = { items, goods: this.rollGoods(), removed: false, removing: false, rerolls: 0 };
     this.screen = 'shop';
     render();
   },
@@ -1366,6 +1413,21 @@ const G = {
     it.sold = true;
     Sound.play('buy');
     this.deck.push(makeCard(it.id));
+    render();
+  },
+  // アイテムの品ぞろえ（SHOP.goods 個、1つは日替わりセールで半額）
+  rollGoods() {
+    const goods = shuffle(itemPool(curLevel())).slice(0, SHOP.goods).map(id => ({ id, price: ITEMS[id].price, sold: false }));
+    if (goods.length) { const g = pick(goods); g.sale = true; g.price = Math.floor(g.price / 2 / 10) * 10; }
+    return goods;
+  },
+  rerollGoods() {
+    const cost = SHOP.goodsReroll;
+    if (this.money < cost) { toast('お金が足りない…'); return; }
+    this.money -= cost;
+    this.shop.goods = this.rollGoods();
+    this.shop.rerolls++;
+    Sound.play('buy');
     render();
   },
   buyItem(i) {
@@ -1479,8 +1541,18 @@ const G = {
   restAction(kind) {
     const p = this.player;
     const a = REST.actions[kind];
+    if (this.restInfo.acted && this.restInfo.acted.includes(kind)) return;
     if (a.hp) p.hp = Math.min(p.maxHp, p.hp + a.hp);
     if (a.mental) p.mental = Math.min(p.maxMental, p.mental + a.mental);
+    // シフト表：休憩の行動をもう1つ選べる（雑談を選ぶと休憩おわり）
+    if (this.restBonus && !a.card) {
+      this.restBonus = 0;
+      this.restInfo.acted = [kind];
+      this.addLog(`📋 シフト表のおかげで、もう1つ行動できる！`);
+      render();
+      return;
+    }
+    this.restBonus = 0;
     // 休憩明けは山札を引き直す
     this.drawPile = shuffle([...this.drawPile, ...this.discard, ...this.hand]);
     this.discard = []; this.hand = [];
@@ -2149,6 +2221,7 @@ function renderScreen() {
     root.innerHTML = `<div class="screen chars">
       <h2>今日シフトに入るのは？</h2>
       <p class="hint">タップでくわしく見る</p>
+      ${G.mode === 'single' && Save.data.bossStock && CARDS[Save.data.bossStock] ? `<p class="stockline">🎁 持ち込みレア「${esc(CARDS[Save.data.bossStock].name)}」${CARDS[Save.data.bossStock].char ? `（${esc(CHARS[CARDS[Save.data.bossStock].char].name)}専用）` : ''}が最初からデッキに入るよ</p>` : ''}
       <div class="ctiles">${tiles}${future}</div>
       <button class="btn ghost" onclick="G.screen='modes'; render()">もどる</button>
       ${detail}
@@ -2178,10 +2251,10 @@ function renderScreen() {
         body = `<div class="cemo">${c.handed ? '👔' : c.left ? '💨' : '🙆'}</div>`;
       } else if (!isFront || hidden) {
         const pct = Math.max(0, Math.min(100, (c.rest / c.need) * 100));
-        body = `<div class="cemo">${hidden ? '👤' : def.emoji}</div><div class="minibar"><i style="width:${pct}%"></i></div>${restMini(c)}${irrGauge(c, true)}`;
+        body = `<div class="cemo">${hidden ? '👤' : def.emoji}</div><div class="minibar"><i style="width:${pct}%"></i></div>${restMini(c)}${irrGauge(c, true)}${c.gossip > 0 ? `<div class="gossip mini">💬${c.gossip}</div>` : ''}`;
       } else {
         body = `<div class="cemo">${def.emoji}</div><div class="cinfo"><div class="cn">${esc(def.name)}</div>
-          ${bar(c.rest, c.need, 'need')}${irrGauge(c)}<div class="eff">${effectText(def, c)}</div></div>`;
+          ${bar(c.rest, c.need, 'need')}${irrGauge(c)}${c.gossip > 0 ? `<div class="gossip">💬 世間話${c.gossip}<small>（カード1枚ごとに手間-${c.gossip}）</small></div>` : ''}<div class="eff">${effectText(def, c)}</div></div>`;
       }
       return `<div class="cust ${cls} ${c.done ? 'done' : ''} ${isFront ? 'front' : 'small'}" id="cust-${c.key}" style="--i:${c.key}">${isFront ? '<div class="nexttag">先頭</div>' : ''}${body}</div>`;
     };
@@ -2285,7 +2358,7 @@ function renderScreen() {
     const ri = G.restInfo;
     const cards = G.deck.map(c => cardHTML(c.id, ri.removed ? '' : `onclick="G.restRemove(${c.uid})"`, 'mini')).join('');
     const acts = Object.entries(REST.actions).map(([k, a]) => `
-      <button class="restbtn" onclick="G.restAction('${k}')">
+      <button class="restbtn ${ri.acted && ri.acted.includes(k) ? 'used' : ''}" onclick="G.restAction('${k}')" ${ri.acted && ri.acted.includes(k) ? 'disabled' : ''}>
         <span class="ricon">${a.icon}</span><b>${a.name}</b><small>${a.desc}</small></button>`).join('');
     root.innerHTML = `${topbar()}<div class="screen rest">
       ${shiftTrack()}
@@ -2293,7 +2366,7 @@ function renderScreen() {
       <p>ひと息ついて 体力が ${ri.healed} 回復した</p>
       ${ri.item ? `<p class="restgift">🎁 店長の差し入れで <b>${ITEMS[ri.item].icon}${esc(ITEMS[ri.item].name)}</b> をもらった！<small>（${esc(ITEMS[ri.item].text)}）</small></p>` : ''}
       ${G.pendingItem ? swapModal() : ''}
-      <h3>休憩中になにする？</h3>
+      <h3>休憩中になにする？${G.restBonus ? '<small class="hint">（📋シフト表：2つ選べる・雑談を選ぶと休憩おわり）</small>' : ri.acted ? '<small class="hint">（📋もう1つ選ぼう）</small>' : ''}</h3>
       <div class="restopts">${acts}</div>
       <h3>🗂️ デッキ整理（1枚だけ外せる・しなくてもOK）</h3>
       ${ri.removed ? `<p>「${esc(CARDS[ri.removed].name)}」をデッキから外した</p>` : '<p class="hint">いらないカードをタップ</p>'}
@@ -2317,7 +2390,7 @@ function renderScreen() {
       <div class="rank rank-${r.rank}">${r.rank}</div>
       <p class="comment">${esc(r.comment)}</p>
       ${r.bossNote ? `<p class="bossnote">${esc(r.bossNote)}</p>` : ''}
-      ${r.bossReward ? `<div class="levelup">🎁 ごほうびのレアカード${G.mode === 'week' ? '（デッキに入った）' : ''}<div class="choices">${cardHTML(r.bossReward, '', 'mini')}</div></div>` : ''}
+      ${r.bossReward ? `<div class="levelup">🎁 ごほうびのレアカード${G.mode === 'week' ? '（デッキに入った）' : `<br><small>次の単発シフトに最初から持ち込めるよ${CARDS[r.bossReward].char ? `（${esc(CHARS[CARDS[r.bossReward].char].name)}で出勤したとき）` : ''}</small>`}<div class="choices">${cardHTML(r.bossReward, '', 'mini')}</div></div>` : ''}
       <div class="score">お会計：<b>${G.stats.served}</b> / ${G.stats.came} 人（${r.rate}%）</div>
       <div class="wage">${lines}<div class="wl total"><span>本日の給料</span><span>${r.wage.toLocaleString()}円</span></div></div>
       ${r.daily ? `<div class="levelup dailyres">${r.daily.ok ? (r.daily.first ? `📅 今日のお題「${esc(r.daily.rule.name)}」クリア！ +${DAILY.reward.toLocaleString()}円` : `📅 お題「${esc(r.daily.rule.name)}」クリア！（ボーナスは今日はもらい済み）`) : `📅 お題「${esc(r.daily.rule.name)}」は失敗…（${esc(r.daily.rule.desc)}）`}</div>` : ''}
@@ -2346,9 +2419,10 @@ function renderScreen() {
       <p class="hint">次は ${DAY_NAMES[G.day + 1]}曜日のシフト。買ったカードはこの1週間ずっと使える</p>
       <div class="choices">${items}</div>
       <h3>🎒 アイテム（${G.items.length}/${itemSlots(curLevel())}）</h3>
-      <div class="goods">${sh.goods.map((it, i) => `<button class="shopgood ${it.sold ? 'sold' : ''}" onclick="G.buyItem(${i})" ${it.sold || G.items.length >= itemSlots(curLevel()) ? 'disabled' : ''}>
+      <div class="goods">${sh.goods.map((it, i) => `<button class="shopgood ${it.sold ? 'sold' : ''} ${it.sale ? 'sale' : ''}" onclick="G.buyItem(${i})" ${it.sold || G.items.length >= itemSlots(curLevel()) ? 'disabled' : ''}>${it.sale && !it.sold ? '<span class="saletag">日替わり半額</span>' : ''}
         <span class="gicon">${ITEMS[it.id].icon}</span><b>${esc(ITEMS[it.id].name)}</b><small>${esc(ITEMS[it.id].text)}</small>
         <span class="price">${it.sold ? '売り切れ' : G.items.length >= itemSlots(curLevel()) ? '持ち物いっぱい' : it.price.toLocaleString() + '円'}</span></button>`).join('')}</div>
+      <button class="btn small ghost" onclick="G.rerollGoods()" ${G.money < SHOP.goodsReroll ? 'disabled' : ''}>🔄 アイテムの品ぞろえを入れかえ（${SHOP.goodsReroll}円）</button>
       ${itemBar(false)}
       <button class="btn ghost" onclick="G.startRemove()" ${sh.removed ? 'disabled' : ''}>
         ${sh.removed ? 'カードを外した' : sh.removing ? 'やめる' : `カードを1枚外す（${SHOP.removePrice.toLocaleString()}円）`}</button>
