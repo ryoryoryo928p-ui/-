@@ -2260,10 +2260,28 @@ function render() {
   document.body.classList.toggle('night', !!G.night && ['turn', 'reward', 'rest', 'result'].includes(G.screen));
   renderScreen();
   if (G.screen === 'turn' && G.checkGreet()) renderScreen();
+  fixBackButton();
   Run.autosave();
   if (typeof BGM !== 'undefined') BGM.update();
 }
 
+// メニュー画面では「← もどる」を左上に固定（スクロールしてもいつでも押せる）。下のもどるは隠す
+const BACK_SCREENS = ['modes', 'daily', 'records', 'bag', 'gacha', 'zukan', 'howto', 'room', 'store', 'char'];
+function fixBackButton() {
+  const root = document.getElementById('app');
+  const on = BACK_SCREENS.includes(G.screen);
+  document.body.classList.toggle('hasback', on);
+  if (!on) return;
+  const btns = [...root.querySelectorAll('button')].filter(b => b.textContent.trim() === 'もどる' && !b.closest('.modal'));
+  const src = btns[btns.length - 1];
+  if (!src) { document.body.classList.remove('hasback'); return; }
+  btns.forEach(b => b.classList.add('dupback'));
+  const fb = document.createElement('button');
+  fb.className = 'backfix';
+  fb.setAttribute('onclick', src.getAttribute('onclick'));
+  fb.textContent = '← もどる';
+  root.prepend(fb);
+}
 function renderScreen() {
   const s = G.screen;
   const root = document.getElementById('app');

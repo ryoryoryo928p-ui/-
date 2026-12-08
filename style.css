@@ -612,3 +612,9 @@ body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.n
 .chip.on { border-color: var(--accent); background: #fff1ec; font-weight: bold; }
 .quickrow .qnote { display: block; font-size: .75em; color: #666; margin-top: 2px; }
 .chardetail .rowbtns { position: sticky; bottom: -12px; background: var(--bg); padding: 8px 0; margin: 8px 0 -12px; }
+
+/* 左上に固定のもどるボタン（メニュー画面） */
+.backfix { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 8px; z-index: 9; font: inherit; font-weight: bold; font-size: .9em; background: #fff; color: #7a3b1d; border: 2px solid #f0c27a; border-radius: 999px; padding: 6px 12px; box-shadow: 0 2px 6px #0002; cursor: pointer; }
+.backfix:active { transform: translateY(1px); }
+.dupback { display: none !important; }
+body.hasback .screen { padding-top: 46px; }
