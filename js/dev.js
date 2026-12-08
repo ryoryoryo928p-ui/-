@@ -88,7 +88,7 @@ const Dev = {
     const s = this.stack.pop();
     if (!s) return;
     const now = this.snap(g);
-    const name = (k) => { const c = s.cust.find(x => x.key === k) || now.cust.find(x => x.key === k); return c ? custLabel(c) : '?'; };
+    const name = (k) => { const c = s.cust.find(x => x.key === k) || now.cust.find(x => x.key === k); return c ? custLabel(c, [...s.cust, ...now.cust.filter(x => !s.cust.find(y => y.key === x.key))]) : '?'; };
     const lines = [];
     const front = s.front !== null ? name(s.front) : 'だれもいない';
     lines.push(`#${++this.n} [ステージ${s.stage + 1}] ${s.label}${s.cost !== null ? `（コスト${s.cost}）` : ''} → 先頭：${front}`);
@@ -109,8 +109,8 @@ const Dev = {
     // 途中で列に入った人（割り込み・取り巻き）
     for (const a of now.cust) {
       if (s.cust.find(x => x.key === a.key && x.id === a.id)) continue;
-      irr.push(`${custLabel(a)} が列に入った`);
-      if (a.done && !a.left) gone.push(`${custLabel(a)} お会計🙆`);   // 入ってすぐさばかれた人も数える
+      irr.push(`${name(a.key)} が列に入った`);
+      if (a.done && !a.left) gone.push(`${name(a.key)} お会計🙆`);   // 入ってすぐさばかれた人も数える
     }
     if (served.length) lines.push(`  接客：${served.join(' ／ ')}`);
     if (irr.length) lines.push(`  イライラ：${irr.join(' ／ ')}`);

@@ -2125,9 +2125,10 @@ const G = {
 
 // ===== 演出 =====
 // お客さんの表示名（同じタイプが複数いるときは ①② を付ける）
-function custLabel(c) {
+function custLabel(c, list = (typeof G !== 'undefined' && G.queue) || []) {
   const d = CUSTOMERS[c.id];
-  return `${d.emoji}${d.name}${c.no ? custNo(c.no) : ''}`;
+  const dup = c.no > 1 || list.filter(x => x.id === c.id).length > 1;
+  return `${d.emoji}${d.name}${c.no && dup ? custNo(c.no) : ''}`;
 }
 function custNo(n) { return n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : `(${n})`; }
 
@@ -2151,6 +2152,7 @@ function askConfirm(title, text, yes, onYes) {
 const PopLayer = { live: {} };
 function popText(targetId, text, cls = 'dmg') {
   requestAnimationFrame(() => {
+    if (G.screen !== 'turn') return;
     const el = document.getElementById(targetId);
     if (!el) return;
     const r = el.getBoundingClientRect();
@@ -2708,6 +2710,7 @@ function render() {
   Zukan.scan();
   document.body.classList.toggle('night', !!G.night && ['turn', 'reward', 'rest', 'result'].includes(G.screen));
   renderScreen();
+  if (G.screen !== 'turn') document.querySelectorAll('.fxpop').forEach(e => e.remove());   // ステージを出たら効果ポップは片づける
   if (G.screen === 'turn' && G.checkGreet()) renderScreen();
   if (G.paused) { if (PAUSE_SCREENS.includes(G.screen)) document.getElementById('app').insertAdjacentHTML('beforeend', pauseModal()); else G.paused = false; }
   fixBackButton();
@@ -3153,12 +3156,14 @@ function renderScreen() {
     let doneN = 0, backN = 0, overN = 0;
     // 同じタイプが2人以上いるステージは ①② と色で見分ける
     const dupIds = new Set();
-    { const cnt = {}; [...G.queue, ...(G.pendingCuts || []).map(x => x.c)].forEach(c => { cnt[c.id] = (cnt[c.id] || 0) + 1; if (cnt[c.id] > 1) dupIds.add(c.id); }); }
+    // 伏せている人は数えない（後ろに同じタイプがいることがバレないように）
+    const isHidden = c => !c.done && ((c !== next && c !== next2 && c !== next3 && G.charm() !== 'incom') || G.blackout);
+    { const cnt = {}; G.queue.filter(c => !isHidden(c)).forEach(c => { cnt[c.id] = (cnt[c.id] || 0) + 1; if (cnt[c.id] > 1) dupIds.add(c.id); }); }
     const noTag = c => (dupIds.has(c.id) && c.no ? `<span class="cno n${((c.no - 1) % 4) + 1}">${custNo(c.no)}</span>` : '');
     const custHTML = c => {
       const def = CUSTOMERS[c.id];
       // 次のお客さんだけタイプが分かる。後ろの人は伏せておく
-      const hidden = !c.done && ((c !== next && c !== next2 && c !== next3 && G.charm() !== 'incom') || G.blackout);
+      const hidden = isHidden(c);
       const cls = [!hidden && dupIds.has(c.id) && c.no ? `dup n${((c.no - 1) % 4) + 1}` : '', c.done ? (c.left ? 'gone' : 'paid') : '', tgt === c ? 'target' : '', hidden ? 'hidden' : '', !hidden && def.kind === 'boss' ? 'boss' : '',
         G.enterAnim ? 'enter' : '', c.justPaid ? 'justpaid' : '', c.justLeft ? 'justleft' : '', c.justSnapped ? 'justleft' : '', c.justCut ? 'cutin' : ''].join(' ');
       c.justPaid = false; c.justLeft = false; c.justSnapped = false; c.justCut = false;
