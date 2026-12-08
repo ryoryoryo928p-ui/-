@@ -544,3 +544,5 @@ body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.n
 .ztile.ach.tap { cursor: pointer; }
 .ztile.ach.sel { border-color: #f0c040; background: #fff8dc; }
 .screen .dchar { justify-content: center; margin: 4px 0; }
+.bossbreak { margin: 6px auto; max-width: 420px; padding: 8px; border-radius: 14px; background: #fff3e0; border: 2px solid #f0b060; }
+.bossbreak .restopts { margin-top: 6px; }

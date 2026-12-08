@@ -752,13 +752,13 @@ const SKILL_CARDS = {
     },
   },
   kanban: {
-    name: '看板娘スマイル', cost: 3, type: 'skill', rarity: 'skill',
+    name: '看板娘スマイル', cost: 2, type: 'skill', rarity: 'skill',
     text: '並んでいる全員に\n接客(このターン使った\nカードの枚数×2)\n1ターンに1回',
     play: (g) => { const n = g.playedThisTurn * 2 + g.skillUp(); g.waiting().forEach(c => g.serve(c, n, false)); },
   },
   kousoku: {
     name: '無言の高速レジ', cost: 1, type: 'skill', rarity: 'skill',
-    text: '選択肢を全部捨てて\n接客(捨てた枚数×3)\n1ターンに1回',
+    text: '選択肢を全部捨てて\n接客(捨てた枚数×4)\n1ターンに1回',
     canUse: (g) => g.hand.length > 0,
     play: (g) => {
       const n = g.hand.length;
@@ -766,7 +766,7 @@ const SKILL_CARDS = {
       g.hand = [];
       g.addLog(`${n}枚まとめて一気にさばく！`);
       g.cardBonus = 0;
-      g.serve(g.front(1)[0], n * 3 + g.skillUp() * 2);
+      g.serve(g.front(1)[0], n * 4 + g.skillUp() * 2);
     },
   },
   veteran: {
@@ -1549,3 +1549,6 @@ const DAILY = {
     { id: 'noItem',    icon: '🎒', name: '手ぶら出勤',       desc: '持ち込みアイテムなし。ランクB以上でクリア',         noBring: true },
   ],
 };
+
+// ----- ☕ ボス前のひと息（最後のボス戦の直前、アイテム1個か回復を選べる） -----
+const BOSS_BREAK = { hp: 3, mental: 3 };
