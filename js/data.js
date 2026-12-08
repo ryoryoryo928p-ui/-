@@ -845,10 +845,11 @@ const CHARS = {
   },
   oomoto: {
     name: '大元さん', emoji: '👵', icon: 'img/oomoto.svg', role: 'ベテランパート', style: '安定タイプ',
-    hp: 7, mental: 25,
+    hp: 7, mental: 30,
     unlockLv: 5,
     servePlus: 1,
-    passive: '接客上手：接客カードの効果がいつも+1',
+    veteran: true,
+    passive: '接客上手：接客カードの効果がいつも+1。顔なじみ：いいお客さんの回復は先頭に来た時点ですぐもらえる',
     desc: '長年の経験で落ち着いてさばく安定型。歳のせいで体力は少なめ、でもメンタルは強い！',
     skillCard: 'veteran',
     charm: { id: 'udecover', icon: '🧤', name: '年季の入った腕カバー', desc: 'クレーマーのイライラが1ターンに1回だけたまらない' },
@@ -923,10 +924,11 @@ const CHARS = {
   },
   shimokuni: {
     name: '下国さん', emoji: '👓', icon: 'img/shimokuni.svg', role: 'スマートに接客するメガネの次長', style: 'テクニックタイプ',
-    hp: 10, mental: 20,
+    hp: 10, mental: 25,
     unlockLv: 30,
     smart: true,
-    passive: '段取り八分：毎ターン最初の2枚はコスト-1（0まで）。お客さんの手間をぴったり0にしてお会計するとメンタル+1',
+    veteran: true,
+    passive: '段取り八分：毎ターン最初の2枚はコスト-1（0まで）。お客さんの手間をぴったり0にしてお会計するとメンタル+1。顔なじみ：いいお客さんの回復は先頭に来た時点ですぐもらえる',
     desc: 'いつも冷静、メガネの奥で段取りを読む次長。無駄なくきっちりさばくテクニック型！',
     skillCard: 'kochira',
     charm: { id: 'nafuda', icon: '📛', name: '磨かれた名札', desc: 'クレーマーのイライラも2枚ごとにたまる（普通のお客さんと同じ）' },
@@ -1205,25 +1207,27 @@ const TOILET = { mental: 3, cooldown: 2 };
 const ITEM_SLOTS = 3;
 const ITEM_DROP_CHANCE = 0.3; // ターン報酬でもらえる確率
 const ITEMS = {
-  coffee:  { name: '缶コーヒー',   icon: '☕', price: 800,  text: 'メンタル+6',              use: (g) => g.gainMental(6) },
-  candy:   { name: 'のど飴',       icon: '🍬', price: 600,  text: 'ガード+3',                use: (g) => g.gainGuard(3) },
-  drink:   { name: '栄養ドリンク', icon: '🧃', price: 1200, text: '体力+2',                  use: (g) => g.healHp(2) },
-  coupon:  { name: '割引クーポン', icon: '🎟️', price: 1000, text: '接客中のお客さんの手間-4', use: (g) => g.serve(g.currentTarget(), 4) },
-  memo:    { name: '接客メモ',     icon: '📝', price: 800,  text: '今の選択肢を引き直す',    use: (g) => g.rerollOffer() },
-  kairo:   { name: 'カイロ',       icon: '🔥', price: 1000, text: 'お客さんの文句を1回ふせぐ', use: (g) => g.addShield(1) },
-  ryokucha: { name: '緑茶',         icon: '🍵', price: 900,  lv: 2, text: 'メンタル+3・ガード+1',  use: (g) => { g.gainMental(3); g.gainGuard(1); } },
-  smile0:  { name: 'スマイル0円',   icon: '😊', price: 700,  lv: 3, text: '先頭のお客さんのイライラ0', use: (g) => { const c = g.front(1)[0]; if (c) c.irr = 0; } },
-  kago:    { name: '追加のカゴ',   icon: '🧺', price: 1200, lv: 5, text: '前から2人に接客3',      use: (g) => g.front(2).forEach(c => g.serve(c, 3, false)) },
-  gum:     { name: 'ミントガム',   icon: '🍃', price: 900,  lv: 6, text: '次の接客カード+3',      use: (g) => { g.player.nextBonus += 3; } },
+  // 1回きりのアイテムは「そのターンの流れが変わる」くらい強め（まろ決定）
+  // hot: ピンチで「今これ使えるよ」と光る条件（game.js itemHot）
+  coffee:  { name: '缶コーヒー',   icon: '☕', price: 800,  text: 'メンタル+12',             hot: 'mental', use: (g) => g.gainMental(12) },
+  candy:   { name: 'のど飴',       icon: '🍬', price: 600,  text: 'ガード+6',                hot: 'snap', use: (g) => g.gainGuard(6) },
+  drink:   { name: '栄養ドリンク', icon: '🧃', price: 1200, text: '体力+3',                  hot: 'hp', use: (g) => g.healHp(3) },
+  coupon:  { name: '割引クーポン', icon: '🎟️', price: 1000, text: '先頭のお客さんに接客10（あまりは次の人へ）', hot: 'serve', use: (g) => g.serve(g.currentTarget(), 10) },
+  memo:    { name: '接客メモ',     icon: '📝', price: 800,  text: '今の選択肢を引き直して、次の接客+3', hot: 'stuck', use: (g) => { g.rerollOffer(); g.player.nextBonus += 3; } },
+  kairo:   { name: 'カイロ',       icon: '🔥', price: 1000, text: 'お客さんの文句を2回ふせぐ', hot: 'snap', use: (g) => g.addShield(2) },
+  ryokucha: { name: '緑茶',         icon: '🍵', price: 900,  lv: 2, text: 'メンタル+6・ガード+3',  hot: 'mental', use: (g) => { g.gainMental(6); g.gainGuard(3); } },
+  smile0:  { name: 'スマイル0円',   icon: '😊', price: 700,  lv: 3, text: '並んでいる全員のイライラ0', hot: 'irr', use: (g) => g.waiting().forEach(c => { c.irr = 0; }) },
+  kago:    { name: '追加のカゴ',   icon: '🧺', price: 1200, lv: 5, text: '前から3人に接客5',      hot: 'crowd', use: (g) => g.front(3).forEach(c => g.serve(c, 5, false)) },
+  gum:     { name: 'ミントガム',   icon: '🍃', price: 900,  lv: 6, text: 'このターン、接客が2倍', hot: 'serve', use: (g) => { g.player.powers.doubleTurn = g.turnIdx + 1; } },
   honey:   { name: 'はちみつレモン', icon: '🍋', price: 1000, lv: 2, text: '次の「注意する」がタダ（体力・メンタル0）。持っているだけで自動で使われる', use: (g) => { g.player.powers.honey = 1; } },
-  gunte:   { name: '軍手',         icon: '🧤', price: 2000, lv: 4, text: 'このシフト中ずっと、毎ターン最初のカードのコスト-1', use: (g) => { g.player.powers.gunte = 1; } },
-  yusen:   { name: '有線放送',     icon: '📻', price: 1800, lv: 7, text: 'このシフト中ずっと、カード4枚ごとに全員のイライラ-1', use: (g) => { g.player.powers.yusen = 1; } },
-  shifthyo: { name: 'シフト表',    icon: '📋', price: 1500, lv: 9, text: '今日の休憩で、行動を2つ選べる（休憩前に使う）', use: (g) => { g.restBonus = 1; } },
+  gunte:   { name: '軍手',         icon: '🧤', price: 2000, lv: 4, text: 'このシフト中ずっと、毎ターン最初のカードのコスト-1', hot: 'early', use: (g) => { g.player.powers.gunte = 1; } },
+  yusen:   { name: '有線放送',     icon: '📻', price: 1800, lv: 7, text: 'このシフト中ずっと、カード4枚ごとに全員のイライラ-1', hot: 'early', use: (g) => { g.player.powers.yusen = 1; } },
+  shifthyo: { name: 'シフト表',    icon: '📋', price: 1500, lv: 9, text: '今日の休憩で、行動を2つ選べる（休憩前に使う）', hot: 'prerest', use: (g) => { g.restBonus = 1; } },
   // バイトレベルで増えるアイテム
-  onigiri: { name: 'おにぎり',     icon: '🍙', price: 1500, lv: 10, text: '体力+1・メンタル+4',      use: (g) => { g.healHp(1); g.gainMental(4); } },
-  hiepita: { name: '冷えピタ',     icon: '🧊', price: 1500, lv: 20, text: '並んでいる全員のイライラ-3', use: (g) => g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 3); }) },
-  point5:  { name: 'ポイント5倍券', icon: '🎫', price: 2500, lv: 38, text: '並んでいる全員に接客4',    use: (g) => g.waiting().forEach(c => g.serve(c, 4, false)) },
-  bento:   { name: '幻の高級弁当', icon: '🍱', price: 4000, lv: 48, text: '体力+3・メンタル+10',     use: (g) => { g.healHp(3); g.gainMental(10); } },
+  onigiri: { name: 'おにぎり',     icon: '🍙', price: 1500, lv: 10, text: '体力+3・メンタル+6',      hot: 'hpmental', use: (g) => { g.healHp(3); g.gainMental(6); } },
+  hiepita: { name: '冷えピタ',     icon: '🧊', price: 1500, lv: 20, text: '並んでいる全員のイライラ0・ガード+3', hot: 'irr', use: (g) => { g.waiting().forEach(c => { c.irr = 0; }); g.gainGuard(3); } },
+  point5:  { name: 'ポイント5倍券', icon: '🎫', price: 2500, lv: 38, text: '並んでいる全員に接客8',    hot: 'crowd', use: (g) => g.waiting().forEach(c => g.serve(c, 8, false)) },
+  bento:   { name: '幻の高級弁当', icon: '🍱', price: 4000, lv: 48, text: '体力・メンタル全回復',     hot: 'hpmental', use: (g) => { const p = g.player; g.healHp(p.maxHp - p.hp); g.gainMental(p.maxMental - p.mental); } },
 };
 // 今のバイトレベルで出るアイテム
 const itemPool = (lv) => Object.keys(ITEMS).filter(k => (ITEMS[k].lv || 1) <= lv);
