@@ -34,7 +34,7 @@ const Tut = {
     G.turnIdx = st.stage;
     G.fullLog = []; G.log = [];
     G.drawPile = st.draws.slice().reverse().map(makeCard);
-    G.hand = []; G.discard = []; G.exhausted = [];
+    G.hand = []; G.discard = []; G.exhausted = []; G.benched = [];
     G.pickLeft = 0; G.pendingPick = 0; G.doubleNext = 0; G.extraPick = false; G.studyPick = false; G.stall = 0;
     G.startTurn();
     G.queue.forEach((c, k) => { c.need = st.need[k]; c.rest = c.need; });

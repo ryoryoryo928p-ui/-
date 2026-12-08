@@ -6,7 +6,7 @@
 // ----- カード -----
 // 毎回 OFFER_SIZE 枚の選択肢から1枚選んで使う。使ったら選択肢は入れ替わる
 // dest: 使ったカードの行き先（書いてなければ捨て札）
-//   stay = 次の選択肢にも残る / deck = 山札に戻る / gone = このシフト中は消える
+//   stay = 次の選択肢にも残る / deck = 山札に戻る / gone = このシフト中は消える / stage = このステージ中は除外（ステージ終了で戻る）
 // cost: 使うのに必要なメンタル
 // type: serve(接客) / guard(守り) / support(サポート) / power(心得：そのシフト中ずっと効く)
 // char: そのキャラ専用（無ければ全員共通）
@@ -167,7 +167,7 @@ const CARDS = {
     play: (g) => { g.waiting().forEach(c => { c.irr = 0; }); g.healHp(2); g.gainMental(5); },
   },
   doublescan: {
-    name: 'うっかりダブルスキャン', cost: 2, type: 'support', rarity: 'rare', lv: 10,
+    name: 'うっかりダブルスキャン', cost: 2, type: 'support', rarity: 'rare', lv: 10, dest: 'stage',
     text: '次に使うカードの効果が\n2回発動する\n(コストは1回分)',
     play: (g) => { g.doubleNext = (g.doubleNext || 0) + 1; },
   },
@@ -1043,7 +1043,7 @@ const CHARS = {
     passive: '世間話：カードで💬世間話をためる。カードを使うたびに、世間話がたまっているお客さん全員の手間が世間話の数だけ減り、世間話は1減る（世間話は最大5。重ねるほど後からじわじわ効く）',
     desc: '話しはじめると止まらないパートさん。すぐには片づかないけど、気づけば列が終わっている毒タイプ！',
     skillCard: 'soieba',
-    charm: { id: 'gokinjo', icon: '📒', name: 'ご近所手帳', desc: 'お会計したお客さんに残っていた世間話を、次のお客さんに引きつぐ' },
+    charm: { id: 'gokinjo', icon: '📒', name: 'ご近所手帳', desc: 'ステージ開始時、先頭のお客さんに世間話+2' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'saikin', 'saikin', 'uwasa', 'unun'],
   },
   kana: {

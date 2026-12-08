@@ -353,7 +353,7 @@ const G = {
   turnIdx: 0,     // curShift() の何番目か
   queue: [],      // レジに並んでいるお客さん
   target: null,
-  drawPile: [], hand: [], discard: [], exhausted: [],
+  drawPile: [], hand: [], discard: [], exhausted: [], benched: [],
   playedThisTurn: 0,
   stats: { served: 0, came: 0 },
   busy: false,
@@ -439,7 +439,7 @@ const G = {
     if (this.bagChoice && this.bagPre === 'none') this.bagChoice = false;
     else if (this.bagChoice && this.bagPre && this.bagPre !== 'ask' && this.applyBag(this.bagPre)) this.bagChoice = false;
     this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
-    this.hand = []; this.discard = []; this.exhausted = [];
+    this.hand = []; this.discard = []; this.exhausted = []; this.benched = [];
     this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0, hpLost: 0, byCust: {}, claimServed: 0 };
     this.eventsSeen = [];
     this.stall = 0;
@@ -578,6 +578,8 @@ const G = {
     if (this.stallActive) this.addLog('🧔 買い忘れおっちゃんがまだ戻らない…最初の接客カードは空振り');
     // 来ただけでメンタルが削られるお客さん（BBQに向かう集団）
     this.queue.forEach(c => this.arriveEffect(c));
+    // ご近所手帳（近川さん）：ステージ開始時、先頭のお客さんに世間話+2
+    if (this.charm() === 'gokinjo' && this.front(1)[0]) this.gossip(this.front(1)[0], 2);
     this.extraOffer = (this.player.powers.offer || 0) + (this.turnIdx === 0 && this.charm() === 'helpmemo' ? 1 : 0);
     this.dealOffer();
     this.busy = false;
@@ -703,6 +705,7 @@ const G = {
     const dest = d.type === 'power' ? 'power' : (d.dest || 'discard');
     const keep = [];
     if (dest === 'gone') this.exhausted.push(c);
+    else if (dest === 'stage') this.benched.push(c);   // このステージ中は除外、ステージ終了で捨て札へ
     else if (dest === 'stay') keep.push(c);
     else if (dest === 'deck') this.drawPile.splice(Math.floor(Math.random() * (this.drawPile.length + 1)), 0, c);
     else if (dest === 'discard') this.discard.push(c);
@@ -1056,7 +1059,11 @@ const G = {
     FX.cutin(ch.icon ? `<img src="${ch.icon}" alt="">` : ch.emoji, d.name);
     FX.hold(650).then(() => {
       this.busy = false;
+      // うっかりダブルスキャン：必殺にも乗る
+      const twice = this.doubleNext > 0;
+      if (twice) this.doubleNext--;
       this.resolveCard(d);
+      if (twice) { this.addLog('ピピッ…ピッ！ 必殺がもう1回！'); this.resolveCard(d); }
       Hint.show('skill');
       // 選択肢がなくなっていたら次の選択肢を出す（無言の高速レジなど）
       if (this.hand.length === 0 && !this.busy) { this.dealOffer(); render(); }
@@ -1519,12 +1526,7 @@ const G = {
     FX.burst(`cust-${c.key}`);
     this.stats.served++;
     const def = CUSTOMERS[c.id];
-    // ご近所手帳：残っていた世間話を次のお客さんへ
-    if (c.gossip > 0 && this.charm() === 'gokinjo') {
-      const nx = this.waiting().find(x => x !== c);
-      if (nx && !CUSTOMERS[nx.id].noGossip) { nx.gossip = Math.min(this.gossipMax(), (nx.gossip || 0) + c.gossip); floatText(`cust-${nx.key}`, `💬+${c.gossip}`, 'guard'); }
-      c.gossip = 0;
-    }
+    c.gossip = 0;   // 世間話はそのお客さんと一緒に消える（引きつぎなし）
     if (!this.stats.byCust) this.stats.byCust = {};
     this.stats.byCust[c.id] = (this.stats.byCust[c.id] || 0) + 1;
     if (def.kind === 'claim' || def.kind === 'boss') this.stats.claimServed = (this.stats.claimServed || 0) + 1;
@@ -1644,8 +1646,9 @@ const G = {
     if (this.extraPick && this.studyPick) { this.studyPick = false; this.extraPick = false; this.gainMental(1); }
     this.extraPick = false;
     this.busy = true;
-    this.discard.push(...this.hand);
+    this.discard.push(...this.hand, ...(this.benched || []));
     this.hand = [];
+    this.benched = [];
     this.target = null;
     render();
     const p = this.player;
@@ -2101,7 +2104,7 @@ function toast(msg) {
 }
 
 // ===== 描画 =====
-const DEST_LABEL = { stay: '↩ 使っても残る', deck: '🔁 山札に戻る', gone: '✖ 使うと消える' };
+const DEST_LABEL = { stay: '↩ 使っても残る', deck: '🔁 山札に戻る', gone: '✖ 使うと消える', stage: '⏸ ステージ中は除外' };
 const TYPE_NAME = { serve: '接客', guard: '守り', support: 'サポート', power: '心得', skill: 'スキルカード' };
 
 function cardHTML(id, attrs = '', extraCls = '', hpPay = 0, costOverride = null, note = '') {
@@ -2286,6 +2289,7 @@ const DEST_HELP = {
   stay: '↩ 使っても手札に残る（次の選択肢にもそのまま残る）',
   deck: '🔁 使うと山札のどこかに戻る（またすぐ配られることも）',
   gone: '✖ 使うとこのシフト中は消える',
+  stage: '⏸ 使うとこのステージ中は除外（ステージ終了で捨て札に戻る）',
   power: '✨ 心得：使うとこのシフト中ずっと効く（カードは消える）',
 };
 const LongPress = {
