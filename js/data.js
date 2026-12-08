@@ -1324,7 +1324,7 @@ const DIFFS = [
   { id: 'veryhard',  name: 'Very Hard',  lv: 20, need: 1.55, minNeed: 4, total: [42, 42], claim: 1.0,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 4], claimPat: 0, snap: [1, 4], bossNeed: 40, mid: [4],    stray: true,  pay: 1.6, bossLv: 20 },
   { id: 'superhard', name: 'Super Hard', lv: 30, need: 1.8, minNeed: 4, total: [46, 46], claim: 1.3,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 3], claimPat: 1, snap: [2, 4], bossNeed: 45, mid: [4],    stray: true,  pay: 2.0, bossLv: 30 },
   { id: 'dangerous', name: 'Dangerous',  lv: 40, need: 2.05, minNeed: 4, total: [50, 50], claim: 1.6,  midClaim: { 4: 1, 5: 2, 6: 2 },     pat: [2, 3], claimPat: 1, snap: [2, 5], bossNeed: 50, mid: [4],    stray: true,  pay: 2.5, bossLv: 40 },
-  { id: 'death',     name: 'Death',      lv: 50, need: 2.3, minNeed: 4, total: [65, 70], claim: 2.0,  midClaim: { 4: 1, 5: 2, 7: 2, 8: 2 }, pat: [2, 2], claimPat: 1, snap: [3, 5], bossNeed: 60, mid: [4, 7], stray: true,  pay: 3.5, bossLv: 50, phase2: true, death: true },
+  { id: 'death',     name: 'Death',      lv: 50, need: 2.0, total: [65, 70], claim: 2.0,  midClaim: { 4: 1, 5: 2, 7: 2, 8: 2 }, pat: [2, 2], claimPat: 1, snap: [3, 5], bossNeed: 60, mid: [4, 7], stray: true,  pay: 3.5, bossLv: 50, phase2: true, death: true },
 ];
 const diffById = (id) => DIFFS.find(d => d.id === id) || DIFFS[0];
 
