@@ -712,6 +712,15 @@ const CARDS = {
   },
 };
 
+// 石町の必殺「なんとかなれ〜！」の効果（まろ決定：メンタルは全回復→+8、大成功率は石町の大成功率）
+const NANTOKA_MENTAL = 8;
+const nantokaCrit = (g) => { const dj = CHARS.ishimachi.dojiko, ff = g.ff || {}; return dj.crit + dj.super + (ff.crit || 0) + (g.player.powers.luck || 0) + (g.charm() === 'clover' ? 0.1 : 0); };
+const NANTOKA_FX = [
+  (g, big) => { g.addLog('なんとかなった！ 全員まとめてさばいた'); g.waiting().forEach(c => g.serve(c, (big ? 6 : 4) + g.skillUp(), false)); },
+  (g) => { g.addLog(`なんとかなった！ 気持ちがスッキリ（メンタル+${NANTOKA_MENTAL}）`); g.gainMental(NANTOKA_MENTAL); },
+  (g) => { g.addLog('ずっこけた！ みんな笑って許してくれた（イライラ全員0）'); g.waiting().forEach(c => { c.irr = 0; }); },
+  (g) => { g.addLog('なんとかなった！ 先頭のお客さんをテキパキ（接客5）'); g.serve(g.front(1)[0], 5 + g.skillUp()); },
+];
 const SKILL_CARDS = {
   soieba: {
     name: 'そういえばね…', cost: 2, type: 'skill', rarity: 'skill',
@@ -776,26 +785,23 @@ const SKILL_CARDS = {
   },
   nantoka: {
     name: 'なんとかなれ〜！', cost: 2, type: 'skill', rarity: 'skill',
-    text: 'ランダムで1つ起きる\n・全員に接客4\n・メンタル全回復\n・ずっこけて全員の\nイライラ0\n大成功なら3つ全部！\n1ステージに1回',
+    text: 'ランダムで1つ起きる\n・全員に接客4\n・メンタル+8\n・全員のイライラ0\n・先頭に接客5\n・ずっこけてメンタル-2\n大成功なら上の3つ全部！\n1ステージに1回',
     play: (g) => {
-      // 大成功（石町の大成功率）なら3つ全部、全員に接客6
-      const dj = CHARS.ishimachi.dojiko;
-      const ff = g.ff || {};
-      const critRate = dj.crit + dj.super + (ff.crit || 0) + (g.player.powers.luck || 0) + (g.charm() === 'clover' ? 0.1 : 0);
-      if (Math.random() < critRate) {
+      // 大成功（石町の大成功率）なら3つ全部（全員に接客6・メンタル+8・イライラ全員0）
+      if (Math.random() < nantokaCrit(g)) {
         floatText('player', '大成功！', 'heal');
         FX.superFlash();
-        g.addLog('🌟 大成功！ なんとかなりすぎた！（全員に接客6・メンタル全回復・イライラ全員0）');
+        g.addLog(`🌟 大成功！ なんとかなりすぎた！（全員に接客6・メンタル+${NANTOKA_MENTAL}・イライラ全員0）`);
         g.waiting().forEach(c => g.serve(c, 6 + g.skillUp(), false));
-        g.gainMental(g.player.maxMental);
+        g.gainMental(NANTOKA_MENTAL);
         g.waiting().forEach(c => { c.irr = 0; });
         if (g.skillUp()) g.gainGuard(g.skillUp());
         return;
       }
-      const r = Math.floor(Math.random() * 3);
-      if (r === 0) { g.addLog('なんとかなった！ 全員まとめてさばいた'); g.waiting().forEach(c => g.serve(c, 4 + g.skillUp(), false)); }
-      else if (r === 1) { g.addLog('なんとかなった！ 気持ちがスッキリ（メンタル全回復）'); g.gainMental(g.player.maxMental); }
-      else { g.addLog('ずっこけた！ みんな笑って許してくれた（イライラ全員0）'); g.waiting().forEach(c => { c.irr = 0; }); }
+      // 5択（まろ決定）：最後の1つはハズレ
+      const r = Math.floor(Math.random() * 5);
+      if (r === 4) { g.addLog('ずっこけた…！ なんともならなかった（メンタル-2）'); g.loseMental(2); }
+      else NANTOKA_FX[r](g, false);
       if (g.skillUp()) g.gainGuard(g.skillUp());
     },
   },
@@ -866,19 +872,14 @@ Object.assign(SKILL_CARDS, {
   },
   nantoka_x: {
     name: 'なんとかなった〜！', cost: 2, type: 'skill', rarity: 'skill', awake: true,
-    text: 'ランダムで2つ起きる\n・全員に接客4\n・メンタル全回復\n・全員のイライラ0\n大成功なら3つ全部！\nこのステージはドジらない\n1ステージに1回',
+    text: 'ランダムで2つ起きる\n・全員に接客4\n・メンタル+8\n・全員のイライラ0\n・先頭に接客5\n大成功なら上の3つ全部！\nこのステージはドジらない\n1ステージに1回',
     play: (g) => {
       g.player.powers.noDojiTurn = g.turnIdx + 1;
-      const dj = CHARS.ishimachi.dojiko;
-      const ff = g.ff || {};
-      const critRate = dj.crit + dj.super + (ff.crit || 0) + (g.player.powers.luck || 0) + (g.charm() === 'clover' ? 0.1 : 0);
-      const all = Math.random() < critRate;
-      const picks = all ? [0, 1, 2] : shuffle([0, 1, 2]).slice(0, 2);
+      const all = Math.random() < nantokaCrit(g);
+      const picks = all ? [0, 1, 2] : shuffle([0, 1, 2, 3]).slice(0, 2);   // 覚醒版はハズレなし
       if (all) { floatText('player', '大成功！', 'heal'); FX.superFlash(); }
       g.addLog(all ? '🌟 石町「なんとかなった〜！！」 ぜんぶうまくいった！（このステージはドジらない）' : '石町「なんとかなった〜！」（このステージはドジらない）');
-      if (picks.includes(0)) g.waiting().forEach(c => g.serve(c, (all ? 6 : 4) + g.skillUp(), false));
-      if (picks.includes(1)) g.gainMental(g.player.maxMental);
-      if (picks.includes(2)) g.waiting().forEach(c => { c.irr = 0; });
+      picks.forEach(i => NANTOKA_FX[i](g, all));
       if (g.skillUp()) g.gainGuard(g.skillUp());
     },
   },
@@ -1009,8 +1010,8 @@ const CHARS = {
     name: '石町', emoji: '🙇‍♀️', icon: 'img/ishimachi.svg', role: 'ドジっ子新人バイト', style: 'ギャンブルタイプ',
     hp: 11, mental: 20,
     unlockLv: 3,
-    dojiko: { crit: 0.35, doji: 0.15, super: 0.05 },
-    passive: 'ドジ：カードを使うたびに5%で超大成功（効果3倍）、35%で大成功（効果2倍）、15%でドジ（効果なし＋全員のイライラ+1）、残り45%はふつうに効く',
+    dojiko: { crit: 0.20, doji: 0.15, super: 0.05 },   // 大成功 35%→20%（まろ決定）
+    passive: 'ドジ：カードを使うたびに5%で超大成功（効果3倍）、20%で大成功（効果2倍）、15%でドジ（効果なし＋全員のイライラ+1）、残り60%はふつうに効く',
     desc: 'まだ入ったばかりの新人。運が良ければ大活躍、悪ければ大ピンチの運まかせ型！',
     skillCard: 'nantoka',
     charm: { id: 'bansoukou', icon: '🩹', name: 'ばんそうこう', desc: 'ドジったときメンタル+2' },
