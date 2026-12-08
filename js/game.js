@@ -654,10 +654,12 @@ const G = {
     const ch = CAUTION.chars[this.charId] || {};
     const rate = ch.costRate || 1;
     return {
-      hp: this.player && this.player.powers.honey ? 0 : Math.floor(CAUTION.hp * rate), mental: this.player && this.player.powers.honey ? 0 : Math.ceil(CAUTION.mental * rate),
+      hp: this.cautionFree() ? 0 : Math.floor(CAUTION.hp * rate), mental: this.cautionFree() ? 0 : Math.ceil(CAUTION.mental * rate),
       success: Math.min(1, (ch.success !== undefined ? ch.success : CAUTION.success) + ((this.ff && this.ff.cautionPlus) || 0) + (curLevel() >= PERK_LV.caution ? 0.15 : 0)), penalty: ch.ratePenalty || 0,
     };
   },
+  // はちみつレモン：使っておくか、持っているだけでも次の「注意する」がタダ
+  cautionFree() { return !!(this.player && (this.player.powers.honey || (this.items || []).includes('honey'))); },
   cautionTarget() {
     { const dr = this.dailyRule(); if (dr && dr.noCaution) return null; }
     const c = this.front(1)[0];
@@ -671,6 +673,7 @@ const G = {
     if (this.player.mental < info.mental) { toast('メンタルが足りない…'); return; }
     this.cautionUsed = true;
     if (this.player.powers.honey) this.player.powers.honey = 0;
+    else if (this.items.includes('honey')) { this.items.splice(this.items.indexOf('honey'), 1); this.addLog('🍋 はちみつレモンでのどをうるおした（注意がタダ）'); }
     const def = CUSTOMERS[c.id];
     if (info.hp) this.takeHit({ hp: info.hp });
     this.loseMental(info.mental);
