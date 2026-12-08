@@ -448,7 +448,7 @@ const G = {
     this.draw(Math.max(0, size - this.hand.length));
   },
   // 次の選択肢を増やす（カード効果）
-  moreOptions(n) { this.extraOffer = (this.extraOffer || 0) + n; },
+  moreOptions(n) { this.extraOffer = (this.extraOffer || 0) + n; Hint.show('more'); },
   // 今の選択肢を全部捨てて引き直す（アイテム）
   // 引き直し：お客さん1人につき1回、コストなしで今の3択を入れ替える
   redrawMax() { return 1 + ((this.ff && this.ff.redraw) || 0) + (curLevel() >= PERK_LV.redraw2 ? 1 : 0); },
@@ -500,6 +500,7 @@ const G = {
     const p = this.player;
     const fromHp = this.hpCost(cost);
     p.mental -= cost - fromHp;
+    if (cost - fromHp > 0) floatText('player', `-${cost - fromHp}💗`, 'cost');
     if (fromHp > 0) {
       p.hp -= fromHp;
       floatText('player', `無理して -${fromHp}💪`, 'dmg');
@@ -1058,6 +1059,8 @@ const G = {
       // 岩田舎：イヤホンでメンタルへの文句は聞き流す
       if (this.charm() === 'earphone' && snap.mental) {
         floatText(`cust-${c.key}`, '🎧 聞いてない', 'guard');
+        this.addLog('🎧 イヤホンで文句を聞き流した（メンタルは減らない）');
+        Hint.show('earphone');
         this.takeHit({ hp: snap.hp });
       } else this.takeHit(snap);
       if (p.hp <= 0) break;
@@ -1594,6 +1597,8 @@ const HINTS = {
   refill: 'カードを1枚使うと、残りの手札は捨て札へ。山札から新しい3枚が自動で配られるよ（「手札に残る」カードは残る）',
   cut: '🏃このターンは割り込み客がいる！最初は並んでいないけど、カードを何枚か使うと急に先頭に割り込んでくるよ',
   shield: '✋ふせぐ＝お客さんの文句（体力・メンタルが減る）を1回なかったことにする。キレた時、またはターン終了で残ったお客さんが文句を言って帰る時に1回ずつ使われる。今使ったカードでキレても、ちゃんとふせげるよ（次のターンには消える）',
+  more: '🃏「手札+1枚」は、次に配られる選択肢が1枚増えるってこと（3枚→4枚）。重ねればもっと増えるよ',
+  earphone: '🎧「聞いてない」は岩田舎のイヤホン片耳の効果。キレられても文句を聞き流して、メンタルが減らない（体力のダメージは受ける）',
   overflow: '💡 接客であまった分は、次のお客さんに流れるよ（オーバーフロー）。手間3の人に接客5なら、残り2は2人目へ',
 };
 const Hint = {
@@ -2222,7 +2227,11 @@ function renderScreen() {
       detail = `<div class="modal" onclick="if (event.target === this) { G.charDetail = null; render(); }"><div class="modal-in chardetail">
         <div class="chead">${charIcon(c, 'cemoji')}
           <div><div class="cname2">${esc(c.name)}</div><div class="crole">${esc(c.role)}・${esc(c.style || '')}</div>
-          <div class="cstat">💪 体力 ${c.hp} ・ 💗 メンタル ${c.mental}${bonus ? `（部屋の家具で ${bonus}）` : ''}</div></div></div>
+          <div class="cstat">${(() => {
+            const hpB = cbn.hp + ff.maxHp, mB = cbn.mental + ff.maxMental;
+            const why = (lv, fu) => [lv ? `キャラLv+${lv}` : '', fu ? `家具+${fu}` : ''].filter(Boolean).join('・');
+            return `💪 体力 ${c.hp}${hpB ? `→<b>${c.hp + hpB}</b><small>（${why(cbn.hp, ff.maxHp)}）</small>` : ''} ・ 💗 メンタル ${c.mental}${mB ? `→<b>${c.mental + mB}</b><small>（${why(cbn.mental, ff.maxMental)}）</small>` : ''}`;
+          })()}<br><small class="hint">持ち込みアイテムで増えることもあるよ（🧴ハンドクリームならメンタル+${BRING_CREAM_MENTAL}）</small></div></div></div>
         <p class="passive charlvline">🏅 キャラLv${clv}/10${cbText ? `（${cbText}）` : ''}<br><small>💬「${esc(CHAR_LINES[did][clv - 1])}」</small></p>
         <p>${esc(c.desc)}</p>
         ${c.passive ? `<p class="passive">⭐ ${esc(c.passive)}</p>` : ''}
