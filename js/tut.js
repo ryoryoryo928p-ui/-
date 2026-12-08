@@ -5,7 +5,7 @@ const Tut = {
   start() {
     Dev.stack = [];
     G.tutorial = { step: -1, phase: 'intro', flags: {}, notes: [], blocked: 0, cautioned: 0 };
-    G.mode = 'single'; G.daily = null; G.diffId = 'normal';
+    G.mode = 'single'; G.daily = null; G.diffId = 'easy';
     G.charId = TUTORIAL.char;
     G.deck = CHARS[TUTORIAL.char].deck.map(makeCard);
     G.items = []; G.day = 0; G.money = 0; G.history = []; G.stockUsed = null; G.bagPre = 'none';

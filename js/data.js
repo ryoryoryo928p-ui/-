@@ -440,8 +440,12 @@ const CARDS = {
   },
   nagabanashi: { char: 'chikagawa',
     name: '長話', cost: 2, type: 'support', rarity: 'common', lv: 8,
-    text: '先頭に世間話+5',
-    play: (g, t) => g.gossip(t, 5),
+    text: '先頭に世間話+4\n並んでいるクレーマーの\nイライラ+1',
+    play: (g, t) => {
+      g.gossip(t, 4);
+      // 長話につかまって、後ろのクレーマーがイライラ（ここではキレない）
+      g.waiting().filter(c => ['claim', 'boss'].includes(CUSTOMERS[c.id].kind)).forEach(c => { const max = g.patOf(c); if (max) { c.irr = Math.min(max - 1, (c.irr || 0) + 1); floatText(`cust-${c.key}`, '😤+1', 'dmg'); } });
+    },
   },
   otokujoho: { char: 'chikagawa',
     name: 'お得情報おしえたげる', cost: 1, type: 'support', rarity: 'common', lv: 9, dest: 'deck',
@@ -450,13 +454,25 @@ const CARDS = {
   },
   idobata: { char: 'chikagawa',
     name: '井戸端会議', cost: 2, type: 'support', rarity: 'rare', lv: 10, dest: 'gone',
-    text: '全員の世間話を2倍',
-    play: (g) => g.waiting().filter(c => c.gossip > 0).forEach(c => g.gossip(c, c.gossip, true)),
+    text: '並んでいる全員に\n世間話+3',
+    play: (g) => g.waiting().forEach(c => g.gossip(c, 3)),
   },
   kuchikomi: { char: 'chikagawa',
     name: '口コミの女王', cost: 3, type: 'power', rarity: 'rare', lv: 11,
-    text: 'このシフト中ずっと\n世間話をつけるとき+1',
-    play: (g) => { g.player.powers.gossipPlus = (g.player.powers.gossipPlus || 0) + 1; },
+    text: 'このシフト中ずっと\n世間話の上限が5→7',
+    play: (g) => { g.player.powers.gossipCap = (g.player.powers.gossipCap || 0) + 2; },
+  },
+  hanashiochi: { char: 'chikagawa',
+    name: '話のオチ', cost: 1, type: 'serve', rarity: 'common', lv: 9,
+    text: '先頭の世間話を全部使って\n並んでいる全員に\nその数だけ接客',
+    play: (g, t) => {
+      const f = g.front(1)[0];
+      const n = f ? (f.gossip || 0) : 0;
+      if (!n) { g.addLog('話のオチ…先頭に世間話がなかった'); return; }
+      f.gossip = 0;
+      g.addLog(`近川「…ってわけなのよ〜！」 オチで列じゅうが笑った（接客${n}）`);
+      g.waiting().forEach(c => g.serve(c, n, false));
+    },
   },
 
   // ===== カーナくん（まじめな留学生・学習型） =====
@@ -713,6 +729,8 @@ const CARDS = {
 };
 
 // 石町の必殺「なんとかなれ〜！」の効果（まろ決定：メンタルは全回復→+8、大成功率は石町の大成功率）
+// 💬世間話の上限（まろ決定：積み上げすぎて客が溶けるので）
+const GOSSIP_MAX = 5;
 const NANTOKA_MENTAL = 8;
 const nantokaCrit = (g) => { const dj = CHARS.ishimachi.dojiko, ff = g.ff || {}; return dj.crit + dj.super + (ff.crit || 0) + (g.player.powers.luck || 0) + (g.charm() === 'clover' ? 0.1 : 0); };
 const NANTOKA_FX = [
@@ -1022,7 +1040,7 @@ const CHARS = {
     hp: 10, mental: 22,
     unlockLv: 7,
     gossiper: true,
-    passive: '世間話：カードで💬世間話をためる。カードを使うたびに、世間話がたまっているお客さん全員の手間が世間話の数だけ減り、世間話は1減る（重ねるほど後からじわじわ効く）',
+    passive: '世間話：カードで💬世間話をためる。カードを使うたびに、世間話がたまっているお客さん全員の手間が世間話の数だけ減り、世間話は1減る（世間話は最大5。重ねるほど後からじわじわ効く）',
     desc: '話しはじめると止まらないパートさん。すぐには片づかないけど、気づけば列が終わっている毒タイプ！',
     skillCard: 'soieba',
     charm: { id: 'gokinjo', icon: '📒', name: 'ご近所手帳', desc: 'お会計したお客さんに残っていた世間話を、次のお客さんに引きつぐ' },
@@ -1296,11 +1314,12 @@ const TUTORIAL = {
 // ルールは変えず、数字と編成だけを変える
 // need: 手間の倍率 / total: 1シフトの総人数（ボス込み） / claim: クレーマーの出やすさ / midClaim: 後半ステージに最低これだけクレーマー
 // pat: ふつうのお客さんの我慢（キレるまで） [最小,最大] / claimPat: クレーマーの我慢を減らす量（1未満にはならない）
-// snap: ふつうのお客さんがキレた時のダメージ [体力,メンタル]（クレーマー・ボスは Normal との差だけ重くなる）
+// snap: ふつうのお客さんがキレた時のダメージ [体力,メンタル]（クレーマー・ボスは Easy との差だけ重くなる）
 // bossNeed: 最後のボスの手間 / phase2: ボスの二段階目 / mid: 下見ボスが来るステージ（0始まり） / stray: 通りすがりの伝説のクレーマー
 // pay: 給料・経験値の倍率 / bossLv: 出てくる最終ボスの種類（FINAL_BOSSES の lv がこれ以下）
 const DIFFS = [
-  { id: 'normal',    name: 'Normal',     lv: 1,  need: 1.0, total: [35, 35], claim: 0.7,  midClaim: {},                       pat: [4, 5], claimPat: 0, snap: [1, 3], bossNeed: 30, mid: [],     stray: false, pay: 1.0, bossLv: 1 },
+  { id: 'easy',      name: 'Easy',       lv: 1,  need: 1.0, total: [35, 35], claim: 0.7,  midClaim: {},                       pat: [4, 5], claimPat: 0, snap: [1, 3], bossNeed: 30, mid: [],     stray: false, pay: 1.0, bossLv: 1 },
+  { id: 'normal',    name: 'Normal',     lv: 5,  need: 1.1, total: [36, 37], claim: 0.78, midClaim: { 6: 1 },                 pat: [4, 4], claimPat: 0, snap: [1, 3], bossNeed: 32, mid: [],     stray: false, pay: 1.15, bossLv: 1 },
   { id: 'hard',      name: 'Hard',       lv: 10, need: 1.2, total: [38, 38], claim: 0.85, midClaim: { 5: 1, 6: 1 },           pat: [4, 4], claimPat: 0, snap: [1, 3], bossNeed: 35, mid: [],     stray: false, pay: 1.3, bossLv: 10 },
   { id: 'veryhard',  name: 'Very Hard',  lv: 20, need: 1.4, total: [42, 42], claim: 1.0,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 4], claimPat: 0, snap: [1, 4], bossNeed: 40, mid: [4],    stray: true,  pay: 1.6, bossLv: 20 },
   { id: 'superhard', name: 'Super Hard', lv: 30, need: 1.6, total: [46, 46], claim: 1.3,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 3], claimPat: 1, snap: [2, 4], bossNeed: 45, mid: [4],    stray: true,  pay: 2.0, bossLv: 30 },
