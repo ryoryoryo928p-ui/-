@@ -2184,6 +2184,7 @@ function topbar() {
     ${MODES[G.mode].days > 1 ? `<span>💴${G.money}</span>` : ''}
     <button class="btn small" onclick="showDeck()">🃏${G.deck.length}</button>
     ${muteBtn()}
+    <button class="btn small pausebtn" onclick="G.paused = true; G.pauseQuit = false; render()" ${G.busy && !G.event ? 'disabled' : ''} title="一時停止">⏸</button>
   </div>`;
 }
 // キャラのアイコン（絵があれば絵、なければ絵文字）
@@ -2422,7 +2423,7 @@ function shiftTrack() {
 // ===== シフト途中の自動保存（閉じても「続きから」で再開） =====
 const RUN_KEY = 'sekkyaku-run-v1';
 const Run = {
-  SKIP: new Set(['busy', 'justDrawn', 'eventHidden', 'enterAnim', 'fast', 'charDetail', 'saveModal', 'roomChar']),
+  SKIP: new Set(['paused', 'pauseQuit', 'howtoBack', 'busy', 'justDrawn', 'eventHidden', 'enterAnim', 'fast', 'charDetail', 'saveModal', 'roomChar']),
   SCREENS: ['turn', 'reward', 'rest', 'shop', 'result'],
   autosave() {
     if (devOn() || G.tutorial) return;
@@ -2536,10 +2537,35 @@ function render() {
   document.body.classList.toggle('night', !!G.night && ['turn', 'reward', 'rest', 'result'].includes(G.screen));
   renderScreen();
   if (G.screen === 'turn' && G.checkGreet()) renderScreen();
+  if (G.paused) { if (PAUSE_SCREENS.includes(G.screen)) document.getElementById('app').insertAdjacentHTML('beforeend', pauseModal()); else G.paused = false; }
   fixBackButton();
   Run.autosave();
   if (typeof Dev !== 'undefined') Dev.overlay();
   if (typeof BGM !== 'undefined') BGM.update();
+}
+
+// ===== ⏸ 一時停止メニュー（出勤中） =====
+const PAUSE_SCREENS = ['turn', 'reward', 'rest'];
+function pauseModal() {
+  const quitNote = G.tutorial ? '研修をやめてタイトルにもどるよ（ごほうびは修了したときだけ。研修はタイトルからいつでもやり直せる）'
+    : devOn() ? '開発者モード中は途中保存されないので、タイトルにもどると今のシフトは続きから再開できないよ'
+    : '今のところまで自動で保存されてるから、タイトルの「▶ 続きから」でここから再開できるよ';
+  return `<div class="modal pausemodal" onclick="if (event.target === this) { G.paused = false; render(); }"><div class="modal-in pausebox">
+    <h3>⏸ 一時停止</h3>
+    <button class="btn big" onclick="G.paused = false; render()">▶ つづける</button>
+    <button class="btn" onclick="G.paused = false; G.howtoBack = G.screen; G.screen = 'howto'; render(); window.scrollTo(0, 0)">❓ あそびかた</button>
+    <button class="btn" onclick="FX.toggleMode()">🎬 演出：${FX.MODES[FX.mode()].label}</button>
+    ${G.pauseQuit ? `<p class="hint">${quitNote}</p>
+      <button class="btn danger" onclick="pauseToTitle()">タイトルにもどる</button><button class="btn ghost" onclick="G.pauseQuit = false; render()">やめる</button>`
+      : '<button class="btn ghost" onclick="G.pauseQuit = true; render()">🏠 タイトルにもどる…</button>'}
+  </div></div>`;
+}
+function pauseToTitle() {
+  G.paused = false; G.pauseQuit = false;
+  if (G.tutorial) { Tut.quit(); return; }
+  Run.autosave();   // 念のため今の状態を保存してから
+  G.screen = 'title';
+  render();
 }
 
 // メニュー画面では「← もどる」を左上に固定（スクロールしてもいつでも押せる）。下のもどるは隠す
@@ -2784,7 +2810,7 @@ function renderScreen() {
           <p>1シフトは8ステージ。4ステージ目は休憩（店長の差し入れでアイテムが1つもらえる）。ステージを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！</p>
           <p>💴 給料は<b>所持金</b>として貯まる。🏪お店で家具や店員アイテムを買って、🏠部屋に置くと店員が強くなるよ。</p>
         </div>
-        <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button>
+        <button class="btn ghost" onclick="G.screen = G.howtoBack || 'title'; G.howtoBack = null; render()">もどる</button>
       </div>`;
     return;
   }
