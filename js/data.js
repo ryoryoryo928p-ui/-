@@ -1549,3 +1549,6 @@ const DAILY = {
     { id: 'noItem',    icon: '🎒', name: '手ぶら出勤',       desc: '持ち込みアイテムなし。ランクB以上でクリア',         noBring: true },
   ],
 };
+
+// ----- ☕ ボス前のひと息（最後のボス戦の直前、アイテム1個か回復を選べる） -----
+const BOSS_BREAK = { hp: 3, mental: 3 };

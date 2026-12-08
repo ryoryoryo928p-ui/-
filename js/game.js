@@ -605,6 +605,7 @@ const G = {
   skipItem() {
     if (!this.pendingItem) return;
     this.addLog(`${ITEMS[this.pendingItem].name}は受け取らなかった`);
+    if (this.screen === 'reward' && this.reward && this.reward.gift && this.reward.gift.item === this.pendingItem) this.reward.gift.skipped = true;
     this.pendingItem = null;
     render();
   },
@@ -1410,15 +1411,36 @@ const G = {
       if (!choices.includes(c)) choices.push(c);
     }
     let item = null;
-    if (!title && Math.random() < ITEM_DROP_CHANCE) {
+    // 次が最後のボス戦なら、ひと息ついてアイテムを1つ必ずもらえる
+    const bossGift = !title && SHIFT[this.turnIdx + 1] && SHIFT[this.turnIdx + 1].boss;
+    if (!title && !bossGift && Math.random() < ITEM_DROP_CHANCE) {
       item = pick(itemPool(curLevel()));
       if (!this.giveItem(item)) { this.pendingItem = item; item = null; }   // いっぱい → 入れかえを選ぶ
     }
-    this.reward = { choices, title, item };
+    // ボス前のひと息：アイテム1個か、体力・メンタル回復を選ぶ
+    const gift = bossGift ? { item: pick(itemPool(curLevel())), chosen: null } : null;
+    this.reward = { choices, title, item, gift };
     this.screen = 'reward';
     render();
   },
+  takeBossGift(kind) {
+    const gf = this.reward && this.reward.gift;
+    if (!gf || gf.chosen) return;
+    gf.chosen = kind;
+    Sound.play('buy');
+    if (kind === 'item') {
+      if (this.giveItem(gf.item)) this.addLog(`☕ ボス前のひと息：${ITEMS[gf.item].icon}${ITEMS[gf.item].name}をもらった`);
+      else this.pendingItem = gf.item;   // いっぱい → 入れかえを選ぶ（やめてもOK）
+    } else {
+      const p = this.player;
+      p.hp = Math.min(p.maxHp, p.hp + BOSS_BREAK.hp);
+      p.mental = Math.min(p.maxMental, p.mental + BOSS_BREAK.mental);
+      this.addLog(`☕ ボス前のひと息：体力+${BOSS_BREAK.hp}・メンタル+${BOSS_BREAK.mental}`);
+    }
+    render();
+  },
   takeReward(id) {
+    if (this.reward && this.reward.gift && !this.reward.gift.chosen) { toast('先に「ボス前のひと息」を選んでね'); return; }
     if (id) {
       Sound.play('buy');
       const card = makeCard(id);
@@ -2247,7 +2269,11 @@ function renderScreen() {
     root.innerHTML = `${topbar()}<div class="screen reward">
       ${shiftTrack()}
       <h2>${G.reward.title ? '💬 雑談タイム' : `ターン ${G.turnIdx + 1} 終了！`}</h2>
-      ${G.reward.item ? `<p class="gotitem">おまけ：${ITEMS[G.reward.item].icon} ${esc(ITEMS[G.reward.item].name)}をもらった！</p>` : ''}
+      ${G.reward.gift ? (() => { const gf = G.reward.gift; const it = ITEMS[gf.item]; return gf.chosen
+        ? `<p class="restgift">☕ ボス前のひと息：${gf.chosen === 'item' ? (G.pendingItem === gf.item ? `${it.icon}${esc(it.name)}…持ち物がいっぱい！入れかえる？` : gf.skipped ? `${it.icon}${esc(it.name)}は受け取らなかった` : `${it.icon}${esc(it.name)}をもらった！`) : `体力+${BOSS_BREAK.hp}・メンタル+${BOSS_BREAK.mental} 回復！`}</p>`
+        : `<div class="bossbreak"><b>☕ ボス戦の前にひと息…どっちにする？</b><div class="restopts">
+          <button class="restbtn" onclick="G.takeBossGift('item')"><span class="ricon">${it.icon}</span><b>${esc(it.name)}をもらう</b><small>${esc(it.text)}</small></button>
+          <button class="restbtn" onclick="G.takeBossGift('heal')"><span class="ricon">🍵</span><b>お茶でひと休み</b><small>体力+${BOSS_BREAK.hp}・メンタル+${BOSS_BREAK.mental}</small></button></div></div>`; })() : G.reward.item ? `<p class="gotitem">おまけ：${ITEMS[G.reward.item].icon} ${esc(ITEMS[G.reward.item].name)}をもらった！</p>` : ''}
       <p class="hint">${G.reward.title || '新しいカードを1枚デッキに入れよう'}</p>
       <div class="choices">${cards}</div>
       ${G.pendingItem ? swapModal() : ''}
