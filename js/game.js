@@ -100,6 +100,19 @@ const SaveCode = {
     toast(`✅ 読みこんだ！バイトLv${curLevel()}・${(Save.data.coins || 0).toLocaleString()}円`);
     render();
   },
+  // まっさらなデータに戻す（演出・音の設定だけ残す）
+  reset() {
+    const keep = { fxMode: Save.data.fxMode };
+    Save.data = { xp: 0, plays: 0, best: null, coins: 0, furn: [], bring: [], charms: [], charmSel: {}, ...keep };
+    Save.fix();
+    Save.store();
+    Run.clear();
+    G.resetConfirm = false;
+    G.saveModal = false;
+    G.screen = 'title';
+    toast('🧹 データを最初からにした！');
+    render();
+  },
   modal() {
     if (!G.saveModal) return '';
     return `<div class="modal savemodal" onclick="if (event.target === this) { G.saveModal = false; render(); }"><div class="modal-in savebox">
@@ -112,7 +125,12 @@ const SaveCode = {
       <b>コードを読みこむ</b>
       <textarea id="savecode-in" rows="3" placeholder="ここにセーブコードを貼りつけ"></textarea>
       <button class="btn" onclick="SaveCode.load()">📥 読みこむ（いまのデータは上書き）</button>
-      <button class="btn ghost" onclick="G.saveModal = false; render()">とじる</button>
+      <hr>
+      <b>データを最初からにする</b>
+      ${G.resetConfirm ? `<p class="hint">⚠️ バイトLv・所持金・家具・カバン・図鑑・実績・続きのデータが全部消えて、はじめからになるよ。元に戻せないので、残したいなら先に上の「コピー」でコードを取っておいてね</p>
+      <button class="btn danger" onclick="SaveCode.reset()">本当に最初からにする</button><button class="btn ghost" onclick="G.resetConfirm = false; render()">やめる</button>`
+      : '<button class="btn ghost" onclick="G.resetConfirm = true; render()">🧹 データを最初からにする…</button>'}
+      <button class="btn ghost" onclick="G.saveModal = false; G.resetConfirm = false; render()">とじる</button>
     </div></div>`;
   },
 };
