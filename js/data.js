@@ -833,6 +833,145 @@ const SKILL_CARDS = {
   },
 };
 
+// ----- 🌟 キャラLv10で必殺が「覚醒版」になる（まろ決定） -----
+// 覚醒版は SKILL_CARDS に入れて、CHARS の skillCard のかわりに使う（game.js skillIdOf）
+const SKILL_AWAKE = {
+  hinata: 'kanban_x', iwataya: 'kousoku_x', ishimachi: 'nantoka_x', oomoto: 'veteran_x', chikagawa: 'soieba_x',
+  kana: 'keigo_x', yokohama: 'mukashi_x', tahara: 'makasete_x', shimokuni: 'kochira_x', inari: 'ouenonegai_x', yokoyama: 'ichida_x',
+};
+Object.assign(SKILL_CARDS, {
+  kanban_x: {
+    name: '町いちばんの看板娘', cost: 2, type: 'skill', rarity: 'skill', awake: true,
+    text: '並んでいる全員に\n接客(このターン使った\nカードの枚数×2)\n＋全員のイライラ0\n1ターンに1回',
+    play: (g) => {
+      g.addLog('海枝「いらっしゃいませ〜！ 今日もいい日になりますように！」 お店じゅうが笑顔に！');
+      const n = g.playedThisTurn * 2 + g.skillUp();
+      g.waiting().forEach(c => g.serve(c, n, false));
+      g.waiting().forEach(c => { c.irr = 0; });
+    },
+  },
+  kousoku_x: {
+    name: '無言の神速レジ', cost: 1, type: 'skill', rarity: 'skill', awake: true,
+    text: '選択肢を全部捨てて\n接客(捨てた枚数×4)\n捨てた枚数＋1枚の\n選択肢を引き直す\n1ターンに1回',
+    canUse: (g) => g.hand.length > 0,
+    play: (g) => {
+      const n = g.hand.length;
+      g.discard.push(...g.hand);
+      g.hand = [];
+      g.addLog(`岩田舎「……」 ${n}枚、見えない速さで打ち抜いた！`);
+      g.cardBonus = 0;
+      g.serve(g.front(1)[0], n * 4 + g.skillUp() * 2);
+      g.moreOptions(Math.max(1, n + 1 - OFFER_SIZE));
+    },
+  },
+  nantoka_x: {
+    name: 'なんとかなった〜！', cost: 2, type: 'skill', rarity: 'skill', awake: true,
+    text: 'ランダムで2つ起きる\n・全員に接客4\n・メンタル全回復\n・全員のイライラ0\n大成功なら3つ全部！\nこのターンはドジらない\n1ターンに1回',
+    play: (g) => {
+      g.player.powers.noDojiTurn = g.turnIdx + 1;
+      const dj = CHARS.ishimachi.dojiko;
+      const ff = g.ff || {};
+      const critRate = dj.crit + dj.super + (ff.crit || 0) + (g.player.powers.luck || 0) + (g.charm() === 'clover' ? 0.1 : 0);
+      const all = Math.random() < critRate;
+      const picks = all ? [0, 1, 2] : shuffle([0, 1, 2]).slice(0, 2);
+      if (all) { floatText('player', '大成功！', 'heal'); FX.superFlash(); }
+      g.addLog(all ? '🌟 石町「なんとかなった〜！！」 ぜんぶうまくいった！（このターンはドジらない）' : '石町「なんとかなった〜！」（このターンはドジらない）');
+      if (picks.includes(0)) g.waiting().forEach(c => g.serve(c, (all ? 6 : 4) + g.skillUp(), false));
+      if (picks.includes(1)) g.gainMental(g.player.maxMental);
+      if (picks.includes(2)) g.waiting().forEach(c => { c.irr = 0; });
+      if (g.skillUp()) g.gainGuard(g.skillUp());
+    },
+  },
+  veteran_x: {
+    name: '伝説のパート魂', cost: 3, type: 'skill', rarity: 'skill', awake: true,
+    text: 'クレーマー1人を\nすぐにおとなしくさせる\n(大物には手間半分)\n＋全員のイライラ-2\n・ガード+3\n1ターンに1回',
+    canUse: (g) => g.waiting().some(c => isClaim(c) || isBoss(c)),
+    play: (g) => {
+      g.addLog('大元「はいはい、お話はあちらで聞きますからね」 店じゅうが落ち着いた');
+      const t = g.currentTarget();
+      const c = (t && isClaim(t)) ? t : g.waiting().find(x => isClaim(x)) || g.waiting().find(x => isBoss(x));
+      if (!c) return;
+      g.cardBonus = 0;
+      g.serve(c, isClaim(c) ? c.rest : Math.ceil(c.rest / 2) + g.skillUp() * 2, false);
+      g.waiting().forEach(x => { x.irr = Math.max(0, (x.irr || 0) - 2); });
+      g.gainGuard(3 + g.skillUp());
+    },
+  },
+  soieba_x: {
+    name: 'ここだけの話なんだけどね…', cost: 2, type: 'skill', rarity: 'skill', awake: true,
+    text: '並んでいる全員に\n世間話+3\n＋全員のイライラ-1\n1ターンに1回',
+    play: (g) => {
+      g.addLog('近川「ここだけの話なんだけどね…」 列じゅうが聞き入って、少し落ち着いた');
+      g.waiting().forEach(c => g.gossip(c, 3 + g.skillUp(), false, true));
+      g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); });
+    },
+  },
+  keigo_x: {
+    name: 'かんぺきなケイゴ', cost: 2, type: 'skill', rarity: 'skill', awake: true,
+    text: '覚えたボーナスの合計\n＋4だけ前から接客\n先頭のタイプを1つ覚える\n1ターンに1回',
+    play: (g) => {
+      g.addLog('カーナ「誠に恐れ入りますが、少々お待ちくださいませ」 かんぺきだ！');
+      const f = g.front(1)[0];
+      g.serve(f, g.learnTotal() + 4 + g.skillUp() * 2);
+      if (f) g.learnKind(g.kindGroup(f), 1);
+    },
+  },
+  mukashi_x: {
+    name: 'わしが若いころはのう…', cost: 1, type: 'skill', rarity: 'skill', awake: true,
+    text: '長話で並んでいる\n全員のイライラ0\nメンタル+5・ガード+3\n＋全員に接客2\n1ターンに1回',
+    play: (g) => {
+      g.addLog('横浜「わしが若いころはのう、そろばんでレジを…」 話しながら手も動いている！');
+      g.waiting().forEach(c => { c.irr = 0; });
+      g.gainMental(5 + g.skillUp());
+      g.gainGuard(3 + g.skillUp());
+      g.cardBonus = 0;
+      g.waiting().forEach(c => g.serve(c, 2, false));
+    },
+  },
+  makasete_x: {
+    name: 'ここは全部任せて', cost: 3, type: 'skill', rarity: 'skill', awake: true,
+    text: '先頭のお客さんを\nすぐにお会計\n(大物クレーマーには接客8)\n2人目に接客6\n1ターンに1回',
+    play: (g) => {
+      g.addLog('田原「ここは全部任せて。どこの店でも、やることは同じなんで」');
+      const c = g.front(1)[0];
+      if (!c) return;
+      g.cardBonus = 0;
+      g.serve(c, isBoss(c) ? 8 + g.skillUp() * 2 : c.rest, false);
+      const n = g.front(1)[0];
+      if (n) g.serve(n, 6 + g.skillUp() * 2, false);
+    },
+  },
+  kochira_x: {
+    name: '段取り十割', cost: 2, type: 'skill', rarity: 'skill', awake: true,
+    text: '並んでいる人から1人\n選んで先頭にして\n接客5・その人のイライラ0\nメンタル+3\n1ターンに1回',
+    play: (g) => {
+      g.addLog('下国「すべて段取りどおりです。お客様、こちらへどうぞ」');
+      g.gainMental(3);
+      if (g.waiting().length <= 1) { const c = g.front(1)[0]; if (c) c.irr = 0; g.cardBonus = 0; g.serve(c, 5 + g.skillUp() * 2, false); return; }
+      g.reorderPick = true;
+    },
+  },
+  ouenonegai_x: {
+    name: '「全員集合〜！レジ応援！」', cost: 3, type: 'skill', rarity: 'skill', awake: true,
+    text: '並んでいる全員に接客5\n全員のイライラ-3\n1ターンに1回',
+    play: (g) => {
+      g.addLog('稲荷「全員集合〜！ 1番から5番まで、ぜんぶ開けるよ〜！」');
+      g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 3); });
+      g.waiting().forEach(c => g.serve(c, 5 + g.skillUp(), false));
+    },
+  },
+  ichida_x: {
+    name: '伝説の一打・極', cost: 3, type: 'skill', rarity: 'skill', awake: true,
+    text: '先頭から順に\n手間0になるまで\n接客し続ける\n(合計22まで)\n＋全員のイライラ-1\n1ターンに1回',
+    play: (g) => {
+      g.addLog('横山「……これが、伝説の一打だ。」 レジの音しか聞こえない！');
+      g.cardBonus = 0;
+      g.serve(g.front(1)[0], 22 + g.skillUp() * 3, true);
+      g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); });
+    },
+  },
+});
+
 // ----- キャラクター（全員レジ店員） -----
 const CHARS = {
   hinata: {
@@ -1218,7 +1357,7 @@ const ITEMS = {
   ryokucha: { name: '緑茶',         icon: '🍵', price: 900,  lv: 2, text: 'メンタル+6・ガード+3',  hot: 'mental', use: (g) => { g.gainMental(6); g.gainGuard(3); } },
   smile0:  { name: 'スマイル0円',   icon: '😊', price: 700,  lv: 3, text: '並んでいる全員のイライラ0', hot: 'irr', use: (g) => g.waiting().forEach(c => { c.irr = 0; }) },
   kago:    { name: '追加のカゴ',   icon: '🧺', price: 1200, lv: 5, text: '前から3人に接客5',      hot: 'crowd', use: (g) => g.front(3).forEach(c => g.serve(c, 5, false)) },
-  gum:     { name: 'ミントガム',   icon: '🍃', price: 900,  lv: 6, text: 'このターン、接客が2倍', hot: 'serve', use: (g) => { g.player.powers.doubleTurn = g.turnIdx + 1; } },
+  gum:     { name: 'ミントガム',   icon: '🍃', price: 900,  lv: 6, text: 'このターン、接客が2倍', hot: 'serve', use: (g) => g.multTurn(2) },
   honey:   { name: 'はちみつレモン', icon: '🍋', price: 1000, lv: 2, text: '次の「注意する」がタダ（体力・メンタル0）。持っているだけで自動で使われる', use: (g) => { g.player.powers.honey = 1; } },
   gunte:   { name: '軍手',         icon: '🧤', price: 2000, lv: 4, text: 'このシフト中ずっと、毎ターン最初のカードのコスト-1', hot: 'early', use: (g) => { g.player.powers.gunte = 1; } },
   yusen:   { name: '有線放送',     icon: '📻', price: 1800, lv: 7, text: 'このシフト中ずっと、カード4枚ごとに全員のイライラ-1', hot: 'early', use: (g) => { g.player.powers.yusen = 1; } },
@@ -1227,10 +1366,33 @@ const ITEMS = {
   onigiri: { name: 'おにぎり',     icon: '🍙', price: 1500, lv: 10, text: '体力+3・メンタル+6',      hot: 'hpmental', use: (g) => { g.healHp(3); g.gainMental(6); } },
   hiepita: { name: '冷えピタ',     icon: '🧊', price: 1500, lv: 20, text: '並んでいる全員のイライラ0・ガード+3', hot: 'irr', use: (g) => { g.waiting().forEach(c => { c.irr = 0; }); g.gainGuard(3); } },
   point5:  { name: 'ポイント5倍券', icon: '🎫', price: 2500, lv: 38, text: '並んでいる全員に接客8',    hot: 'crowd', use: (g) => g.waiting().forEach(c => g.serve(c, 8, false)) },
+  // ----- ガチャ限定（シフト中のドロップ・ショップには出ない） -----
+  sandwich: { name: 'ミックスサンド', icon: '🥪', gacha: true, text: '体力+2・メンタル+10', hot: 'hpmental', use: (g) => { g.healHp(2); g.gainMental(10); } },
+  bell:    { name: '応援ベル',     icon: '🔔', gacha: true, text: '先頭のお客さんをすぐお会計（ボスには接客15）', hot: 'serve', use: (g) => { const c = g.front(1)[0]; if (c) g.serve(c, CUSTOMERS[c.id].kind === 'boss' ? 15 : c.rest, false); } },
+  goldcard: { name: '店長の金のカード', icon: '💳', gacha: true, text: '並んでいる全員をすぐお会計（ボスには接客30）', hot: 'crowd', use: (g) => g.waiting().forEach(c => { if (!c.done) g.serve(c, CUSTOMERS[c.id].kind === 'boss' ? 30 : c.rest, false); }) },
+  sutadon: { name: '伝説のスタミナ丼', icon: '🍲', gacha: true, text: 'このシフト中、体力とメンタルの上限+3。そのうえ全回復', hot: 'hpmental', use: (g) => { const p = g.player; p.maxHp += 3; p.maxMental += 3; g.healHp(p.maxHp - p.hp); g.gainMental(p.maxMental - p.mental); } },
+  kyugyo:  { name: '臨時休業の札', icon: '🪧', gacha: true, text: '全員のイライラ0・ガード+5。このターンはもうイライラがたまらない', hot: 'irr', use: (g) => { g.waiting().forEach(c => { c.irr = 0; }); g.gainGuard(5); g.player.powers.calmTurn = g.turnIdx + 1; } },
+  manual:  { name: '神対応マニュアル', icon: '📖', gacha: true, text: 'このターン、接客が3倍', hot: 'serve', use: (g) => g.multTurn(3) },
+  tenshi:  { name: '守護天使の羽', icon: '🪽', gacha: true, text: 'このシフト中、体力が0になったら1回だけ体力・メンタル全回復で復活', hot: 'hp', use: (g) => { g.player.powers.angel = 1; } },
   bento:   { name: '幻の高級弁当', icon: '🍱', price: 4000, lv: 48, text: '体力・メンタル全回復',     hot: 'hpmental', use: (g) => { const p = g.player; g.healHp(p.maxHp - p.hp); g.gainMental(p.maxMental - p.mental); } },
 };
 // 今のバイトレベルで出るアイテム
-const itemPool = (lv) => Object.keys(ITEMS).filter(k => (ITEMS[k].lv || 1) <= lv);
+const itemPool = (lv) => Object.keys(ITEMS).filter(k => !ITEMS[k].gacha && (ITEMS[k].lv || 1) <= lv);
+// ----- ガチャとカバン（全キャラ共通の在庫。シフト開始時に1個持っていける。使うと在庫-1） -----
+const GACHA = {
+  price: 10000,
+  rates: { SSR: 0.03, SR: 0.27, R: 0.70 },
+  pity: 100,                                  // 100回でSSR確定（SSRが出たらリセット）
+  cap: { R: 50, SR: 30, SSR: 10 },             // レア度ごとの在庫上限
+  sell: { R: 5000, SR: 8000, SSR: 20000 },     // 売値（レア度で固定）
+  pool: {
+    R: ['coffee', 'candy', 'drink', 'coupon', 'memo', 'kairo', 'ryokucha', 'smile0', 'honey', 'gum'],
+    SR: ['kago', 'gunte', 'yusen', 'shifthyo', 'onigiri', 'hiepita', 'point5', 'bento', 'sandwich', 'bell'],
+    SSR: ['goldcard', 'sutadon', 'kyugyo', 'manual', 'tenshi'],
+  },
+};
+const RARITIES = ['SSR', 'SR', 'R'];
+const itemRarity = (id) => RARITIES.find(r => GACHA.pool[r].includes(id)) || 'R';
 // 使い切りアイテムを持てる数（Lv20で4つ、Lv35で5つ）
 const itemSlots = (lv) => ITEM_SLOTS + (lv >= 20 ? 1 : 0) + (lv >= 35 ? 1 : 0);
 // バイトレベルのごほうび（カード以外）
@@ -1244,11 +1406,11 @@ const LV_PERKS = {
   8: ['🏪 お店に「みんなの小物」が増えた（🧊）'],
   10: ['🏅 評価「SS」が解禁（Sの上）', '🛒 お店に新しいアイテム「🍙おにぎり」', '👹 最終ボスに「🧙ポイントカード仙人」が加わった'],
   18: ['🏠 部屋の家具・第2弾がお店に並んだ'],
-  20: ['🎒 持ち物を4つまで持てるように', '🛒 お店に新しいアイテム「🧊冷えピタ」', '👹 最終ボスに「👸返品の女王」が加わった・ふつうの列に😈通りすがりの伝説のクレーマーがまぎれるように'],
+  20: ['💗 ターン終了時のメンタル回復+1', '🛌 休憩の体力回復+2', '🎒 持ち物を4つまで持てるように', '🛒 お店に新しいアイテム「🧊冷えピタ」', '👹 最終ボスに「👸返品の女王」が加わった・ふつうの列に😈通りすがりの伝説のクレーマーがまぎれるように'],
   25: ['🏅 評価「SSS」が解禁（SSの上）', '🎁 持ち込みアイテムを2つから選べるように'],
   26: ['🏠 部屋の家具・第2弾（その2）がお店に並んだ'],
   30: ['🏅 評価「S4」が解禁', '🔄 引き直しがお客さん1人につき2回に', '👹 最終ボスに「🚩開店ダッシュ軍団」が加わった'],
-  35: ['🎒 持ち物を5つまで持てるように'],
+  35: ['💗 ターン終了時のメンタル回復がさらに+1', '🎒 持ち物を5つまで持てるように'],
   36: ['🏠 部屋の家具・第2弾（その3）がお店に並んだ'],
   38: ['🛒 お店に新しいアイテム「🎫ポイント5倍券」'],
   40: ['🏅 評価「S5」が解禁', '👹 最終ボスに「🕵️謎の覆面調査員」が加わった'],
@@ -1363,7 +1525,7 @@ const EVENTS = {
 // 非常識なお客さん（クレーマー）が列の先頭にいるとき、体力とメンタルを払って注意して帰ってもらう。1ターン1回
 // 会計ではないので給料は増えない（お会計率の計算からは外す）
 const CAUTION = {
-  hp: 1, mental: 3,
+  hp: 1, mental: 2,          // まろ決定：メンタル3→2
   success: 0.7,           // 成功する確率。失敗するとその人がすぐキレる
   // 成功すると並んでいる全員のイライラ-1。さらに thanks の確率で次の人がお礼（メンタル+thanksMental）
   thanks: 0.35, thanksMental: 3,
@@ -1672,3 +1834,12 @@ const DAILY = {
 
 // ----- ☕ ボス前のひと息（最後のボス戦の直前、アイテム1個か回復を選べる） -----
 const BOSS_BREAK = { hp: 3, mental: 3 };
+
+// ----- 💴 加入レベルが高いキャラほど、部屋の家具と店員アイテムが高い（まろ決定） -----
+// 最初の2人はそのまま、Lv50の横山がいちばん高い（×21）。持ち込み・みんなの小物はそのまま
+const charPriceMult = (cid) => 1 + ((CHARS[cid] && CHARS[cid].unlockLv) || 0) / 2.5;
+(() => {
+  const r = (n) => Math.round(n / 500) * 500;
+  for (const [cid, room] of Object.entries(FURNITURE)) for (const f of Object.values(room.items)) f.price = r(f.price * charPriceMult(cid));
+  for (const [cid, list] of Object.entries(CHARM_ALT)) list.forEach(c => { c.price = r(c.price * charPriceMult(cid)); });
+})();
