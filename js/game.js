@@ -160,6 +160,11 @@ function charmDef(charId) {
   const alt = (CHARM_ALT[charId] || []).find(c => c.id === sel && Save.data.charms.includes(c.id));
   return alt || CHARS[charId].charm;
 }
+// 店員アイテムの体力・メンタル（出勤時に足される分）
+const CHARM_STAT = { enedori: { hp: -1 }, shodaiapron: { hp: 2 }, cardigan: { hp: 2 }, tsue: { hp: 2 }, tegami: { mental: 4 } };
+const charmStat = (charId) => ({ hp: 0, mental: 0, ...(CHARM_STAT[charmDef(charId).id] || {}) });
+// 買ったのに付けていない店員アイテム（いま付けているのが最初のもので、別版を持っている）
+const unequippedCharms = (charId) => charmDef(charId).id === CHARS[charId].charm.id ? (CHARM_ALT[charId] || []).filter(c => Save.data.charms.includes(c.id)) : [];
 function buyCharm(id) {
   const all = Object.values(CHARM_ALT).flat();
   const c = all.find(x => x.id === id);
@@ -168,8 +173,12 @@ function buyCharm(id) {
   if (Save.data.coins < c.price) { toast('お金が足りない…'); return; }
   Save.data.coins -= c.price;
   Save.data.charms.push(id);
+  // 買ったらそのまま装備（部屋で付け替えできる）
+  const owner = Object.keys(CHARM_ALT).find(k => CHARM_ALT[k].some(x => x.id === id));
+  if (owner) Save.data.charmSel[owner] = id;
   Save.store();
   Sound.play('buy');
+  toast(`${c.icon}${c.name}を${owner ? CHARS[owner].name + 'に' : ''}装備したよ（部屋で付け替えできる）`);
   render();
 }
 function equipCharm(charId, id) {
@@ -258,8 +267,9 @@ const G = {
     // 持ち込みアイテムをランダムで1つ
     const ff = furnFx(this.charId);
     this.ff = ff;
-    this.player.maxHp += ff.maxHp - (charmDef(this.charId).id === 'enedori' ? 1 : 0); this.player.hp = this.player.maxHp;
-    this.player.maxMental += ff.maxMental; this.player.mental = this.player.maxMental;
+    const cs = charmStat(this.charId);
+    this.player.maxHp += ff.maxHp + cs.hp; this.player.hp = this.player.maxHp;
+    this.player.maxMental += ff.maxMental + cs.mental; this.player.mental = this.player.maxMental;
     this.bring = pick(bringUnlocked());
     this.bringUsed = false;
     this.oshiUsed = false;
@@ -271,17 +281,13 @@ const G = {
     // カーナくん：覚えたボーナス
     this.learned = { good: 0, normal: 0, claim: 0 };
     if (charmDef(this.charId).id === 'tangocho') this.learned[pick(['good', 'normal', 'claim'])] = 1;
-    if (charmDef(this.charId).id === 'shodaiapron') { this.player.maxHp += 2; this.player.hp = this.player.maxHp; }
     // 横山：指サック。好きなレアをデッキに入れる
     this.rareChoice = null;
     if (charmDef(this.charId).id === 'yubisakku') {
       const pool = this.cardPool('rare');
       if (pool.length) this.rareChoice = pool;
     }
-    if (charmDef(this.charId).id === 'cardigan') { this.player.maxHp += 2; this.player.hp = this.player.maxHp; }
     this.chiefCount = 0;
-    if (charmDef(this.charId).id === 'tsue') { this.player.maxHp += 2; this.player.hp = this.player.maxHp; }
-    if (charmDef(this.charId).id === 'tegami') { this.player.maxMental += 4; this.player.mental = this.player.maxMental; }
     // Lv25からは持ち込みアイテムを2つから選べる
     this.bringChoice = null;
     if (this.bring && curLevel() >= PERK_LV.bringChoice && bringUnlocked().length > 1) {
@@ -510,6 +516,7 @@ const G = {
     if (fromHp > 0) {
       p.hp -= fromHp;
       floatText('player', `無理して -${fromHp}💪`, 'dmg');
+      Hint.show('hppay');
       shake('player');
       Sound.play('hurt');
     }
@@ -652,6 +659,8 @@ const G = {
     const p = this.player;
     if (this.bring === 'cream' && id !== 'cream') { p.maxMental -= BRING_CREAM_MENTAL; p.mental = Math.min(p.mental, p.maxMental); }
     if (this.bring !== 'cream' && id === 'cream') { p.maxMental += BRING_CREAM_MENTAL; p.mental += BRING_CREAM_MENTAL; }
+    if (this.night && this.bring === 'neckwarmer' && id !== 'neckwarmer') { p.maxHp -= 2; p.hp = Math.min(p.hp, p.maxHp); }
+    if (this.night && this.bring !== 'neckwarmer' && id === 'neckwarmer') { p.maxHp += 2; p.hp += 2; }
     this.bring = id;
     this.bringChoice = null;
     this.addLog(`持ち込み：${BRING[id].icon}${BRING[id].name}`);
@@ -802,19 +811,29 @@ const G = {
     });
   },
 
+  // カードの接客にのるボーナスの内訳（使う前に見せる用にも使う）
+  bonusParts(d) {
+    const p = this.player, ch = CHARS[this.charId];
+    const isServe = d.type === 'serve' || d.type === 'skill';
+    const parts = [];
+    const add = (label, n) => { if (n) parts.push({ label, n }); };
+    add('ノリノリ', p.powers.plus || 0);
+    add('このターン', this.turnBonus || 0);
+    if (isServe) {
+      add('次の接客', p.nextBonus || 0);
+      if (this.bring === 'densetsu') add('エプロン', 1);   // 伝説のエプロン
+      if (ch.servePlus && d.type === 'serve' && !(ch.servePlus < 0 && d.char === this.charId)) add(ch.servePlus < 0 ? '老眼' : '慣れ', ch.servePlus);   // 横浜さんの-1は自分専用カードには付かない
+      if (d.type === 'serve' && ch.learner && this.front(1)[0]) add('おぼえた', this.learned[this.kindGroup(this.front(1)[0])] || 0);
+      if (!this.firstServeDone) add('1枚目', (p.powers.firstPlus || 0) + ((this.ff && this.ff.firstPlus) || 0) + (this.charm() === 'helpbadge' ? 2 : 0));
+    }
+    return parts;
+  },
   resolveCard(d, card = null) {
     const p = this.player;
-    this.cardBonus = (p.powers.plus || 0) + (this.turnBonus || 0);
     const isServe = d.type === 'serve' || d.type === 'skill';
+    this.cardBonus = this.bonusParts(d).reduce((a, x) => a + x.n, 0);
     const pending = p.nextBonus;
-    if (isServe && pending) { this.cardBonus += pending; }
-    if (isServe && this.bring === 'densetsu') this.cardBonus += 1;   // 伝説のエプロン
-    if (isServe && CHARS[this.charId].servePlus && d.type === 'serve' && !(CHARS[this.charId].servePlus < 0 && d.char === this.charId)) this.cardBonus += CHARS[this.charId].servePlus;   // 横浜さんの-1は自分専用カードには付かない
-    if (d.type === 'serve' && CHARS[this.charId].learner && this.front(1)[0]) this.cardBonus += this.learned[this.kindGroup(this.front(1)[0])] || 0;
-    if (isServe && !this.firstServeDone) {
-      this.firstServeDone = true;
-      this.cardBonus += (p.powers.firstPlus || 0) + ((this.ff && this.ff.firstPlus) || 0) + (this.charm() === 'helpbadge' ? 2 : 0);
-    }
+    if (isServe && !this.firstServeDone) this.firstServeDone = true;
     // 石町：ドジっ子（大成功で2回、ドジで効果なし）
     const dj = card && CHARS[this.charId].dojiko;
     let luck = null;
@@ -1111,6 +1130,7 @@ const G = {
     if (!c || c.done) c = this.front(1)[0];
     if (!c) return;
     let total = amount + (this.cardBonus || 0);
+    if (this.player.powers.doubleTurn === this.turnIdx + 1) total *= 2;   // ミントガム：このターン接客2倍
     while (c && total > 0) {
       const take = Math.min(c.rest, total);
       c.rest -= take;
@@ -1135,6 +1155,30 @@ const G = {
       if (!overflow) break;
       c = this.front(1)[0];
     }
+  },
+  // いいお客さんからのメンタル回復量（扇子の効果もここで）
+  goodMental(c) {
+    const def = CUSTOMERS[c.id];
+    // 岩田舎は愛想がないので回復が半分
+    // 横浜さんは好かれるので回復が2倍
+    const ch = CHARS[this.charId];
+    const m = (ch.iiHalf ? Math.ceil(def.done.mental / 2) : ch.iiDouble ? def.done.mental * 2 : def.done.mental) + (this.charm() === 'lip' ? 2 : 0);
+    if (def.kind === 'good' && this.charm() === 'sensu') { this.waiting().forEach(x => { x.irr = Math.max(0, (x.irr || 0) - 1); }); this.addLog('🪭 扇子でひとあおぎ。みんな少し落ち着いた（イライラ-1）'); }
+    return m;
+  },
+  // 大元さん・下国さん：顔なじみのいいお客さんは、先頭に来た時点でメンタル回復
+  checkGreet() {
+    if (!CHARS[this.charId] || !CHARS[this.charId].veteran || this.screen !== 'turn') return false;
+    const c = this.front(1)[0];
+    if (!c || c.greeted || c.done) return false;
+    const def = CUSTOMERS[c.id];
+    if (def.kind !== 'good' || !def.done || !def.done.mental || def.done.money) return false;
+    c.greeted = true;
+    const m = this.goodMental(c);
+    this.gainMental(m);
+    floatText(`cust-${c.key}`, '顔なじみ！', 'heal');
+    this.addLog(`👋 顔なじみの${def.name}「あら、いつもの！」 メンタル+${m}`);
+    return true;
   },
   finish(c) {
     c.done = true;
@@ -1205,14 +1249,11 @@ const G = {
       this.addLog(`${def.name}「${def.doneSay}」 給料+${def.done.money}円`);
       FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
     } else if (def.done && def.done.mental) {
-      // 岩田舎は愛想がないので回復が半分
-      // 横浜さんは好かれるので回復が2倍
-      const ch = CHARS[this.charId];
-      const m = (ch.iiHalf ? Math.ceil(def.done.mental / 2) : ch.iiDouble ? def.done.mental * 2 : def.done.mental) + (this.charm() === 'lip' ? 2 : 0);
-      if (def.kind === 'good' && this.charm() === 'sensu') { this.waiting().forEach(x => { x.irr = Math.max(0, (x.irr || 0) - 1); }); this.addLog('🪭 扇子でひとあおぎ。みんな少し落ち着いた（イライラ-1）'); }
-      this.gainMental(m);
+      // 大元さん・下国さん（顔なじみ）は先頭に来た時点でもらっているので、会計ではもらわない
+      const m = c.greeted ? 0 : this.goodMental(c);
+      if (m) this.gainMental(m);
       if (def.done.next) this.player.nextBonus += def.done.next;
-      this.addLog(`${def.name}「${def.doneSay}」 メンタル+${m}${def.done.next ? `・次の接客+${def.done.next}` : ''}`);
+      this.addLog(`${def.name}「${def.doneSay}」${m ? ` メンタル+${m}` : ''}${def.done.next ? `・次の接客+${def.done.next}` : ''}`);
       FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
     }
     else if (def.done && def.done.next) {
@@ -1664,6 +1705,8 @@ const HINTS = {
   shield: '✋ふせぐ＝お客さんの文句（体力・メンタルが減る）を1回なかったことにする。キレた時、またはターン終了で残ったお客さんが文句を言って帰る時に1回ずつ使われる。今使ったカードでキレても、ちゃんとふせげるよ（次のターンには消える）',
   more: '🃏「手札+1枚」は、次に配られる選択肢が1枚増えるってこと（3枚→4枚）。重ねればもっと増えるよ',
   earphone: '🎧「聞いてない」は岩田舎のイヤホン片耳の効果。キレられても文句を聞き流して、メンタルが減らない（体力のダメージは受ける）',
+  hppay: '💪 メンタルが足りない分は、体力で払ったよ（無理して働く）。カードに「💪-1」と出ているのが体力で払う分。体力が0になる使い方はできないよ',
+  pinch: '✨ 光っている持ち物は「今使うと効く」合図。1回きりだから、ピンチのときは遠慮なく使おう',
   overflow: '💡 接客であまった分は、次のお客さんに流れるよ（オーバーフロー）。手間3の人に接客5なら、残り2は2人目へ',
 };
 const Hint = {
@@ -1702,7 +1745,7 @@ function toast(msg) {
 const DEST_LABEL = { stay: '↩ 使っても残る', deck: '🔁 山札に戻る', gone: '✖ 使うと消える' };
 const TYPE_NAME = { serve: '接客', guard: '守り', support: 'サポート', power: '心得', skill: 'スキルカード' };
 
-function cardHTML(id, attrs = '', extraCls = '', hpPay = 0, costOverride = null) {
+function cardHTML(id, attrs = '', extraCls = '', hpPay = 0, costOverride = null, note = '') {
   const d = CARDS[id] || SKILL_CARDS[id];
   const cost = costOverride !== null ? costOverride : d.cost;
   return `<div class="card ${d.type} ${d.rarity} ${extraCls}" ${attrs}>
@@ -1712,7 +1755,23 @@ function cardHTML(id, attrs = '', extraCls = '', hpPay = 0, costOverride = null)
     <div class="ctype">${TYPE_NAME[d.type]}</div>
     <div class="ctext">${esc(d.text).replace(/\n/g, '<br>')}</div>
     ${DEST_LABEL[d.dest] ? `<div class="dest dest-${d.dest}">${DEST_LABEL[d.dest]}</div>` : ''}
+    ${note}
   </div>`;
+}
+// 接客の内訳（例：接客 3+2+1=6）。手札のカードの下に出す
+function serveNote(d) {
+  if (!G.player || !(d.type === 'serve' || d.type === 'skill')) return '';
+  const parts = G.bonusParts(d);
+  const dbl = G.player.powers.doubleTurn === G.turnIdx + 1;
+  if (!parts.length && !dbl) return '';
+  const nums = [...String(d.text).matchAll(/接客(\d+)/g)].map(m => +m[1]);
+  const sum = parts.reduce((a, x) => a + x.n, 0);
+  const why = parts.map(x => `${x.label}${x.n > 0 ? '+' : ''}${x.n}`).join('・') + (dbl ? '・ガム×2' : '');
+  const sgn = (n) => (n >= 0 ? '+' : '') + n;
+  const body = nums.length === 1
+    ? (dbl ? `(${nums[0]}${parts.map(x => sgn(x.n)).join('')})×2=${(nums[0] + sum) * 2}` : `${nums[0]}${parts.map(x => sgn(x.n)).join('')}=${nums[0] + sum}`)
+    : `${sum ? `各${sgn(sum)}` : ''}${dbl ? '×2' : ''}`;
+  return `<div class="snote" title="${esc(why)}">接客 ${body}</div>`;
 }
 
 function effectText(def, c) {
@@ -1739,7 +1798,8 @@ function effectText(def, c) {
     if (def.done.mental) { const ch = CHARS[G.charId] || {}; d.push(`💗+${ch.iiHalf ? Math.ceil(def.done.mental / 2) : ch.iiDouble ? def.done.mental * 2 : def.done.mental}`); }
     if (def.done.next) d.push(`次の接客+${def.done.next}`);
     if (def.done.money) d.push(`給料+${def.done.money}円`);
-    parts.push(`<span class="good">会計で ${d.join(' ')}</span>`);
+    const vet = def.kind === 'good' && def.done.mental && !def.done.money && (CHARS[G.charId] || {}).veteran;
+    parts.push(`<span class="good">${vet ? (c && c.greeted ? '顔なじみ（もらった）' : '先頭に来たら') : '会計で'} ${d.join(' ')}</span>`);
   }
   return parts.join('');
 }
@@ -1884,6 +1944,31 @@ function swapModal() {
   </div></div>`;
 }
 
+// ピンチのとき「今これ使えるよ」と光らせる
+function itemHot(id) {
+  const it = ITEMS[id], g = G, p = g.player;
+  if (!it.hot || !p || g.screen !== 'turn' || g.busy) return false;
+  const w = g.waiting();
+  const hpLow = p.hp <= Math.max(3, Math.ceil(p.maxHp * 0.3)) && p.hp < p.maxHp;
+  const minCost = Math.min(99, ...g.hand.map(c => g.cardCost(CARDS[c.id])));
+  const mLow = p.mental < Math.max(3, minCost) && p.mental < p.maxMental;
+  const snap = w.some(c => { const u = g.cardsUntilSnap(c); return u !== null && u <= 1; });
+  const front = w[0], fk = front && CUSTOMERS[front.id].kind;
+  const boss = fk === 'boss';
+  switch (it.hot) {
+    case 'hp': return hpLow;
+    case 'mental': return mLow;
+    case 'hpmental': return hpLow || mLow;
+    case 'snap': return snap;
+    case 'irr': return snap || w.filter(c => (c.irr || 0) > 0).length >= 3;
+    case 'serve': return boss || (fk === 'claim' && front.rest >= 8);
+    case 'crowd': return boss || w.length >= 5;
+    case 'stuck': return g.hand.length > 0 && !g.hand.some(c => g.canPay(g.cardCost(CARDS[c.id])));
+    case 'early': return g.turnIdx <= 1;
+    case 'prerest': { const r = SHIFT.findIndex(t => t.rest); return !g.restBonus && g.turnIdx === r - 1; }
+  }
+  return false;
+}
 // 持っているアイテム
 function itemBar(usable, label) {
   const slots = label ? [`<div class="itag">🎒持ち物<br>${G.items.length}/${itemSlots(curLevel())}</div>`] : [];
@@ -1891,7 +1976,9 @@ function itemBar(usable, label) {
     const id = G.items[i];
     if (!id) { slots.push('<div class="islot empty"></div>'); continue; }
     const it = ITEMS[id];
-    slots.push(`<button class="islot" ${usable ? `onclick="G.useItem(${i})"` : 'disabled'} title="${esc(it.name)}：${esc(it.text)}">
+    const hot = usable && itemHot(id);
+    if (hot) setTimeout(() => Hint.show('pinch'), 300);
+    slots.push(`<button class="islot ${hot ? 'hot' : ''}" ${usable ? `onclick="G.useItem(${i})"` : 'disabled'} title="${esc(it.name)}：${esc(it.text)}">
       <span class="iicon">${it.icon}</span><span class="iname">${esc(it.name)}</span><span class="itext">${esc(it.text)}</span></button>`);
   }
   return `<div class="itembar">${slots.join('')}</div>`;
@@ -2022,6 +2109,7 @@ function render() {
   Zukan.scan();
   document.body.classList.toggle('night', !!G.night && ['turn', 'reward', 'rest', 'result'].includes(G.screen));
   renderScreen();
+  if (G.screen === 'turn' && G.checkGreet()) renderScreen();
   Run.autosave();
   if (typeof BGM !== 'undefined') BGM.update();
 }
@@ -2169,7 +2257,7 @@ function renderScreen() {
         <div class="rules">
           <p>レジに次々並ぶお客さんを、カードで<b>接客</b>してお会計しよう！</p>
           <p>🃏 毎回<b>3枚の選択肢</b>から1枚選んで使う。使うと次の3枚が出てくる<br>
-             💗 カード<b>左上のピンクの数字</b>は、使うのに必要な<b>メンタル</b>（ターン終了時に回復。足りない分は体力で払う）<br>
+             💗 カード<b>左上のピンクの数字</b>は、使うのに必要な<b>メンタル</b>（ターン終了時に回復）。<b>メンタルが足りない分は体力💪で払える</b>（カードに「💪-1」と出る。体力が0になる使い方はできない）<br>
              🔄 <b>引き直し</b>：お客さん1人につき1回、無料で3枚を入れかえられる<br>
              🧾 お客さんの<b>手間</b>を0にするとお会計完了<br>
              ➡️ <b>あまった接客は次のお客さんに流れる</b>（オーバーフロー）。手間3の人に接客5なら、残りの2は2人目へ。カードに「◯人に接客」とあるものは1人ずつで流れない<br>
@@ -2278,7 +2366,7 @@ function renderScreen() {
   if (s === 'char') {
     const tiles = charsInOrder().map(([id, c]) => charLocked(c)
       ? `<div class="ctile locked"><span class="ctlock">🔒</span><b>？？？</b><small>${esc(c.role)}</small><small class="ctst">Lv${c.unlockLv}で加入</small></div>`
-      : `<button class="ctile" onclick="G.charDetail='${id}'; render()">${charIcon(c, 'cticon')}<b>${esc(c.name)}</b><small class="ctlv">キャラLv${charLv(id)}</small><small class="cttype">${esc(c.style || '')}</small><small class="ctst">💪${c.hp} 💗${c.mental}</small></button>`).join('');
+      : `<button class="ctile" onclick="G.charDetail='${id}'; render()">${charIcon(c, 'cticon')}<b>${esc(c.name)}</b><small class="ctlv">キャラLv${charLv(id)}</small><small class="cttype">${esc(c.style || '')}</small><small class="ctst">💪${c.hp} 💗${c.mental}</small>${unequippedCharms(id).length ? '<small class="ctwarn">⚠️アイテム未装備</small>' : ''}</button>`).join('');
     const future = FUTURE_CHARS.map(lv => `<div class="ctile locked"><span class="ctlock">🔒</span><b>？？？</b><small>近日加入予定</small><small class="ctst">Lv${lv}で加入</small></div>`).join('');
     let detail = '';
     const did = G.charDetail;
@@ -2294,14 +2382,22 @@ function renderScreen() {
         <div class="chead">${charIcon(c, 'cemoji')}
           <div><div class="cname2">${esc(c.name)}</div><div class="crole">${esc(c.role)}・${esc(c.style || '')}</div>
           <div class="cstat">${(() => {
-            const hpB = cbn.hp + ff.maxHp, mB = cbn.mental + ff.maxMental;
-            const why = (lv, fu) => [lv ? `キャラLv+${lv}` : '', fu ? `家具+${fu}` : ''].filter(Boolean).join('・');
-            return `💪 体力 ${c.hp}${hpB ? `→<b>${c.hp + hpB}</b><small>（${why(cbn.hp, ff.maxHp)}）</small>` : ''} ・ 💗 メンタル ${c.mental}${mB ? `→<b>${c.mental + mB}</b><small>（${why(cbn.mental, ff.maxMental)}）</small>` : ''}`;
+            const cs = charmStat(did);
+            const hpB = cbn.hp + ff.maxHp + cs.hp, mB = cbn.mental + ff.maxMental + cs.mental;
+            const sg = (n) => (n > 0 ? '+' : '') + n;
+            const why = (lv, fu, it) => [lv ? `キャラLv${sg(lv)}` : '', fu ? `家具${sg(fu)}` : '', it ? `${cm.name}${sg(it)}` : ''].filter(Boolean).join('・');
+            return `💪 体力 ${c.hp}${hpB ? `→<b>${c.hp + hpB}</b><small>（${why(cbn.hp, ff.maxHp, cs.hp)}）</small>` : ''} ・ 💗 メンタル ${c.mental}${mB ? `→<b>${c.mental + mB}</b><small>（${why(cbn.mental, ff.maxMental, cs.mental)}）</small>` : ''}`;
           })()}<br><small class="hint">持ち込みアイテムで増えることもあるよ（🧴ハンドクリームならメンタル+${BRING_CREAM_MENTAL}）</small></div></div></div>
         <p class="passive charlvline">🏅 キャラLv${clv}/10${cbText ? `（${cbText}）` : ''}<br><small>💬「${esc(CHAR_LINES[did][clv - 1])}」</small></p>
         <p>${esc(c.desc)}</p>
         ${c.passive ? `<p class="passive">⭐ ${esc(c.passive)}</p>` : ''}
         ${cm ? `<p class="passive charmline">${cm.icon} 店員アイテム「${esc(cm.name)}」：${esc(cm.desc)}</p>` : ''}
+        ${(() => {
+          const own = (CHARM_ALT[did] || []).filter(x => Save.data.charms.includes(x.id));
+          if (!own.length) return '';
+          const opts = [c.charm, ...own].map(x => `<button class="charmpick ${x.id === cm.id ? 'on' : ''}" onclick="equipCharm('${did}', '${x.id}')"><span class="ficon">${x.icon}</span><div><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></div>${x.id === cm.id ? '<span class="fstate">装備中</span>' : ''}</button>`).join('');
+          return `${unequippedCharms(did).length ? '<p class="warnline">⚠️ 買った店員アイテムを付けてないよ！タップで装備できる</p>' : '<p class="hint">店員アイテム（タップで付け替え）</p>'}<div class="flist">${opts}</div>`;
+        })()}
         <div class="choices left">${cardHTML(c.skillCard, '', 'mini')}${sig}</div>
         <div class="rowbtns"><button class="btn big" onclick="G.charDetail = null; G.chooseChar('${did}')">この店員で出勤！</button>
         <button class="btn ghost" onclick="G.charDetail = null; render()">とじる</button></div>
@@ -2378,7 +2474,7 @@ function renderScreen() {
       const attrs = `onclick="G.tapCard(${i})"${drawn ? ` style="--d:${drawnIdx++}"` : ''}`;
       const ec = G.cardCost(d);
       const hc = G.hpCost(ec);
-      return cardHTML(c.id, attrs, (!G.canPay(ec) ? 'unplayable' : hc ? 'hppay' : '') + (drawn ? ' drawn' : ''), hc && G.canPay(ec) ? hc : 0, ec !== d.cost ? ec : null);
+      return cardHTML(c.id, attrs, (!G.canPay(ec) ? 'unplayable' : hc ? 'hppay' : '') + (drawn ? ' drawn' : ''), hc && G.canPay(ec) ? hc : 0, ec !== d.cost ? ec : null, serveNote(d));
     }).join('');
     G.justDrawn = new Set();
     G.enterAnim = false;
@@ -2406,6 +2502,7 @@ function renderScreen() {
           ${p.powers.plus ? `<div class="pw">✨接客+${p.powers.plus}</div>` : ''}
           ${p.nextBonus ? `<div class="pw nori">次の接客+${p.nextBonus}</div>` : ''}
           ${G.turnBonus ? `<div class="pw">このターン接客+${G.turnBonus}</div>` : ''}
+          ${p.powers.doubleTurn === G.turnIdx + 1 ? '<div class="pw nori">🍃このターン接客×2</div>' : ''}
           ${G.challenge ? `<div class="pw nori">${G.challenge.label || '👔店長チェック中'}</div>` : ''}
           ${G.turnCostUp ? `<div class="pw stallpw">🧾このターンコスト+${G.turnCostUp}</div>` : ''}
           ${G.nextCostUp ? `<div class="pw stallpw">🍱次のカードのコスト+${G.nextCostUp}</div>` : ''}
