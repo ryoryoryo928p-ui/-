@@ -1062,8 +1062,11 @@ const G = {
       // うっかりダブルスキャン：必殺にも乗る
       const twice = this.doubleNext > 0;
       if (twice) this.doubleNext--;
+      this.gossipHold = true;   // 必殺で付けた世間話は、その必殺自体では発動・減衰しない
       this.resolveCard(d);
       if (twice) { this.addLog('ピピッ…ピッ！ 必殺がもう1回！'); this.resolveCard(d); }
+      this.gossipHold = false;
+      this.queue.forEach(c => { c.gossipNew = 0; });
       Hint.show('skill');
       // 選択肢がなくなっていたら次の選択肢を出す（無言の高速レジなど）
       if (this.hand.length === 0 && !this.busy) { this.dealOffer(); render(); }
@@ -1263,6 +1266,7 @@ const G = {
     const add = raw ? n : n + (this.player.powers.gossipPlus || 0) + (this.charm() === 'kairanban' ? 1 : 0);
     const before = c.gossip || 0;
     c.gossip = Math.max(0, Math.min(this.gossipMax(), before + add));
+    if (this.gossipHold) c.gossipNew = (c.gossipNew || 0) + (c.gossip - before);   // 必殺で付けた分（その必殺では発動しない）
     floatText(`cust-${c.key}`, c.gossip > before ? `💬+${c.gossip - before}` : `💬上限${this.gossipMax()}`, 'guard');
   },
   // 世間話の上限（口コミの女王で+2）
@@ -1271,7 +1275,9 @@ const G = {
   gossipTick() {
     for (const c of this.waiting()) {
       if (!(c.gossip > 0) || c.done) { if (c.gossip < 0) c.gossip = 0; continue; }   // 世間話は0未満にしない
-      const take = Math.max(0, Math.min(c.rest, c.gossip));
+      const old = c.gossip - (c.gossipNew || 0);   // 必殺で今付けた分は次のカードから
+      if (old <= 0) continue;
+      const take = Math.max(0, Math.min(c.rest, old));
       c.rest -= take;
       c.gossipTaken = (c.gossipTaken || 0) + take;   // 世間話で減った手間（この分は余りとして次へ流さない）
       c.gossip = Math.max(0, c.gossip - 1);
