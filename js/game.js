@@ -230,10 +230,11 @@ const Bag = {
 };
 const Gacha = {
   left() { return Math.max(1, GACHA.pity - (Save.data.gachaPity || 0)); },
-  roll() {
+  roll(quiet = false) {
     Save.fix();
     if (G.gachaOver) return;
     if (Save.data.coins < GACHA.price) { toast('お金が足りない…'); return; }
+    if (!quiet) G.gachaMulti = null;
     Save.data.coins -= GACHA.price;
     Save.data.gachaPity = (Save.data.gachaPity || 0) + 1;
     let r;
@@ -247,6 +248,19 @@ const Gacha = {
     Save.store();
     Sound.play(r === 'R' ? 'buy' : 'heal');
     if (r === 'SSR' && !G.fast) FX.superFlash();
+    if (!quiet) render();
+  },
+  // 10連：あふれたらそこで止めて、売るか入れかえるかを選ぶ
+  roll10() {
+    if (G.gachaOver) return;
+    if (Save.data.coins < GACHA.price * 10) { toast('お金が足りない…'); return; }
+    const got = [];
+    for (let i = 0; i < 10; i++) {
+      this.roll(true);
+      got.push({ ...G.gachaLast });
+      if (G.gachaOver) { if (i < 9) got.stopped = `カバンがいっぱいなので${i + 1}回で止めたよ（残りのお金は使ってない）`; break; }
+    }
+    G.gachaMulti = got;
     render();
   },
   // あふれたアイテムをそのまま売る
@@ -316,6 +330,8 @@ const G = {
 
   // ---------- モード・キャラ選択 ----------
   chooseMode(mode) { this.mode = mode; this.daily = null; this.screen = 'char'; render(); },
+  // 結果画面から、同じ店員でもう一回（単発シフト）
+  againSame() { const id = this.charId; this.mode = 'single'; this.daily = null; this.logOpen = false; this.chooseChar(id); },
   // ---------- 📅 今日のお題 ----------
   dailyRule() { return this.daily ? DAILY.rules.find(r => r.id === this.daily.rule) : null; },
   startDaily() {
@@ -404,6 +420,7 @@ const G = {
     this.turnIdx = 0;
     this.lastToilet = -99;
     this.log = [];
+    this.fullLog = [];
     this.startTurn();
   },
   dayLabel() {
@@ -610,6 +627,7 @@ const G = {
     if (fromHp > 0) {
       p.hp -= fromHp;
       floatText('player', `無理して -${fromHp}💪`, 'dmg');
+      this.histLog(`　💪 メンタルが足りず体力で払った -${fromHp} → 💪${p.hp}/${p.maxHp}`);
       Hint.show('hppay');
       shake('player');
       Sound.play('hurt');
@@ -699,6 +717,7 @@ const G = {
   loseMental(n) {
     this.player.mental = Math.max(0, this.player.mental - n);
     floatText('player', `-${n}💗`, 'dmg');
+    this.histLog(`　💔 メンタル-${n} → 💗${this.player.mental}/${this.player.maxMental}`);
     Sound.play('mental');
   },
   // まかない：持っていないレアを1枚デッキへ
@@ -940,6 +959,12 @@ const G = {
     });
   },
 
+  // 並んでいる全員のイライラを0に（効いた人に表示）
+  calmAll() {
+    let n = 0;
+    this.waiting().forEach(c => { if ((c.irr || 0) > 0) { n++; floatText(`cust-${c.key}`, '😌0', 'guard'); } c.irr = 0; });
+    this.addLog(n ? `${n}人のイライラが0になった` : '（いまイライラしている人はいなかった）');
+  },
   // このターンの接客の倍率（ミントガム×2・神対応マニュアル×3）
   multTurn(x) { this.player.powers.mult = { t: this.turnIdx + 1, x: Math.max(x, this.turnMult()) }; },
   turnMult() { const m = this.player && this.player.powers.mult; return m && m.t === this.turnIdx + 1 ? m.x : 1; },
@@ -1022,7 +1047,11 @@ const G = {
     }
     this.gossipTick();
     // 有線放送：カード4枚ごとに全員のイライラ-1
-    if (p.powers.yusen && this.playedThisTurn % 4 === 0) this.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); });
+    if (p.powers.yusen && this.playedThisTurn % 4 === 0) {
+      let n = 0;
+      this.waiting().forEach(c => { if ((c.irr || 0) > 0) { c.irr--; n++; floatText(`cust-${c.key}`, '📻-1😤', 'guard'); } });
+      this.addLog(n ? `📻 有線放送で${n}人のイライラ-1` : '📻 有線放送（いまイライラしている人はいない）');
+    }
     this.bossAbilityTick();
     this.checkCutIns();
     // クレーマーは毎回、ほかのお客さんはカード2枚ごとにイライラ+1
@@ -1074,11 +1103,13 @@ const G = {
         this.addLog('🖼️ 推しの写真を見て元気が出た！ メンタル全回復');
       }
       floatText('player', dmg > 0 ? `-${dmg}💪` : 'ガード！', dmg > 0 ? 'dmg' : 'guard');
+      this.histLog(dmg > 0 ? `　💥 体力-${dmg}${blocked ? `（ガードで${blocked}ふせいだ）` : ''} → 💪${p.hp}/${p.maxHp}` : `　🛡️ ガードで体力ダメージ${blocked}をふせいだ`);
       if (dmg > 0) { shake('player'); FX.hit(); Sound.play('hurt'); } else Sound.play('guard');
     }
     if (left.mental) {
       p.mental = Math.max(0, p.mental - left.mental);
       floatText('player', `-${left.mental}💗`, 'dmg');
+      this.histLog(`　💔 メンタル-${left.mental} → 💗${p.mental}/${p.maxMental}`);
       Sound.play('mental');
     }
   },
@@ -1419,7 +1450,14 @@ const G = {
     floatText('player', `+${n}💪`, 'heal');
     Sound.play('heal');
   },
-  addLog(t) { this.log.unshift(t); this.log = this.log.slice(0, 3); },
+  addLog(t) { this.log.unshift(t); this.log = this.log.slice(0, 3); this.histLog(t); },
+  // 見返せるログ（シフトごと・最大300行）。画面の3行とは別に、体力・メンタルの増減も残す
+  histLog(t) {
+    if (!this.fullLog) this.fullLog = [];
+    const turn = SHIFT[this.turnIdx] ? (SHIFT[this.turnIdx].rest ? '休憩' : `${this.turnIdx + 1}T`) : '';
+    this.fullLog.push(`${turn ? `[${turn}] ` : ''}${t}`);
+    if (this.fullLog.length > 300) this.fullLog.shift();
+  },
 
   // 全員さばけた
   allServed() {
@@ -1889,7 +1927,7 @@ const TYPE_NAME = { serve: '接客', guard: '守り', support: 'サポート', p
 function cardHTML(id, attrs = '', extraCls = '', hpPay = 0, costOverride = null, note = '') {
   const d = CARDS[id] || SKILL_CARDS[id];
   const cost = costOverride !== null ? costOverride : d.cost;
-  return `<div class="card ${d.type} ${d.rarity} ${d.awake ? 'awake' : ''} ${extraCls}" ${attrs}>
+  return `<div class="card ${d.type} ${d.rarity} ${d.awake ? 'awake' : ''} ${extraCls}" data-lp="card:${id}" ${attrs}>
     <div class="cost ${cost < d.cost ? 'down' : ''}">${cost}</div>
     ${hpPay ? `<div class="hptag">💪-${hpPay}</div>` : ''}
     <div class="cname">${esc(d.name)}</div>
@@ -2054,6 +2092,95 @@ function rareModal() {
   </div></div>`;
 }
 // 下国さんのスキル：先頭にするお客さんを選ぶ画面
+// ===== 長押し（カード・持ち物・お客さん）で詳しい説明 =====
+// 通常のタップはそのまま。0.45秒押しっぱなしで説明が出て、そのときは指を離しても使わない
+const DEST_HELP = {
+  discard: '🗑️ 使うと捨て札へ（山札がなくなったら混ぜて戻ってくる）',
+  stay: '↩ 使っても手札に残る（次の選択肢にもそのまま残る）',
+  deck: '🔁 使うと山札のどこかに戻る（またすぐ配られることも）',
+  gone: '✖ 使うとこのシフト中は消える',
+  power: '✨ 心得：使うとこのシフト中ずっと効く（カードは消える）',
+};
+const LongPress = {
+  t: null, fired: false, x: 0, y: 0,
+  init() {
+    document.addEventListener('pointerdown', (e) => {
+      this.fired = false;
+      const el = e.target.closest('[data-lp]');
+      if (!el) return;
+      this.x = e.clientX; this.y = e.clientY;
+      clearTimeout(this.t);
+      this.t = setTimeout(() => {
+        this.fired = true;
+        if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) { /* なし */ }
+        showInfo(el.dataset.lp);
+      }, 450);
+    });
+    const cancel = () => clearTimeout(this.t);
+    document.addEventListener('pointerup', cancel);
+    document.addEventListener('pointercancel', cancel);
+    document.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - this.x, e.clientY - this.y) > 10) cancel(); });
+    // 長押しのあとのクリックは使わない（誤タップ防止）
+    document.addEventListener('click', (e) => { if (this.fired) { this.fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    document.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-lp]')) e.preventDefault(); });
+  },
+};
+if (typeof document !== 'undefined') LongPress.init();
+function showInfo(key) {
+  const [kind, id, hid] = String(key).split(':');
+  let html = '';
+  if (kind === 'card') {
+    const d = CARDS[id] || SKILL_CARDS[id];
+    if (!d) return;
+    const dest = d.type === 'power' ? 'power' : d.type === 'skill' ? null : (d.dest || 'discard');
+    const owner = d.char ? `${CHARS[d.char].name}専用` : d.type === 'skill' ? (d.awake ? '覚醒した必殺' : '必殺（1ターンに1回・いつでも使える）') : '共通カード';
+    const note = G.screen === 'turn' && G.player ? serveNote(d) : '';
+    html = `<div class="choices">${cardHTML(id)}</div>
+      <p><b>${esc(d.name)}</b>（${esc(owner)}${d.rarity === 'rare' ? '・レア' : ''}）</p>
+      <p>💗 コスト${d.cost}（メンタルが足りない分は体力で払える）・${esc(TYPE_NAME[d.type] || '')}</p>
+      ${dest ? `<p>${DEST_HELP[dest]}</p>` : ''}
+      ${note ? `<p>いまのボーナス込み：${note.replace(/<[^>]+>/g, '')}${(() => { const ps = G.bonusParts(d); return ps.length ? `（${ps.map(x => `${x.label}${x.n > 0 ? '+' : ''}${x.n}`).join('・')}）` : ''; })()}</p>` : ''}`;
+  } else if (kind === 'item') {
+    const it = ITEMS[id];
+    if (!it) return;
+    const r = GACHA.pool.R.includes(id) || GACHA.pool.SR.includes(id) || GACHA.pool.SSR.includes(id) ? RARITY_LABEL[itemRarity(id)] : '';
+    html = `<div class="infoicon">${it.icon}</div><p>${r} <b>${esc(it.name)}</b></p><p>${esc(it.text)}</p>
+      <p class="hint">${G.screen === 'turn' ? 'タップで使う（1回きり）' : '1回きりのアイテム'}${it.gacha ? '・ガチャ限定' : ''}</p>`;
+  } else if (kind === 'cust') {
+    const c = (G.queue || []).find(x => String(x.key) === id);
+    if (!c) return;
+    const def = CUSTOMERS[c.id];
+    if (hid === '1') {
+      html = `<div class="infoicon">👤</div><p><b>？？？</b>（まだ後ろにいてタイプは見えない）</p><p>🧾 手間 ${c.rest}/${c.need}</p>`;
+    } else {
+      const u = G.cardsUntilSnap(c);
+      const dm = (o) => o ? [o.hp ? `💪-${o.hp}` : '', o.mental ? `💗-${o.mental}` : ''].filter(Boolean).join(' ') : '';
+      const snap = dm(c.mood && c.mood.snap ? c.mood.snap : def.snap);
+      const left = dm(c.mood ? c.mood.left : def.left);
+      html = `<div class="infoicon">${def.emoji}</div><p><b>${esc(def.name)}</b>（${esc(KIND_LABEL[def.kind] || def.kind)}）</p>
+        <p>🧾 手間 ${c.rest}/${c.need}${c.gossip > 0 ? `・💬世間話${c.gossip}` : ''}</p>
+        ${def.patience ? `<p>😤 我慢 ${Math.max(0, def.patience - (c.irr || 0))}/${def.patience}・あと${u}枚でキレる<br><small>（${total0(c) ? 'カード2枚ごと' : 'カード1枚ごと'}にイライラ+1）</small></p>` : ''}
+        ${snap ? `<p>💢 キレると ${snap}</p>` : ''}
+        ${left ? `<p>🚪 ターン終了で残すと ${left}</p>` : ''}
+        <div class="eff">${effectText(def, c)}</div>
+        ${def.say ? `<p class="hint">「${esc(def.say)}」</p>` : ''}`;
+    }
+  } else return;
+  let box = document.getElementById('lpinfo');
+  if (!box) { box = document.createElement('div'); box.id = 'lpinfo'; document.body.appendChild(box); box.addEventListener('click', () => { box.classList.remove('on'); }); }
+  box.innerHTML = `<div class="lpin">${html}<p class="hint">タップで閉じる</p></div>`;
+  box.classList.add('on');
+}
+// 見返せるログ
+function logModal() {
+  const lines = (G.fullLog || []).slice().reverse();
+  return `<div class="modal" onclick="if (event.target === this) { G.logOpen = false; render(); }"><div class="modal-in evbox logbox">
+    <h2>📜 このシフトのログ</h2>
+    <p class="hint">新しい順。💥💔 が体力・メンタルの減った記録</p>
+    <div class="loglist">${lines.length ? lines.map(t => `<div class="ll ${/💥|💔|体力で払った/.test(t) ? 'bad' : ''}">${esc(t)}</div>`).join('') : '<p class="hint">まだ何もない</p>'}</div>
+    <button class="btn" onclick="G.logOpen = false; render()">とじる</button>
+  </div></div>`;
+}
 function reorderModal() {
   const next = G.front(1)[0];
   return `<div class="modal"><div class="modal-in evbox">
@@ -2128,7 +2255,7 @@ function itemBar(usable, label) {
     const it = ITEMS[id];
     const hot = usable && itemHot(id);
     if (hot) setTimeout(() => Hint.show('pinch'), 300);
-    slots.push(`<button class="islot ${hot ? 'hot' : ''}" ${usable ? `onclick="G.useItem(${i})"` : 'disabled'} title="${esc(it.name)}：${esc(it.text)}">
+    slots.push(`<button class="islot ${hot ? 'hot' : ''}" data-lp="item:${id}" ${usable ? `onclick="G.useItem(${i})"` : 'disabled'} title="${esc(it.name)}：${esc(it.text)}">
       <span class="iicon">${it.icon}</span><span class="iname">${esc(it.name)}</span><span class="itext">${esc(it.text)}</span></button>`);
   }
   return `<div class="itembar">${slots.join('')}</div>`;
@@ -2301,7 +2428,7 @@ function renderScreen() {
           <button class="modebtn room" onclick="G.roomChar = G.roomChar || 'hinata'; G.screen='room'; render()"><b>🏠 部屋</b></button>
           <button class="modebtn store" onclick="G.screen='store'; render()"><b>🏪 お店</b></button>
           <div class="titlepair"><button class="modebtn bag" onclick="G.sellAllConfirm = false; G.screen='bag'; render()"><b>🎒 カバン</b><small>${Bag.total()}個</small></button>
-          <button class="modebtn gacha" onclick="G.gachaLast = null; G.screen='gacha'; render()"><b>🎰 ガチャ</b><small>1回 ${GACHA.price.toLocaleString()}円</small></button></div>
+          <button class="modebtn gacha" onclick="G.gachaLast = null; G.gachaMulti = null; G.screen='gacha'; render()"><b>🎰 ガチャ</b><small>1回 ${GACHA.price.toLocaleString()}円</small></button></div>
           <button class="modebtn daily" onclick="G.screen='daily'; render()"><b>📅 今日のお題</b><small>${Save.data.dailyDone === todayStr() ? '✅ 今日はクリア済み' : `クリアで +${DAILY.reward.toLocaleString()}円`}</small></button>
         </div>
         <div class="titlesub"><button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button><button class="btn ghost small howtobtn" onclick="G.saveModal = true; render()">💾 セーブコード</button><button class="btn ghost small howtobtn" onclick="G.screen='zukan'; render()">📖 図鑑</button><button class="btn ghost small howtobtn" onclick="G.screen='records'; render()">🏆 実績・成績</button><button class="btn ghost small howtobtn" onclick="FX.toggleMode()">🎬 演出：${FX.MODES[FX.mode()].label}</button></div>
@@ -2415,7 +2542,8 @@ function renderScreen() {
   if (s === 'gacha') {
     const coins = Save.data.coins || 0;
     const last = G.gachaLast;
-    const lastBox = last ? `<div class="gres gres-${last.r}">${RARITY_LABEL[last.r]}<span class="gicon">${ITEMS[last.id].icon}</span><b>${esc(ITEMS[last.id].name)}</b><small>${esc(ITEMS[last.id].text)}</small>${G.gachaOver ? '' : `<small class="hint">カバンに入れた（${RARITY_LABEL[last.r]} ${Bag.rarityCount(last.r)}/${GACHA.cap[last.r]}）</small>`}</div>` : '<div class="gres empty">🎰</div>';
+    const multi = G.gachaMulti;
+    const lastBox = multi ? `<div class="gmulti">${multi.map(x => `<div class="gm gres-${x.r}" data-lp="item:${x.id}">${RARITY_LABEL[x.r]}<span>${ITEMS[x.id].icon}</span><small>${esc(ITEMS[x.id].name)}</small></div>`).join('')}</div>${multi.stopped ? `<p class="hint">${esc(multi.stopped)}</p>` : ''}` : last ? `<div class="gres gres-${last.r}">${RARITY_LABEL[last.r]}<span class="gicon">${ITEMS[last.id].icon}</span><b>${esc(ITEMS[last.id].name)}</b><small>${esc(ITEMS[last.id].text)}</small>${G.gachaOver ? '' : `<small class="hint">カバンに入れた（${RARITY_LABEL[last.r]} ${Bag.rarityCount(last.r)}/${GACHA.cap[last.r]}）</small>`}</div>` : '<div class="gres empty">🎰</div>';
     const over = G.gachaOver ? (() => {
       const r = itemRarity(G.gachaOver);
       const own = GACHA.pool[r].filter(id => Bag.count(id));
@@ -2433,7 +2561,8 @@ function renderScreen() {
         <h2>🎰 アイテムガチャ</h2>
         ${lastBox}
         <p class="pity">SSR確定まで あと <b>${Gacha.left()}</b> 回</p>
-        <button class="btn big" ${coins < GACHA.price ? 'disabled' : ''} onclick="Gacha.roll()">1回引く（${GACHA.price.toLocaleString()}円）</button>
+        <div class="rowbtns"><button class="btn big" ${coins < GACHA.price ? 'disabled' : ''} onclick="Gacha.roll()">1回引く<br><small>${GACHA.price.toLocaleString()}円</small></button>
+        <button class="btn big gacha10" ${coins < GACHA.price * 10 ? 'disabled' : ''} onclick="Gacha.roll10()">10連<br><small>${(GACHA.price * 10).toLocaleString()}円</small></button></div>
         <div class="gpools">${pool}</div>
         <p class="hint">出たアイテムはカバンへ（R ${GACHA.cap.R}個・SR ${GACHA.cap.SR}個・SSR ${GACHA.cap.SSR}個まで）。${GACHA.pity}回引くとSSRが1個確定</p>
         <div class="rowbtns"><button class="btn" onclick="G.sellAllConfirm = false; G.screen='bag'; render()">🎒 カバンへ</button>
@@ -2556,15 +2685,16 @@ function renderScreen() {
     const coins = Save.data.coins || 0;
     const row = (icon, name, desc, price, owned, needLv, onclick) => {
       const locked = lv < needLv;
+      if (G.storeBuyable && (owned || locked || coins < price)) return '';
       const btn = owned ? '<span class="fstate">✅ 購入済み</span>'
         : locked ? `<span class="fstate lock">🔒 Lv${needLv}で解禁</span>`
         : `<button class="btn small buybtn" ${coins < price ? 'disabled' : ''} onclick="${onclick}">${price.toLocaleString()}円</button>`;
       return `<div class="fitem ${owned ? 'owned' : ''} ${locked ? 'locked' : ''}"><span class="ficon">${locked ? '❔' : icon}</span>
         <div><b>${locked ? '？？？' : esc(name)}</b><small>${locked ? 'バイトレベルを上げると買えるようになる' : esc(desc)}</small></div>${btn}</div>`;
     };
-    const furn = charsInOrder().map(([cid]) => [cid, FURNITURE[cid]]).filter(([, r]) => r).filter(([cid]) => !charLocked(CHARS[cid])).map(([cid, room]) => `
+    const furn = charsInOrder().map(([cid]) => [cid, FURNITURE[cid]]).filter(([, r]) => r).filter(([cid]) => !charLocked(CHARS[cid])).map(([cid, room]) => { const rows = Object.entries(room.items).map(([k, f]) => row(f.icon, f.name, f.desc, f.price, Save.data.furn.includes(k), FURN_LV[k] || 1, `buyFurn('${k}')`)).join(''); return rows ? `
       <h4>${charIcon(CHARS[cid], 'rticon')} ${esc(CHARS[cid].name)}の部屋</h4>
-      ${Object.entries(room.items).map(([k, f]) => row(f.icon, f.name, f.desc, f.price, Save.data.furn.includes(k), FURN_LV[k] || 1, `buyFurn('${k}')`)).join('')}`).join('');
+      ${rows}` : ''; }).join('');
     const charms = Object.entries(CHARM_ALT).filter(([cid]) => !charLocked(CHARS[cid])).map(([cid, list]) => list.map(c =>
       row(c.icon, `${c.name}（${CHARS[cid].name}）`, c.desc, c.price, Save.data.charms.includes(c.id), c.lv, `buyCharm('${c.id}')`)).join('')).join('');
     const brings = Object.keys(BRING_PRICE).map(id => row(BRING[id].icon, BRING[id].name, BRING[id].desc, BRING_PRICE[id], bringUnlocked().includes(id), BRING_LV[id] || 1, `buyBring('${id}')`)).join('');
@@ -2573,15 +2703,14 @@ function renderScreen() {
         <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${coins.toLocaleString()}円</span><span class="tlv">⭐ バイトLv${lv}</span></div>
         <h2>🏪 お店</h2>
         <p class="hint">シフトの給料で買える。バイトレベルが上がると品ぞろえが増えるよ</p>
-        <h3>🧺 みんなの小物（安い・全員に効く）</h3>
-        <div class="flist">${Object.entries(SHARED_FURN).map(([k, f]) => row(f.icon, f.name, f.desc, f.price, Save.data.furn.includes(k), f.lv || 1, `buyFurn('${k}')`)).join('')}</div>
-        <h3>🛋️ 家具（部屋に置くとずっと強くなる）</h3>
-        <div class="flist">${furn}</div>
-        <h3>🎒 店員アイテム（部屋で付け替え）</h3>
-        <div class="flist">${charms}</div>
-        <h3>🎁 持ち込みアイテムの解禁</h3>
-        <p class="hint">解禁すると、シフト開始時のランダム持ち込みに出るようになる</p>
-        <div class="flist">${brings}</div>
+        <div class="chips storefilter"><button class="chip ${G.storeBuyable ? '' : 'on'}" onclick="G.storeBuyable = false; render()">ぜんぶ表示</button><button class="chip ${G.storeBuyable ? 'on' : ''}" onclick="G.storeBuyable = true; render()">💴 いま買える物だけ</button></div>
+        ${(() => {
+          const shared = Object.entries(SHARED_FURN).map(([k, f]) => row(f.icon, f.name, f.desc, f.price, Save.data.furn.includes(k), f.lv || 1, `buyFurn('${k}')`)).join('');
+          const sec = (title, body, note = '') => body ? `<h3>${title}</h3>${note}<div class="flist">${body}</div>` : '';
+          const all = sec('🧺 みんなの小物（安い・全員に効く）', shared) + sec('🛋️ 家具（部屋に置くとずっと強くなる）', furn) + sec('🎒 店員アイテム（買うとそのキャラに装備）', charms)
+            + sec('🎁 持ち込みアイテムの解禁', brings, '<p class="hint">解禁すると、シフト開始時のランダム持ち込みに出るようになる</p>');
+          return all || '<p class="hint">いまの所持金で買える物はないよ。シフトでかせごう！</p>';
+        })()}
         <div class="rowbtns"><button class="btn" onclick="G.roomChar = G.roomChar || 'hinata'; G.screen='room'; render()">🏠 部屋へ</button>
         <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
       </div>`;
@@ -2685,7 +2814,7 @@ function renderScreen() {
         body = `<div class="cemo">${def.emoji}</div><div class="cinfo"><div class="cn">${esc(def.name)}</div>
           ${bar(c.rest, c.need, 'need')}${irrGauge(c)}${c.gossip > 0 ? `<div class="gossip">💬 世間話${c.gossip}<small>（カード1枚ごとに手間-${c.gossip}）</small></div>` : ''}<div class="eff">${effectText(def, c)}</div></div>`;
       }
-      return `<div class="cust ${cls} ${c.done ? 'done' : ''} ${isFront ? 'front' : 'small'}" id="cust-${c.key}" style="--i:${c.key}">${isFront ? '<div class="nexttag">先頭</div>' : ''}${body}</div>`;
+      return `<div class="cust ${cls} ${c.done ? 'done' : ''} ${isFront ? 'front' : 'small'}" id="cust-${c.key}" style="--i:${c.key}" ${c.done ? '' : `data-lp="cust:${c.key}:${hidden ? 1 : 0}" onclick="showInfo('cust:${c.key}:${hidden ? 1 : 0}')"`}>${isFront ? '<div class="nexttag">先頭</div>' : ''}${body}</div>`;
     };
     const parts = [];
     const folded = new Set();
@@ -2719,7 +2848,8 @@ function renderScreen() {
     root.innerHTML = `${topbar()}<div class="screen turn">
       ${shiftTrack()}
       <div class="queue">${queue}</div>
-      <div class="log ${G.log.length ? '' : 'blank'}">${G.log.slice(0, 2).map(esc).join('<br>')}</div>
+      <div class="log ${G.log.length ? '' : 'blank'}" onclick="G.logOpen = true; render()" title="タップでログを見返す">${G.log.slice(0, 2).map(esc).join('<br>')}<span class="logmore">📜</span></div>
+      ${G.logOpen ? logModal() : ''}
       <div class="player" id="player">
         ${charIcon(ch, 'pemoji')}
         <div class="pbars">
@@ -2739,6 +2869,8 @@ function renderScreen() {
           ${G.turnBonus ? `<div class="pw">このターン接客+${G.turnBonus}</div>` : ''}
           ${G.turnMult() > 1 ? `<div class="pw nori">✨このターン接客×${G.turnMult()}</div>` : ''}
           ${p.powers.calmTurn === G.turnIdx + 1 ? '<div class="pw">🪧イライラ止め</div>' : ''}
+          ${p.powers.gunte ? `<div class="pw">${G.playedThisTurn === 0 ? '🧤次の1枚コスト-1' : '🧤軍手（次のステージ）'}</div>` : ''}
+          ${p.powers.yusen ? `<div class="pw">📻あと${4 - (G.playedThisTurn % 4)}枚でイライラ-1</div>` : ''}
           ${p.powers.angel ? '<div class="pw">🪽天使の羽</div>' : ''}
           ${G.challenge ? `<div class="pw nori">${G.challenge.label || '👔店長チェック中'}</div>` : ''}
           ${G.turnCostUp ? `<div class="pw stallpw">🧾このターンコスト+${G.turnCostUp}</div>` : ''}
@@ -2838,7 +2970,7 @@ function renderScreen() {
       ${lvUp}
       ${charLvBox(r)}
       <button class="btn big" onclick="G.afterResult()">${nextLabel}</button>
-      ${r.weekOver && days === 1 ? (G.daily ? `<button class="btn" onclick="G.startDaily()">もう一度お題</button>` : `<button class="btn" onclick="G.chooseMode('single')">もう一度</button>`) : ''}
+      ${r.weekOver && days === 1 ? (G.daily ? `<button class="btn" onclick="G.startDaily()">もう一度お題</button>` : `<div class="rowbtns"><button class="btn" onclick="G.againSame()">🔁 ${esc(CHARS[G.charId].name)}でもう一回出勤</button><button class="btn ghost" onclick="G.chooseMode('single')">店員を選んで出勤</button></div>`) : ''}
     </div>`;
     return;
   }

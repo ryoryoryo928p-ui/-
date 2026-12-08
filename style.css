@@ -618,3 +618,27 @@ body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.n
 .backfix:active { transform: translateY(1px); }
 .dupback { display: none !important; }
 body.hasback .screen { padding-top: 46px; }
+
+/* 長押しの説明 */
+[data-lp] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#lpinfo { display: none; position: fixed; inset: 0; background: #0007; z-index: 100; align-items: center; justify-content: center; }
+#lpinfo.on { display: flex; }
+#lpinfo .lpin { background: var(--bg, #fffaf0); border-radius: 16px; padding: 14px; margin: 16px; max-width: 360px; max-height: 80vh; overflow: auto; text-align: center; }
+#lpinfo .lpin p { margin: 6px 0; }
+#lpinfo .infoicon { font-size: 48px; }
+#lpinfo .card { cursor: default; margin: 0 auto; }
+/* ログ */
+.log { position: relative; cursor: pointer; }
+.logmore { position: absolute; right: 4px; bottom: 2px; font-size: .9em; opacity: .7; }
+.logbox { text-align: left; max-width: 460px; }
+.loglist { max-height: 55vh; overflow-y: auto; font-size: .85em; border: 1px solid #eadcc0; border-radius: 8px; padding: 6px; background: #fff; }
+.loglist .ll { padding: 2px 0; border-bottom: 1px dashed #f0e6d0; }
+.loglist .ll.bad { color: #b91c1c; }
+/* ガチャ10連 */
+.gmulti { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; max-width: 360px; margin: 8px auto; }
+.gm { background: #fff; border: 2px solid #cbd5e1; border-radius: 8px; padding: 3px; display: flex; flex-direction: column; align-items: center; font-size: .7em; }
+.gm span { font-size: 24px; }
+.gm.gres-SR { border-color: #8b5cf6; background: #f5f0ff; }
+.gm.gres-SSR { border-color: #f59e0b; background: linear-gradient(135deg, #fff7d6, #ffe4f1); }
+.btn.gacha10 { background: #a855f7; }
+.storefilter { justify-content: center; margin: 6px 0; }
