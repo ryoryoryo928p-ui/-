@@ -543,7 +543,7 @@ const G = {
     const bossN = fb.ids.length;
     this.queue = ids.map((id, i) => {
       // 最後のボスの手間は難易度で決まる（軍団は人数で割る）
-      const need = t.boss && fb.ids.includes(id) ? Math.round(df.bossNeed * (DAY_NEED_SCALE[this.day] || 1) * (this.isFriday() ? WEEK_HARD.fridayBoss : 1) / bossN) : Math.round(CUSTOMERS[id].need * scale);
+      const need = t.boss && fb.ids.includes(id) ? Math.round(df.bossNeed * (DAY_NEED_SCALE[this.day] || 1) * (this.isFriday() ? WEEK_HARD.fridayBoss : 1) / bossN) : Math.max(df.minNeed || 1, Math.round(CUSTOMERS[id].need * scale));   // Hard以上は軽い客も最低手間を底上げ
       return { key: i, id, need, rest: need, done: false, pat: this.patFor(id) };
     });
     // 集団は並び順に3人ずつ同じグループ
@@ -790,7 +790,7 @@ const G = {
     this.addLog('店長「ここは私が対応するよ」');
   },
   addCustomer(id) {
-    const need = Math.round(CUSTOMERS[id].need * (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * this.diff().need);
+    const need = Math.max(this.diff().minNeed || 1, Math.round(CUSTOMERS[id].need * (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * this.diff().need));
     const key = this.queue.length;
     this.queue.push({ key, id, need, rest: need, done: false, pat: this.patFor(id) });
     this.stats.came++;

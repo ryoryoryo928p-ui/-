@@ -1320,11 +1320,11 @@ const TUTORIAL = {
 const DIFFS = [
   { id: 'easy',      name: 'Easy',       lv: 1,  need: 1.0, total: [35, 35], claim: 0.7,  midClaim: {},                       pat: [4, 5], claimPat: 0, snap: [1, 3], bossNeed: 30, mid: [],     stray: false, pay: 1.0, bossLv: 1 },
   { id: 'normal',    name: 'Normal',     lv: 5,  need: 1.1, total: [36, 37], claim: 0.78, midClaim: { 6: 1 },                 pat: [4, 4], claimPat: 0, snap: [1, 3], bossNeed: 32, mid: [],     stray: false, pay: 1.15, bossLv: 1 },
-  { id: 'hard',      name: 'Hard',       lv: 10, need: 1.3, total: [38, 38], claim: 0.85, midClaim: { 5: 1, 6: 1 },           pat: [4, 4], claimPat: 0, snap: [1, 3], bossNeed: 35, mid: [],     stray: false, pay: 1.3, bossLv: 10 },
-  { id: 'veryhard',  name: 'Very Hard',  lv: 20, need: 1.55, total: [42, 42], claim: 1.0,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 4], claimPat: 0, snap: [1, 4], bossNeed: 40, mid: [4],    stray: true,  pay: 1.6, bossLv: 20 },
-  { id: 'superhard', name: 'Super Hard', lv: 30, need: 1.8, total: [46, 46], claim: 1.3,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 3], claimPat: 1, snap: [2, 4], bossNeed: 45, mid: [4],    stray: true,  pay: 2.0, bossLv: 30 },
-  { id: 'dangerous', name: 'Dangerous',  lv: 40, need: 2.05, total: [50, 50], claim: 1.6,  midClaim: { 4: 1, 5: 2, 6: 2 },     pat: [2, 3], claimPat: 1, snap: [2, 5], bossNeed: 50, mid: [4],    stray: true,  pay: 2.5, bossLv: 40 },
-  { id: 'death',     name: 'Death',      lv: 50, need: 2.3, total: [65, 70], claim: 2.0,  midClaim: { 4: 1, 5: 2, 7: 2, 8: 2 }, pat: [2, 2], claimPat: 1, snap: [3, 5], bossNeed: 60, mid: [4, 7], stray: true,  pay: 3.5, bossLv: 50, phase2: true, death: true },
+  { id: 'hard',      name: 'Hard',       lv: 10, need: 1.3, minNeed: 3, total: [38, 38], claim: 0.85, midClaim: { 5: 1, 6: 1 },           pat: [4, 4], claimPat: 0, snap: [1, 3], bossNeed: 35, mid: [],     stray: false, pay: 1.3, bossLv: 10 },
+  { id: 'veryhard',  name: 'Very Hard',  lv: 20, need: 1.55, minNeed: 4, total: [42, 42], claim: 1.0,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 4], claimPat: 0, snap: [1, 4], bossNeed: 40, mid: [4],    stray: true,  pay: 1.6, bossLv: 20 },
+  { id: 'superhard', name: 'Super Hard', lv: 30, need: 1.8, minNeed: 4, total: [46, 46], claim: 1.3,  midClaim: { 4: 1, 5: 1, 6: 2 },     pat: [3, 3], claimPat: 1, snap: [2, 4], bossNeed: 45, mid: [4],    stray: true,  pay: 2.0, bossLv: 30 },
+  { id: 'dangerous', name: 'Dangerous',  lv: 40, need: 2.05, minNeed: 4, total: [50, 50], claim: 1.6,  midClaim: { 4: 1, 5: 2, 6: 2 },     pat: [2, 3], claimPat: 1, snap: [2, 5], bossNeed: 50, mid: [4],    stray: true,  pay: 2.5, bossLv: 40 },
+  { id: 'death',     name: 'Death',      lv: 50, need: 2.3, minNeed: 4, total: [65, 70], claim: 2.0,  midClaim: { 4: 1, 5: 2, 7: 2, 8: 2 }, pat: [2, 2], claimPat: 1, snap: [3, 5], bossNeed: 60, mid: [4, 7], stray: true,  pay: 3.5, bossLv: 50, phase2: true, death: true },
 ];
 const diffById = (id) => DIFFS.find(d => d.id === id) || DIFFS[0];
 
