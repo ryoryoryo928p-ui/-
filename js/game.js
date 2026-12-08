@@ -2454,9 +2454,12 @@ function showInfo(key) {
     const dest = d.type === 'power' ? 'power' : d.type === 'skill' ? null : (d.dest || 'discard');
     const owner = d.char ? `${CHARS[d.char].name}専用` : d.type === 'skill' ? (d.awake ? '覚醒した必殺' : '必殺（1ステージに1回・いつでも使える）') : '共通カード';
     const note = G.screen === 'turn' && G.player ? serveNote(d) : '';
-    html = `<div class="choices">${cardHTML(id)}</div>
+    // 出勤中は家具・軍手などを反映した実際のコストを出す（必殺は家具のコスト-1など）
+    const live = G.player && ['turn', 'reward', 'rest', 'shop'].includes(G.screen);
+    const cost = live ? (d.type === 'skill' ? (id === skillIdOf(G.charId) ? G.skillCost() : d.cost) : G.cardCost(d)) : d.cost;
+    html = `<div class="choices">${cardHTML(id, '', '', 0, cost)}</div>
       <p><b>${esc(d.name)}</b>（${esc(owner)}${d.rarity === 'rare' ? '・レア' : ''}）</p>
-      <p>💗 コスト${d.cost}（メンタルが足りない分は体力で払える）・${esc(TYPE_NAME[d.type] || '')}</p>
+      <p>💗 コスト${cost}${cost !== d.cost ? `（もとは${d.cost}）` : ''}（メンタルが足りない分は体力で払える）・${esc(TYPE_NAME[d.type] || '')}</p>
       ${dest ? `<p>${DEST_HELP[dest]}</p>` : ''}
       ${note ? `<p>いまのボーナス込み：${note.replace(/<[^>]+>/g, '')}${(() => { const ps = G.bonusParts(d); return ps.length ? `（${ps.map(x => `${x.label}${x.n > 0 ? '+' : ''}${x.n}`).join('・')}）` : ''; })()}</p>` : ''}`;
   } else if (kind === 'item') {
