@@ -386,6 +386,9 @@ const G = {
     // カバンからアイテムを1個持っていける（使ったら在庫-1、使わなければカバンに戻る）
     this.bagItem = null; this.bagUsed = false;
     this.bagChoice = Bag.total() > 0 && !(dr && dr.noBring);
+    // キャラ詳細で先に選んであれば、そのまま持っていく（在庫がなければ出勤してから選ぶ）
+    if (this.bagChoice && this.bagPre === 'none') this.bagChoice = false;
+    else if (this.bagChoice && this.bagPre && this.bagPre !== 'ask' && this.applyBag(this.bagPre)) this.bagChoice = false;
     this.drawPile = shuffle(this.deck.map(x => ({ ...x })));
     this.hand = []; this.discard = []; this.exhausted = [];
     this.stats = { served: 0, came: 0, claimers: 0, boss: false, bonus: 0, hpLost: 0, byCust: {}, claimServed: 0 };
@@ -748,9 +751,14 @@ const G = {
   // カバンから持っていくアイテムを選ぶ（null で持っていかない）
   pickBag(id) {
     if (!this.bagChoice) return;
-    if (id) {
-      if (!Bag.count(id)) return;
-      if (this.items.length >= itemSlots(curLevel())) { toast('持ち物がいっぱい…'); return; }
+    if (id && !this.applyBag(id, true)) return;
+    this.bagChoice = false;
+    render();
+  },
+  applyBag(id, loud = false) {
+    {
+      if (!Bag.count(id)) return false;
+      if (this.items.length >= itemSlots(curLevel())) { if (loud) toast('持ち物がいっぱい…'); return false; }
       this.items.push(id);
       this.bagItem = id;
       this.bagUsed = false;
@@ -762,8 +770,7 @@ const G = {
       this.bring = null;
       this.bringChoice = null;
     }
-    this.bagChoice = false;
-    render();
+    return true;
   },
   // 使わなかったカバンのアイテムを戻す（シフト終了時）
   returnBagItem() {
@@ -2588,16 +2595,25 @@ function renderScreen() {
             const why = (lv, fu, it) => [lv ? `キャラLv${sg(lv)}` : '', fu ? `家具${sg(fu)}` : '', it ? `${cm.name}${sg(it)}` : ''].filter(Boolean).join('・');
             return `💪 体力 ${c.hp}${hpB ? `→<b>${c.hp + hpB}</b><small>（${why(cbn.hp, ff.maxHp, cs.hp)}）</small>` : ''} ・ 💗 メンタル ${c.mental}${mB ? `→<b>${c.mental + mB}</b><small>（${why(cbn.mental, ff.maxMental, cs.mental)}）</small>` : ''}`;
           })()}<br><small class="hint">持ち込みアイテムで増えることもあるよ（🧴ハンドクリームならメンタル+${BRING_CREAM_MENTAL}）</small></div></div></div>
+        ${(() => {
+          // その場で付け替え・カバンから持っていくものを選ぶ
+          const own = (CHARM_ALT[did] || []).filter(x => Save.data.charms.includes(x.id));
+          const charmRow = own.length ? `<div class="quickrow"><span class="qlabel">🎒 店員アイテム</span><div class="chips">${[c.charm, ...own].map(x => `<button class="chip ${x.id === cm.id ? 'on' : ''}" onclick="equipCharm('${did}', '${x.id}')">${x.icon}${esc(x.name)}</button>`).join('')}</div></div>` : '';
+          const warn = unequippedCharms(did).length ? '<p class="warnline">⚠️ 買った店員アイテムを付けてないよ！下からタップで装備できる</p>' : '';
+          const bagIds = RARITIES.flatMap(r => GACHA.pool[r].filter(id => Bag.count(id)));
+          const pre = G.bagPre && G.bagPre !== 'none' && !Bag.count(G.bagPre) ? 'ask' : (G.bagPre || 'ask');
+          if (bagIds.includes(pre)) bagIds.sort((x, y) => (y === pre) - (x === pre));   // 選んでいるものを先頭に
+          const bagRow = bagIds.length ? `<div class="quickrow"><span class="qlabel">🎁 カバンから持っていく</span><div class="chips">
+            <button class="chip ${pre === 'ask' ? 'on' : ''}" onclick="G.bagPre='ask'; render()">出勤してから選ぶ</button>
+            <button class="chip ${pre === 'none' ? 'on' : ''}" onclick="G.bagPre='none'; render()">持っていかない</button>
+            ${bagIds.map(id => `<button class="chip ${pre === id ? 'on' : ''}" onclick="G.bagPre='${id}'; render()">${RARITY_LABEL[itemRarity(id)]}${ITEMS[id].icon}${esc(ITEMS[id].name)}×${Bag.count(id)}</button>`).join('')}</div>
+            ${pre !== 'ask' && pre !== 'none' ? `<small class="qnote">${ITEMS[pre].icon}<b>${esc(ITEMS[pre].name)}</b>：${esc(ITEMS[pre].text)}（ランダム持ち込みはなし）</small>` : ''}</div>` : '';
+          return warn + charmRow + bagRow;
+        })()}
         <p class="passive charlvline">🏅 キャラLv${clv}/10${cbText ? `（${cbText}）` : ''}<br><small>💬「${esc(CHAR_LINES[did][clv - 1])}」</small></p>
         <p>${esc(c.desc)}</p>
         ${c.passive ? `<p class="passive">⭐ ${esc(c.passive)}</p>` : ''}
         ${cm ? `<p class="passive charmline">${cm.icon} 店員アイテム「${esc(cm.name)}」：${esc(cm.desc)}</p>` : ''}
-        ${(() => {
-          const own = (CHARM_ALT[did] || []).filter(x => Save.data.charms.includes(x.id));
-          if (!own.length) return '';
-          const opts = [c.charm, ...own].map(x => `<button class="charmpick ${x.id === cm.id ? 'on' : ''}" onclick="equipCharm('${did}', '${x.id}')"><span class="ficon">${x.icon}</span><div><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></div>${x.id === cm.id ? '<span class="fstate">装備中</span>' : ''}</button>`).join('');
-          return `${unequippedCharms(did).length ? '<p class="warnline">⚠️ 買った店員アイテムを付けてないよ！タップで装備できる</p>' : '<p class="hint">店員アイテム（タップで付け替え）</p>'}<div class="flist">${opts}</div>`;
-        })()}
         <div class="choices left">${cardHTML(skillIdOf(did), '', 'mini')}${sig}</div>
         ${clv < 10 && SKILL_AWAKE[did] ? `<p class="hint">🌟 キャラLv10で必殺が覚醒 →「${esc(SKILL_CARDS[SKILL_AWAKE[did]].name)}」</p>` : ''}
         <div class="rowbtns"><button class="btn big" onclick="G.charDetail = null; G.chooseChar('${did}')">この店員で出勤！</button>
