@@ -1347,6 +1347,8 @@ const EVENTS = {
 const CAUTION = {
   hp: 1, mental: 3,
   success: 0.7,           // 成功する確率。失敗するとその人がすぐキレる
+  // 成功すると並んでいる全員のイライラ-1。さらに thanks の確率で次の人がお礼（メンタル+thanksMental）
+  thanks: 0.35, thanksMental: 3,
   // キャラごとの違い
   chars: {
     oomoto:  { costRate: 0.5 },                  // ベテランなのでコスト半分

@@ -680,6 +680,19 @@ const G = {
       this.stats.ratePenalty = (this.stats.ratePenalty || 0) + info.penalty;
       this.addLog(`${def.name}に注意した。しぶしぶ帰っていった`);
       Sound.play('guard');
+      // ほかのお客さんもスッキリ：全員のイライラ-1、たまに次の人がお礼（メンタル+3）
+      const rest = this.waiting();
+      rest.forEach(x => { x.irr = Math.max(0, (x.irr || 0) - 1); });
+      if (rest.length) {
+        floatText('player', 'よく言った！', 'heal');
+        this.addLog('👏 並んでいる人たち「よく言った！」 全員のイライラ-1');
+        if (Math.random() < CAUTION.thanks) {
+          const nx = rest[0];
+          FX.bubble(`cust-${nx.key}`, 'ありがとね', 'happy');
+          this.addLog(`${CUSTOMERS[nx.id].emoji}「ありがとね、すっきりしたわ」 メンタル+${CAUTION.thanksMental}`);
+          this.gainMental(CAUTION.thanksMental);
+        }
+      }
     } else {
       this.addLog(`${def.name}に注意したら逆ギレされた！`);
       c.irr = (def.patience || 1) - 1;
@@ -2111,6 +2124,7 @@ function renderScreen() {
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
              😌 列が長くて「+N人」にまとめられている人は、見えていない間は<b>イライラしない</b>（ボスはいつも見えていて、イライラもたまる）<br>
+             🗣️ <b>注意する</b>：先頭の非常識なお客さんを帰らせる（1ターン1回）。成功すると並んでいる全員のイライラ-1、たまに次の人がお礼でメンタル+3<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる<br>
              ✋ <b>ふせぐ</b>：お客さんの文句（キレた時・ターン終了で残った時）を1回まるごとなかったことにする。そのカードでキレても防げる。次のターンには消える<br>
              🎬 演出が長いときはタップで飛ばせる。タイトルの「🎬 演出」で短め・なしにもできる<br>
