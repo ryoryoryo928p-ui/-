@@ -1117,10 +1117,12 @@ const G = {
     // 岩田舎：専用カードを使うと次の選択肢+1
     const ch = CHARS[this.charId];
     if (card && ch.ownCardDraw && d.char === this.charId) this.moreOptions(ch.ownCardDraw);
-    // 海枝：推しのキーホルダー（3枚ごとにメンタル+1）
+    // 海枝：推しのキーホルダー（3枚ごとにメンタル+2・まろ決定）
     if (this.charm() === 'oshi' && this.playedThisTurn % 3 === 0 && p.mental < p.maxMental) {
-      p.mental = Math.min(p.maxMental, p.mental + 1);
-      floatText('player', '+1💗 推し！', 'heal');
+      const m = Math.min(2, p.maxMental - p.mental);
+      p.mental += m;
+      floatText('player', `+${m}💗 推し！`, 'heal');
+      this.histLog(`　🔑 推しのキーホルダー：3枚使った！ メンタル+${m} → 💗${p.mental}/${p.maxMental}`);
     }
     this.gossipTick();
     // 有線放送：カード4枚ごとに全員のイライラ-1
@@ -2574,7 +2576,7 @@ function renderScreen() {
         ${levelBox()}
         <h3>🎚️ 難易度</h3>
         <div class="diffs">${DIFFS.map(d => { const lock = curLevel() < d.lv; return `<button class="diff ${selDiff().id === d.id ? 'on' : ''} ${lock ? 'locked' : ''}" ${lock ? 'disabled' : `onclick="Save.data.diff='${d.id}'; Save.store(); render()"`}><b>${lock ? '🔒 ' : ''}${d.name}</b><small>${lock ? `バイトLv${d.lv}で解放` : `給料・経験値×${d.pay}`}</small></button>`; }).join('')}</div>
-        <p class="hint">${(() => { const d = selDiff(); return `${d.name}：手間×${d.need}・${d.total[0] === d.total[1] ? d.total[0] : `${d.total[0]}〜${d.total[1]}`}人・最後のボスの手間${d.bossNeed}${d.mid.length ? `・下見ボス${d.mid.length}回` : ''}${d.death ? '・10ステージ（休憩2回）・ボスは二段階' : ''}`; })()}</p>
+        <p class="hint">${(() => { const d = selDiff(); return `${d.name}：手間×${d.need}・${d.total[0] === d.total[1] ? d.total[0] : `${d.total[0]}〜${d.total[1]}`}人・最後のボスの手間${d.bossNeed}${d.mid.length ? `・下見ボス${d.mid.length}回` : ''}${d.death ? '・10ステージ（休憩は4・7ステージ目）・ボスは二段階' : ''}`; })()}</p>
         <div class="modes">${Object.entries(MODES).map(([k, m]) => `
           <button class="modebtn" onclick="G.chooseMode('${k}')"><b>${m.name}</b><small>${m.desc}</small></button>`).join('')}
         </div>
@@ -2743,7 +2745,7 @@ function renderScreen() {
         <h2>❓ あそびかた</h2>
         <div class="rules">
           <p>レジに次々並ぶお客さんを、カードで<b>接客</b>してお会計しよう！</p>
-          <p>📖 <b>ことば</b>：<b>シフト</b>＝出勤1回ぶん全体。<b>ステージ</b>＝お客さんの列1回ぶん（1シフトは8ステージ、Deathは10ステージ）。<b>ターン</b>＝お客さん1人ぶん（その人をさばき終わるまで）</p>
+          <p>📖 <b>ことば</b>：<b>シフト</b>＝出勤1回ぶん全体。<b>ステージ</b>＝お客さんの列1回ぶん（1シフトは8ステージ、Deathは10ステージで休憩は4・7ステージ目）。<b>ターン</b>＝お客さん1人ぶん（その人をさばき終わるまで）</p>
           <p>🎚️ <b>難易度</b>：出勤するときに選ぶ。バイトレベルで上の難易度が解放される（Normal／Hard Lv10／Very Hard Lv20／Super Hard Lv30／Dangerous Lv40／Death Lv50）。ルールは同じで、手間・人数・クレーマー・ボスが強くなるかわりに給料と経験値が増える。Deathをクリアすると🌈LRアイテムを3つから1つもらえる</p>
           <p>🃏 毎回<b>3枚の選択肢</b>から1枚選んで使う。使うと次の3枚が出てくる<br>
              💗 カード<b>左上のピンクの数字</b>は、使うのに必要な<b>メンタル</b>（ステージ終了時に回復）。<b>メンタルが足りない分は体力💪で払える</b>（カードに「💪-1」と出る。体力が0になる使い方はできない）<br>

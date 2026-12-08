@@ -133,7 +133,22 @@ const Dev = {
   delQ(i) { this.queue.splice(i, 1); this.draw(); },
   setProb(k, v) { this.prob[k] = v; this.draw(); },
   setBring(v) { this.bring = v || null; this.draw(); },
-  setCharm(ch, v) { if (v) this.charm[ch] = v; else delete this.charm[ch]; this.draw(); render(); },
+  // 出勤中のキャラなら、体力・メンタルの上限の差もその場で反映する
+  setCharm(ch, v) {
+    const live = G.player && G.charId === ch && ['turn', 'reward', 'rest', 'shop'].includes(G.screen);
+    const before = live ? charmStat(ch) : null;
+    if (v) this.charm[ch] = v; else delete this.charm[ch];
+    if (live) {
+      const after = charmStat(ch), p = G.player;
+      const dh = after.hp - before.hp, dm = after.mental - before.mental;
+      p.maxHp = Math.max(1, p.maxHp + dh); p.hp = Math.max(1, Math.min(p.maxHp, p.hp + dh));
+      p.maxMental = Math.max(1, p.maxMental + dm); p.mental = Math.max(0, Math.min(p.maxMental, p.mental + dm));
+      const cm = charmDef(ch);
+      G.addLog(`🛠 固有アイテムを ${cm.icon}${cm.name} に変更（いまのシフトから反映）`);
+      toast(`🛠 ${cm.icon}${cm.name} をいまのシフトに反映`);
+    }
+    this.draw(); render();
+  },
 
   // ---------- 画面 ----------
   root() {
@@ -147,7 +162,8 @@ const Dev = {
     const keepScroll = el.querySelector('.devpanel') ? el.querySelector('.devpanel').scrollTop : 0;
     const opt = (list, sel) => list.map(([v, t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
     const chars = Object.entries(CHARS).map(([k, c]) => [k, c.name]);
-    const dch = this.devChar && CHARS[this.devChar] ? this.devChar : 'hinata';
+    // 出勤中はそのキャラを最初から選んでおく
+    const dch = this.devChar && CHARS[this.devChar] ? this.devChar : (G.charId && G.player && CHARS[G.charId] ? G.charId : 'hinata');
     const charmList = [['', 'ふつう（装備中）'], ...[CHARS[dch].charm, ...(CHARM_ALT[dch] || [])].map(c => [c.id, `${c.icon}${c.name}`])];
     const custList = Object.entries(CUSTOMERS).map(([k, c]) => [k, `${c.emoji}${c.name}（${c.kind}）`]);
     const itemList = Object.keys(ITEMS).map(k => [k, `${ITEMS[k].icon}${ITEMS[k].name}`]);
@@ -158,6 +174,7 @@ const Dev = {
       <div class="devrow"><label>所持金</label><input type="number" min="0" step="1000" value="${Save.data.coins || 0}" onchange="Dev.setCoins(this.value)"></div>
       <div class="devrow"><label>キャラLv</label><select onchange="Dev.devChar = this.value; Dev.draw()">${opt(chars, dch)}</select><input type="number" min="1" max="${CHAR_LV_XP.length}" value="${charLv(dch)}" onchange="Dev.setCharLv('${dch}', this.value)"></div>
       <div class="devrow"><label>固有アイテム</label><select onchange="Dev.setCharm('${dch}', this.value)">${opt(charmList, this.charm[dch] || '')}</select></div>
+      <p class="devnote">${G.player && G.charId === dch && ['turn', 'reward', 'rest', 'shop'].includes(G.screen) ? '出勤中のキャラ：変えるといまのシフトにすぐ反映（シフト開始時だけの効果＝単語帳・指サックは次のシフトから）' : '出勤中のキャラではないので、次にこのキャラで出勤したときから反映'}</p>
       <div class="devrow"><label>カバン</label><select onchange="Dev.devItem = this.value; Dev.draw()">${opt(itemList, dItem)}</select><input type="number" min="0" value="${Bag.count(dItem)}" onchange="Dev.setBag('${dItem}', this.value)"></div>
       <p class="devnote">出勤時のカバン選択は在庫に関係なく全部えらべる（∞）</p>
       <div class="devrow"><label>持ち込み</label><select onchange="Dev.setBring(this.value)">${opt([['', 'ふつう（ランダム）'], ['none', 'なし'], ...Object.entries(BRING).map(([k, b]) => [k, `${b.icon}${b.name}`])], this.bring || '')}</select></div>
