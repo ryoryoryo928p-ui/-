@@ -1057,7 +1057,11 @@ const G = {
     FX.cutin(ch.icon ? `<img src="${ch.icon}" alt="">` : ch.emoji, d.name);
     FX.hold(650).then(() => {
       this.busy = false;
+      // うっかりダブルスキャン：必殺にも乗る
+      const twice = this.doubleNext > 0;
+      if (twice) this.doubleNext--;
       this.resolveCard(d);
+      if (twice) { this.addLog('ピピッ…ピッ！ 必殺がもう1回！'); this.resolveCard(d); }
       Hint.show('skill');
       // 選択肢がなくなっていたら次の選択肢を出す（無言の高速レジなど）
       if (this.hand.length === 0 && !this.busy) { this.dealOffer(); render(); }
