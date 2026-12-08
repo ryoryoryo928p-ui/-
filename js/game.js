@@ -903,7 +903,7 @@ const G = {
   cautionTarget() {
     { const dr = this.dailyRule(); if (dr && dr.noCaution) return null; }
     const c = this.front(1)[0];
-    return c && CUSTOMERS[c.id].kind === 'claim' ? c : null;
+    return c && (CUSTOMERS[c.id].kind === 'claim' || (CUSTOMERS[c.id].phone && !c.phoneOff)) ? c : null;   // スマホに夢中な客にも注意できる
   },
   caution() {
     if (this.busy || this.cautionUsed) return;
@@ -919,7 +919,13 @@ const G = {
     if (info.hp) this.takeHit({ hp: info.hp });
     this.loseMental(info.mental);
     FX.bubble('player', 'お客様、困ります！', 'angry');
-    if (this.tutorial || devFix('caution', Math.random() < info.success)) {   // 研修では必ず成功
+    if ((this.tutorial || devFix('caution', Math.random() < info.success)) && def.phone) {
+      // スマホに夢中な客：帰らずにスマホをしまう（接客が半分にならなくなる）
+      c.phoneOff = true;
+      FX.bubble(`cust-${c.key}`, def.phoneOffSay, 'happy');
+      this.addLog(`${def.name}に注意した。${def.phoneOffSay}（接客が全部届くように）`);
+      Sound.play('guard');
+    } else if (this.tutorial || devFix('caution', Math.random() < info.success)) {   // 研修では必ず成功
       c.done = true; c.left = true; c.cautioned = true; c.justLeft = true;
       this.stats.came--;
       this.stats.cautioned = (this.stats.cautioned || 0) + 1;
@@ -1076,7 +1082,7 @@ const G = {
       add('次の接客', p.nextBonus || 0);
       if (this.bring === 'densetsu') add('エプロン', 1);   // 伝説のエプロン
       if (ch.servePlus && d.type === 'serve' && !(ch.servePlus < 0 && d.char === this.charId)) add(ch.servePlus < 0 ? '老眼' : '慣れ', ch.servePlus);   // 横浜さんの-1は自分専用カードには付かない
-      if (d.type === 'serve' && ch.learner && this.front(1)[0]) add('おぼえた', this.learned[this.kindGroup(this.front(1)[0])] || 0);
+      if (d.type === 'serve' && ch.learner && this.front(1)[0] && !CUSTOMERS[this.front(1)[0].id].noType) add('おぼえた', this.learned[this.kindGroup(this.front(1)[0])] || 0);
       if (!this.firstServeDone) add('1枚目', (p.powers.firstPlus || 0) + ((this.ff && this.ff.firstPlus) || 0) + (this.charm() === 'helpbadge' ? 2 : 0));
     }
     return parts;
@@ -1244,6 +1250,7 @@ const G = {
   gossip(c, n, raw = false) {
     if (!c || c.done) c = this.front(1)[0];
     if (!c || n <= 0) return;
+    if (CUSTOMERS[c.id].noGossip) { floatText(`cust-${c.key}`, '😶……', 'guard'); return; }   // 無言の客：世間話が付かない
     const add = raw ? n : n + (this.player.powers.gossipPlus || 0) + (this.charm() === 'kairanban' ? 1 : 0);
     c.gossip = (c.gossip || 0) + add;
     floatText(`cust-${c.key}`, `💬+${add}`, 'guard');
@@ -1279,7 +1286,7 @@ const G = {
       this.addLog(`カーナ「${pick(['勉強になります。メモしておきます', 'なるほど…次はもっとうまくやります', '今の言い方、覚えました！'])}」（${label}への接客+${this.learned[k]}）`);
     }
   },
-  learn(c, n) { this.learnKind(this.kindGroup(c), n); },
+  learn(c, n) { if (CUSTOMERS[c.id].noType) return; this.learnKind(this.kindGroup(c), n); },   // 観光客はタイプ別のボーナス対象外
   // あと何枚カードを使うとこのお客さんがキレるか
   cardsUntilSnap(c) {
     const def = CUSTOMERS[c.id];
@@ -1395,6 +1402,12 @@ const G = {
       }
 
       this.stats.snaps = (this.stats.snaps || 0) + 1;
+      // イライラ伝染おじさん：前後の人のイライラも+1
+      if (def.spread) {
+        const w = this.waiting(), i = w.indexOf(c);
+        [w[i - 1], w[i + 1]].filter(Boolean).forEach(x => { x.irr = (x.irr || 0) + 1; floatText(`cust-${x.key}`, '😤+1 伝染', 'dmg'); });
+        this.addLog('🌋 イライラが前後の人に伝染した！');
+      }
       this.addLog(`${def.name}がキレた！「${say}」`);
       FX.bubble(`cust-${c.key}`, say, 'angry');
       c.justSnapped = true;
@@ -1421,6 +1434,13 @@ const G = {
     }
     let total = amount + (this.cardBonus || 0);
     total *= this.turnMult();   // ミントガム・神対応マニュアル：このステージ接客×2・×3
+    // スマホに夢中な客：最初の接客カードは効果半分（注意するでスマホをしまうまで）
+    if (this.inServeCard && CUSTOMERS[c.id].phone && !c.phoneOff && !c.halfUsed) {
+      c.halfUsed = true;
+      total = Math.ceil(total / 2);
+      floatText(`cust-${c.key}`, '🤳聞いてない…半分', 'guard');
+      this.addLog(`${CUSTOMERS[c.id].emoji}スマホを見ていて、接客が半分しか届かなかった（${total}）`);
+    }
     while (c && total > 0) {
       const take = Math.min(c.rest, total);
       c.rest -= take;
@@ -1441,11 +1461,15 @@ const G = {
         if (c.gossipTaken && total > 0) { const cut = Math.min(total, c.gossipTaken); total -= cut; c.gossipTaken -= cut; if (cut) floatText(`cust-${c.key}`, '💬打ち止め', 'guard'); }
         // 下国さん：手間をぴったり0にしてお会計するとメンタル+1
         if (total === 0 && CHARS[this.charId] && CHARS[this.charId].smart) { const m = this.charm() === 'pen' ? 3 : 1; this.gainMental(m); floatText('player', `ぴったり！+${m}💗`, 'heal'); }
+        // まとめ買いの大家族：さばいた時の余りが2倍
+        if (CUSTOMERS[c.id].bigOverflow && total > 0 && overflow) { total *= 2; floatText(`cust-${c.key}`, '余り×2！', 'heal'); this.addLog(`👨‍👩‍👧‍👦 大家族「助かったわ〜！」 余りが2倍（${total}）になって次の人へ`); }
         this.finish(c);
         if (overflow && total > 0 && this.front(1)[0]) Hint.show('overflow');
       }
       if (!overflow) break;
       c = this.front(1)[0];
+      // 物忘れおじさん：前の人の余りは受け取らない（ここで止まる）
+      if (c && total > 0 && CUSTOMERS[c.id].noOverflowIn) { floatText(`cust-${c.key}`, '🤔あれ？', 'guard'); this.addLog(`🤔 物忘れおじさんで余り（${total}）が止まった`); break; }
     }
   },
   // いいお客さんからのメンタル回復量（扇子の効果もここで）
@@ -1493,7 +1517,7 @@ const G = {
     // ご近所手帳：残っていた世間話を次のお客さんへ
     if (c.gossip > 0 && this.charm() === 'gokinjo') {
       const nx = this.waiting().find(x => x !== c);
-      if (nx) { nx.gossip = (nx.gossip || 0) + c.gossip; floatText(`cust-${nx.key}`, `💬+${c.gossip}`, 'guard'); }
+      if (nx && !CUSTOMERS[nx.id].noGossip) { nx.gossip = (nx.gossip || 0) + c.gossip; floatText(`cust-${nx.key}`, `💬+${c.gossip}`, 'guard'); }
       c.gossip = 0;
     }
     if (!this.stats.byCust) this.stats.byCust = {};
@@ -2115,6 +2139,12 @@ function effectText(def, c) {
     if (l.length) parts.push(`<span class="bad">残すと ${l.join(' ')}</span>`);
   }
   if (def.cut) parts.push('<span class="bad">列に割り込む</span>');
+  if (def.bigOverflow) parts.push('<span class="good">さばくと余りが2倍で次へ</span>');
+  if (def.phone) parts.push(`<span class="bad">${c && c.phoneOff ? 'スマホをしまった' : c && c.halfUsed ? 'スマホに夢中（注意できる）' : '最初の接客は半分・注意でスマホをしまう'}</span>`);
+  if (def.spread) parts.push('<span class="bad">キレると前後の人もイライラ+1</span>');
+  if (def.noOverflowIn) parts.push('<span class="bad">前の人の余りを受け取らない</span>');
+  if (def.noGossip) parts.push('<span class="bad">世間話が付かない</span>');
+  if (def.noType) parts.push('<span class="bad">タイプ別のボーナスが効かない</span>');
   if (def.snack) parts.push('<span class="bad">たまにお菓子追加（手間+2）</span>');
   if (def.shortPay) parts.push('<span class="bad">たまに残高不足（手間+3）</span>');
   if (def.warm) parts.push('<span class="bad">会計で次のカードのコスト+1</span>');
@@ -2769,7 +2799,7 @@ function renderScreen() {
     const tile = (found, icon, name, sub, desc) => found
       ? `<div class="ztile"><span class="zicon">${icon}</span><div><b>${esc(name)}</b>${sub ? `<small class="zsub">${esc(sub)}</small>` : ''}<small>${esc(desc)}</small></div></div>`
       : '<div class="ztile unknown"><span class="zicon">❔</span><div><b>？？？</b><small>まだ出会っていない</small></div></div>';
-    const custTile = k => { const d = CUSTOMERS[k]; return tile(z.cust[k], d.emoji, d.name, `${KIND_LABEL[d.kind] || ''}・手間${d.need}`, d.say ? `「${d.say}」` : (d.moods ? `「${d.moods[0].say}」` : '')); };
+    const custTile = k => { const d = CUSTOMERS[k]; const tr = effectText(d, null).replace(/<\/span>/g, '／').replace(/<[^>]+>/g, '').replace(/／$/, ''); return tile(z.cust[k], d.emoji, d.name, `${KIND_LABEL[d.kind] || ''}・手間${d.need}`, (d.say ? `「${d.say}」` : (d.moods ? `「${d.moods[0].say}」` : '')) + (tr ? ` ${tr}` : '')); };
     const lists = {
       cust: { label: '🧑 お客さん', ids: custIds, html: custIds.map(custTile) },
       boss: { label: '👹 ボス', ids: bossIds, html: bossIds.map(custTile) },

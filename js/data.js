@@ -1135,6 +1135,25 @@ const CUSTOMERS = {
   // BBQに向かう集団ヤリラ（バイトLv4〜）：手間12。列に来るだけでうるさくてメンタル-2
   bbq: { kind: 'normal', lv: 4, arrive: { mental: 2 }, patience: 6, snap: { mental: 3 }, name: 'BBQに向かう集団ヤリラ', emoji: '🍖', need: 12, left: { hp: 1, mental: 2 },
     say: 'ウェーイ！肉まだ〜！？', arriveSay: 'ウェーイ！！炭どこ〜！？' },
+  // ----- 天敵のお客さん（強い仕組みに効く。まろ案） -----
+  // まとめ買いの大家族（Lv3〜）：手間は大きいけど、さばいた時の余りが2倍になって次へ流れる（連鎖の起点）
+  daikazoku: { kind: 'normal', lv: 3, bigOverflow: true, patience: 7, snap: { hp: 1 }, name: 'まとめ買いの大家族', emoji: '👨‍👩‍👧‍👦', need: 14, left: { hp: 1, mental: 1 },
+    say: '1週間ぶん買いだめよ！' },
+  // スマホに夢中な客（Lv5〜）：最初の接客カードは効果半分。「注意する」でスマホをしまわせられる
+  botsu: { kind: 'normal', lv: 5, phone: true, patience: 5, snap: { mental: 2 }, name: 'スマホに夢中な客', emoji: '🤳', need: 5, left: { hp: 1 },
+    say: '…あ、まだ？（画面を見たまま）', phoneOffSay: 'あ、すみません…（スマホをしまった）' },
+  // イライラ伝染おじさん（Lv6〜）：キレると前後に並んでいる人のイライラも+1
+  densen: { kind: 'normal', lv: 6, spread: true, patience: 4, snap: { hp: 1, mental: 1 }, name: 'イライラ伝染おじさん', emoji: '🌋', need: 5, left: { hp: 1, mental: 1 },
+    say: 'なぁ、遅いよなぁ！？（まわりに同意を求める）' },
+  // 物忘れおじさん（Lv7〜・少なめ）：前の人の余りは受け取らない（オーバーフローがここで止まる）
+  monowasure: { kind: 'normal', lv: 7, noOverflowIn: true, patience: 6, snap: { hp: 1 }, name: '物忘れおじさん', emoji: '🤔', need: 4, left: { hp: 1 },
+    say: 'あれ、何買いに来たんだっけ…' },
+  // 無言の客（Lv7〜・少なめ）：しゃべらないので世間話が付かない
+  mugon: { kind: 'normal', lv: 7, noGossip: true, patience: 6, snap: { mental: 2 }, name: '無言の客', emoji: '😶', need: 4, left: { mental: 1 },
+    say: '……（会釈だけ）' },
+  // タイプ無効の観光客（Lv10〜）：いいお客さん・ふつう・クレーマーのどれでもないので、タイプ別のボーナスが乗らない
+  kankou: { kind: 'normal', lv: 10, noType: true, patience: 6, snap: { mental: 2 }, name: '観光客', emoji: '📸', need: 6, left: { hp: 1 },
+    say: 'エキマエ、ドコデスカ？' },
   ojiisan: { kind: 'normal', patience: 7, snap: { mental: 3 }, name: '小銭で払うおじいさん', emoji: '👴', need: 6, left: { mental: 2 }, say: 'えーと、1円玉が…' },
   // クレーマー
   pointwasure: { kind: 'claim', patience: 4, snap: { hp: 1, mental: 3 }, name: 'ポイントカード忘れた人', emoji: '💳', need: 6, left: { hp: 1, mental: 3 }, say: '後から付けてよ！' },
@@ -1219,12 +1238,12 @@ const isClaim = (c) => c && CUSTOMERS[c.id].kind === 'claim';
 // rest: 休憩ステージ / pool: このステージに来やすいお客さん（数字が大きいほど来やすい）
 const SHIFT = [
   { count: 4, pool: { obaachan: 3, gakusei: 2, kaishain: 4, shufu: 1, ojiisan: 1, komochi: 1, olbento: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 4, shufu: 2, ojiisan: 2, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 1, warikomi: 1, tenchouyobe: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 4, shufu: 2, ojiisan: 2, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 1 , daikazoku: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 2, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 1, warikomi: 1, tenchouyobe: 1 , daikazoku: 1, botsu: 1, densen: 1, monowasure: 0.4, mugon: 0.4, kankou: 1 } },
   { rest: true },
-  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 1, tenchouyobe: 1 } },
-  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
-  { count: 6, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 2, bbq: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 1, tenchouyobe: 1 , daikazoku: 1, botsu: 1, densen: 1, monowasure: 0.4, mugon: 0.4, kankou: 1 } },
+  { count: 5, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 1, bbq: 1, kaiwasure: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 , daikazoku: 1, botsu: 1, densen: 1, monowasure: 0.4, mugon: 0.4, kankou: 1 } },
+  { count: 6, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 2, ojiisan: 2, yopparai: 2, bbq: 1, komochi: 1, olbento: 1, sumaho: 1, fukuro: 1, chugaku: 1, pointwasure: 2, warikomi: 2, tenchouyobe: 2 , daikazoku: 1, botsu: 1, densen: 1, monowasure: 0.4, mugon: 0.4, kankou: 1 } },
   { count: 4, pool: { obaachan: 2, gakusei: 1, kaishain: 3, shufu: 1, pointwasure: 1 }, boss: 'boss' },
 ];
 // Death 用：10ステージ（休憩は4ステージ目と7ステージ目、ボスは10ステージ目）
