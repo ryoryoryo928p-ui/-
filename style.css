@@ -696,3 +696,10 @@ body.hasback .screen { padding-top: 46px; }
 .modal.savemodal .modal-in { margin-top: 16px; max-height: none; margin-bottom: 240px; }
 .devwrap { align-items: flex-start; overflow-y: auto; }
 .devpanel { border-radius: 14px; margin: 10px 0 240px; max-height: none; }
+
+/* ⏸ 一時停止 */
+.pausebtn { min-width: 34px; }
+.modal.pausemodal { z-index: 60; }
+.pausebox { display: flex; flex-direction: column; gap: 8px; width: min(84vw, 340px); }
+.pausebox h3 { margin: 0 0 4px; }
+.pausebox .hint { text-align: left; margin: 4px 0 0; }
