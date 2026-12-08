@@ -333,7 +333,8 @@ const curLevel = () => levelOf(Save.data.xp);
 // キャラごとのレベル
 const charXp = (id) => { Save.fix(); return Save.data.charXp[id] || 0; };
 const charLevelOf = (xp) => { let lv = 1; CHAR_LV_XP.forEach((need, i) => { if (xp >= need) lv = i + 1; }); return lv; };
-const charLv = (id) => charLevelOf(charXp(id));
+// キャラLvはバイトLvの上限までしか使えない（経験値はためておけるので、上限が開いたらすぐ反映）
+const charLv = (id) => Math.min(charLevelOf(charXp(id)), charLvCap(curLevel()));
 // 出勤時に選んでいる難易度（解放されていなければ Easy）
 const selDiff = () => { const d = diffById(Save.data.diff); return curLevel() >= d.lv ? d : DIFFS[0]; };
 // いま使う必殺（キャラLv10で覚醒版）
@@ -2387,6 +2388,8 @@ function charLvBox(r) {
   const xp = charXp(G.charId);
   const cur = CHAR_LV_XP[lv - 1], nxt = CHAR_LV_XP[lv];
   const up = lv > r.charBefore;
+  const capped = lv >= charLvCap(curLevel()) && lv < CHAR_LV_XP.length;
+  const unlock = charLvNextUnlock(curLevel());
   const gains = [];
   for (let l = r.charBefore + 1; l <= lv; l++) {
     if (l <= 4) gains.push('💗メンタル+1');
@@ -2396,7 +2399,7 @@ function charLvBox(r) {
   }
   return `<div class="charlv ${up ? 'up' : ''}">${charIcon(ch, 'jicon')}<div>
     <b>${up ? '🎉 ' : ''}${esc(ch.name)} キャラLv${lv}${up ? ' にアップ！' : ''}</b>
-    ${nxt ? bar(xp - cur, nxt - cur, 'xp') : '<small>キャラLv最大！</small>'}
+    ${capped ? `<small>🔒 いまのバイトLvではキャラLv${lv}まで。${unlock ? `バイトLv${unlock.lv}でキャラLv${unlock.cap}まで解放（経験値はたまってるよ）` : ''}</small>` : nxt ? bar(xp - cur, nxt - cur, 'xp') : '<small>キャラLv最大！</small>'}
     ${up ? `<small>${gains.map(esc).join('・')}</small><small class="newline">💬「${esc(CHAR_LINES[G.charId][lv - 1])}」</small>` : ''}
   </div></div>${up && lv === 10 && r.charBefore < 10 && SKILL_AWAKE[G.charId] ? `<div class="awakebox"><b>🌟 必殺が覚醒した！</b><div class="choices">${cardHTML(SKILL_AWAKE[G.charId], '', 'mini')}</div></div>` : ''}`;
 }
@@ -2858,7 +2861,7 @@ function renderScreen() {
       } else {
         const c = CHARS[cid];
         const cr = rec.chars[cid] || { shifts: 0, served: 0, faints: 0, boss: {}, best: null, ranks: {} };
-        body = `${charTabs}<div class="dchar">${charIcon(c, 'jicon')}<div><b>${esc(c.name)}</b><small>キャラLv${charLv(cid)}</small></div></div><div class="wage">
+        body = `${charTabs}<div class="dchar">${charIcon(c, 'jicon')}<div><b>${esc(c.name)}</b><small>キャラLv${charLv(cid)}${charLv(cid) < charLevelOf(charXp(cid)) ? '（🔒上限）' : ''}</small></div></div><div class="wage">
           ${row('出勤回数', `${cr.shifts}回`)}${row('お会計した人数', `${cr.served.toLocaleString()}人`)}${row('最高ランク', cr.best || '—')}
           ${row('ランクの内訳', RANK_ORDER.map(r => `${r}:${cr.ranks[r] || 0}`).join(' '))}${row('早退（体力切れ）', `${cr.faints}回`)}</div>
           <h3>👹 ボス撃退</h3><div class="wage">${bossRows(cr.boss)}</div>`;
@@ -2983,7 +2986,7 @@ function renderScreen() {
              🎬 演出が長いときはタップで飛ばせる。タイトルの「🎬 演出」で短め・なしにもできる<br>
              🎒 使い切りの<b>アイテムは最大${itemSlots(curLevel())}つ</b>まで（バイトレベルで増える）。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる<br>
              🎒 <b>カバン</b>：全員共通のアイテム在庫。シフトの最初に1個だけ持っていける（使ったら在庫-1、使わなければ戻る）。🎰<b>ガチャ</b>（1回${GACHA.price.toLocaleString()}円・R/SR/SSR、${GACHA.pity}回でSSR確定）で増やせて、いらないものは売れる<br>
-             🏅 <b>キャラLv</b>（最大10）：その店員で出勤するほど上がる。Lv2〜4でメンタル+1ずつ、Lv5で体力+1、Lv6〜9でスキルカードが強化、Lv10で体力・メンタル+3。上がるたびにセリフも増える<br>
+             🏅 <b>キャラLv</b>（最大10）：その店員で出勤するほど上がる。Lv2〜4でメンタル+1ずつ、Lv5で体力+1、Lv6〜9でスキルカードが強化、Lv10で体力・メンタル+3。上がるたびにセリフも増える。<b>バイトLvで上限が開く</b>：Lv1〜は3まで、Lv10〜6、Lv20〜7、Lv30〜8、Lv40〜9、Lv50〜10（経験値はためておける）<br>
              🧴 <b>持ち込みアイテム</b>（水筒・ハンドクリーム・メモ帳など）は、シフトごとにランダムで1つ自動で持っていく。買わなくてもOK</p>
           <p>1シフトは8ステージ。4ステージ目は休憩（店長の差し入れでアイテムが1つもらえる）。ステージを乗り切るたびにカードが1枚増える。体力が0になる前に、最後の大物クレーマーを乗り切ろう！</p>
           <p>💴 給料は<b>所持金</b>として貯まる。🏪お店で家具や店員アイテムを買って、🏠部屋に置くと店員が強くなるよ。</p>
@@ -3117,12 +3120,12 @@ function renderScreen() {
             ${pre !== 'ask' && pre !== 'none' ? `<small class="qnote">${ITEMS[pre].icon}<b>${esc(ITEMS[pre].name)}</b>：${esc(ITEMS[pre].text)}（ランダム持ち込みはなし）</small>` : ''}</div>` : '';
           return warn + charmRow + bagRow;
         })()}
-        <p class="passive charlvline">🏅 キャラLv${clv}/10${cbText ? `（${cbText}）` : ''}<br><small>💬「${esc(CHAR_LINES[did][clv - 1])}」</small></p>
+        <p class="passive charlvline">🏅 キャラLv${clv}/10${cbText ? `（${cbText}）` : ''}${clv < charLevelOf(charXp(did)) ? `<br><small>🔒 バイトLvが足りなくて上限（Lv${clv}）。${charLvNextUnlock(curLevel()) ? `バイトLv${charLvNextUnlock(curLevel()).lv}でLv${charLvNextUnlock(curLevel()).cap}まで解放` : ''}（経験値はたまってる）</small>` : clv < 10 && charLvNextUnlock(curLevel()) && clv >= charLvCap(curLevel()) ? `<br><small>🔒 次の解放：バイトLv${charLvNextUnlock(curLevel()).lv}でキャラLv${charLvNextUnlock(curLevel()).cap}まで</small>` : ''}<br><small>💬「${esc(CHAR_LINES[did][clv - 1])}」</small></p>
         <p>${esc(c.desc)}</p>
         ${c.passive ? `<p class="passive">⭐ ${esc(c.passive)}</p>` : ''}
         ${cm ? `<p class="passive charmline">${cm.icon} 店員アイテム「${esc(cm.name)}」：${esc(cm.desc)}</p>` : ''}
         <div class="choices left">${cardHTML(skillIdOf(did), '', 'mini')}${sig}</div>
-        ${clv < 10 && SKILL_AWAKE[did] ? `<p class="hint">🌟 キャラLv10で必殺が覚醒 →「${esc(SKILL_CARDS[SKILL_AWAKE[did]].name)}」</p>` : ''}
+        ${clv < 10 && SKILL_AWAKE[did] ? `<p class="hint">🌟 キャラLv10（バイトLv50で解放）で必殺が覚醒 →「${esc(SKILL_CARDS[SKILL_AWAKE[did]].name)}」</p>` : ''}
         <div class="rowbtns"><button class="btn big" onclick="G.charDetail = null; G.chooseChar('${did}')">この店員で出勤！</button>
         <button class="btn ghost" onclick="G.charDetail = null; render()">とじる</button></div>
       </div></div>`;
