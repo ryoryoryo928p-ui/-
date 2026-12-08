@@ -689,3 +689,10 @@ body.hasback .screen { padding-top: 46px; }
 .tutlog { white-space: pre-wrap; font: 10.5px/1.35 monospace; background: #1e2230; color: #d6f5d0; border-radius: 6px; padding: 6px; max-height: 38vh; overflow-y: auto; text-align: left; }
 .tutscreen p, .tutinfo { text-align: left; line-height: 1.6; }
 .tutlist { text-align: left; line-height: 1.7; }
+
+/* Claudeアプリ内ブラウザなどで画面下にバナーが出ても押せるように、下に余白・セーブコードは上寄せ */
+.screen.title { padding-bottom: 220px; }
+.modal.savemodal { align-items: flex-start; overflow-y: auto; }
+.modal.savemodal .modal-in { margin-top: 16px; max-height: none; margin-bottom: 240px; }
+.devwrap { align-items: flex-start; overflow-y: auto; }
+.devpanel { border-radius: 14px; margin: 10px 0 240px; max-height: none; }

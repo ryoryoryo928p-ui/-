@@ -102,7 +102,7 @@ const SaveCode = {
   },
   modal() {
     if (!G.saveModal) return '';
-    return `<div class="modal" onclick="if (event.target === this) { G.saveModal = false; render(); }"><div class="modal-in savebox">
+    return `<div class="modal savemodal" onclick="if (event.target === this) { G.saveModal = false; render(); }"><div class="modal-in savebox">
       <h3>💾 セーブコード</h3>
       <p class="hint">このページはブラウザによってはデータが消えちゃうことがあるよ。<br>やめる前にコードをコピーしてメモに貼っておけば、次に開いたとき「読みこむ」で続きから遊べる。</p>
       <b>いまのデータ（バイトLv${curLevel()}・${(Save.data.coins || 0).toLocaleString()}円）</b>
