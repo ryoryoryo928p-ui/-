@@ -368,7 +368,7 @@ img.cemoji { width: 60px; height: 60px; }
 .qchip.more { background: #f1ece4; }
 .screen.turn .cust.done { width: 28px; padding: 2px; }
 .screen.turn .cust.done .cemo { font-size: 16px; }
-.screen.turn .cust.front { flex: 1 1 auto; min-width: 150px; display: flex; align-items: center; gap: 6px; text-align: left; padding: 4px 8px; transform: none; }
+.screen.turn .cust.front { flex: 1 1 auto; min-width: 140px; display: flex; align-items: center; gap: 6px; text-align: left; padding: 4px 8px; transform: none; }
 .screen.turn .cust.front .cemo { font-size: 38px; }
 .screen.turn .cust.front .cinfo { flex: 1; min-width: 0; }
 .screen.turn .cust.front .cn { min-height: 0; justify-content: flex-start; margin: 0 0 2px; font-size: .78em; }
@@ -555,3 +555,5 @@ body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.n
 .shopgood.sale { border-color: #e0574f; }
 .saletag { position: absolute; top: -8px; right: -4px; background: #e0574f; color: #fff; font-size: .65em; font-weight: bold; padding: 1px 6px; border-radius: 999px; }
 .stockline { margin: 4px auto 8px; max-width: 380px; padding: 6px 10px; border-radius: 12px; background: #fff6d6; border: 2px solid #f0c040; font-size: .85em; }
+.irrbar { display: inline-block; width: 48px; height: 7px; border-radius: 4px; background: #e6ded3; overflow: hidden; vertical-align: middle; }
+.irrbar i { display: block; height: 100%; background: var(--accent); }

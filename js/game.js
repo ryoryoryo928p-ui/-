@@ -1028,7 +1028,17 @@ const G = {
       if (c.irr < max) continue;
       c.irr = c.abil && c.abil.includes('points') ? 1 : 0;   // 仙人はキレても話が終わらない
       const snap = def.snap || {};
-      // 割り込み客はキレると先頭に割り込む
+      if (!snap.hp && !snap.mental) continue;
+      const say = def.snapSay || (c.mood ? c.mood.say : def.say);
+      if (p.shield > 0) {
+        p.shield--;
+        floatText('player', '✋ちょっと待って！', 'guard');
+        FX.bubble(`cust-${c.key}`, 'しょうがないなぁ', 'happy');
+        Sound.play('guard');
+        this.addLog(`✋ ふせぐで${def.name}の文句を止めた！${p.shield ? `（ふせぐ残り${p.shield}）` : ''}`);
+        continue;
+      }
+      // 割り込み客はキレると先頭に割り込む（ふせいだら割り込まない）
       if (def.cut) {
         const i = this.queue.indexOf(c);
         const firstWaiting = this.queue.indexOf(this.front(1)[0]);
@@ -1038,15 +1048,7 @@ const G = {
           this.addLog(`${def.name}が列の先頭に割り込んだ！`);
         }
       }
-      if (!snap.hp && !snap.mental) continue;
-      const say = def.snapSay || (c.mood ? c.mood.say : def.say);
-      if (p.shield > 0) {
-        p.shield--;
-        floatText('player', 'ちょっと待って！', 'guard');
-        FX.bubble(`cust-${c.key}`, 'しょうがないなぁ', 'happy');
-        Sound.play('guard');
-        continue;
-      }
+
       this.addLog(`${def.name}がキレた！「${say}」`);
       FX.bubble(`cust-${c.key}`, say, 'angry');
       c.justSnapped = true;
@@ -1084,6 +1086,7 @@ const G = {
         // 下国さん：手間をぴったり0にしてお会計するとメンタル+1
         if (total === 0 && CHARS[this.charId] && CHARS[this.charId].smart) { const m = this.charm() === 'pen' ? 3 : 1; this.gainMental(m); floatText('player', `ぴったり！+${m}💗`, 'heal'); }
         this.finish(c);
+        if (overflow && total > 0 && this.front(1)[0]) Hint.show('overflow');
       }
       if (!overflow) break;
       c = this.front(1)[0];
@@ -1587,7 +1590,8 @@ const HINTS = {
   skill: '必殺を使ってもターンは終わらないよ。そのままカードを続けて使える（必殺は1ターン1回）',
   refill: 'カードを1枚使うと、残りの手札は捨て札へ。山札から新しい3枚が自動で配られるよ（「手札に残る」カードは残る）',
   cut: '🏃このターンは割り込み客がいる！最初は並んでいないけど、カードを何枚か使うと急に先頭に割り込んでくるよ',
-  shield: '✋ふせぐは、お客さんがキレた時か、ターン終了で文句を言って帰る時に1回ずつ使われる。使わなくても次のターンには消えるよ',
+  shield: '✋ふせぐ＝お客さんの文句（体力・メンタルが減る）を1回なかったことにする。キレた時、またはターン終了で残ったお客さんが文句を言って帰る時に1回ずつ使われる。今使ったカードでキレても、ちゃんとふせげるよ（次のターンには消える）',
+  overflow: '💡 接客であまった分は、次のお客さんに流れるよ（オーバーフロー）。手間3の人に接客5なら、残り2は2人目へ',
 };
 const Hint = {
   queue: [],
@@ -1689,6 +1693,8 @@ function frontBand(c) {
   </div>`;
 }
 
+// 2枚に1回たまるお客さんか
+function total0(c) { const def = CUSTOMERS[c.id]; return !(['claim', 'boss'].includes(def.kind) && !(G.charm() === 'nafuda' && def.kind === 'claim')) && CHARS[G.charId].irrEvery !== 1; }
 function irrGauge(c, mini = false) {
   const def = CUSTOMERS[c.id];
   const max = def.patience;
@@ -1696,9 +1702,10 @@ function irrGauge(c, mini = false) {
   const n = c.irr || 0;
   const until = G.cardsUntilSnap(c);
   if (mini) return `<div class="irrmini ${until <= 1 ? 'danger' : ''}" title="あと${until}枚でキレる">あと${until}</div>`;
-  let pips = '';
-  for (let i = 0; i < max; i++) pips += `<i class="${i < n ? 'on' : ''}"></i>`;
-  return `<div class="irr ${until <= 1 ? 'danger' : ''}" title="イライラ ${n}/${max}"><span>😤</span>${pips}<em>あと${until}枚でキレる</em></div>`;
+  // ゲージは「キレるまでのカード枚数」で表す（小さい表示・先頭の帯と同じ数字）
+  const total = total0(c) ? max * IRR_EVERY : max;
+  const pct = Math.max(0, Math.min(100, Math.round((1 - until / Math.max(1, total)) * 100)));
+  return `<div class="irr ${until <= 1 ? 'danger' : ''}" title="イライラ ${n}/${max}"><span>😤</span><b class="irrbar"><i style="width:${pct}%"></i></b><em>あと${until}枚でキレる</em></div>`;
 }
 
 // 後ろのお客さんの残り手間（小さく）
@@ -1966,7 +1973,7 @@ function renderScreen() {
           <button class="modebtn store" onclick="G.screen='store'; render()"><b>🏪 お店</b></button>
           <button class="modebtn daily" onclick="G.screen='daily'; render()"><b>📅 今日のお題</b><small>${Save.data.dailyDone === todayStr() ? '✅ 今日はクリア済み' : `クリアで +${DAILY.reward.toLocaleString()}円`}</small></button>
         </div>
-        <div class="titlesub"><button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button><button class="btn ghost small howtobtn" onclick="G.saveModal = true; render()">💾 セーブコード</button><button class="btn ghost small howtobtn" onclick="G.screen='zukan'; render()">📖 図鑑</button><button class="btn ghost small howtobtn" onclick="G.screen='records'; render()">🏆 実績・成績</button></div>
+        <div class="titlesub"><button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button><button class="btn ghost small howtobtn" onclick="G.saveModal = true; render()">💾 セーブコード</button><button class="btn ghost small howtobtn" onclick="G.screen='zukan'; render()">📖 図鑑</button><button class="btn ghost small howtobtn" onclick="G.screen='records'; render()">🏆 実績・成績</button><button class="btn ghost small howtobtn" onclick="FX.toggleMode()">🎬 演出：${FX.MODES[FX.mode()].label}</button></div>
       </div>${SaveCode.modal()}`;
     return;
   }
@@ -2092,9 +2099,12 @@ function renderScreen() {
              💗 カード<b>左上のピンクの数字</b>は、使うのに必要な<b>メンタル</b>（ターン終了時に回復。足りない分は体力で払う）<br>
              🔄 <b>引き直し</b>：お客さん1人につき1回、無料で3枚を入れかえられる<br>
              🧾 お客さんの<b>手間</b>を0にするとお会計完了<br>
+             ➡️ <b>あまった接客は次のお客さんに流れる</b>（オーバーフロー）。手間3の人に接客5なら、残りの2は2人目へ。カードに「◯人に接客」とあるものは1人ずつで流れない<br>
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる<br>
+             ✋ <b>ふせぐ</b>：お客さんの文句（キレた時・ターン終了で残った時）を1回まるごとなかったことにする。そのカードでキレても防げる。次のターンには消える<br>
+             🎬 演出が長いときはタップで飛ばせる。タイトルの「🎬 演出」で短め・なしにもできる<br>
              🎒 使い切りの<b>アイテムは最大${itemSlots(curLevel())}つ</b>まで（バイトレベルで増える）。いっぱいのときにもらうと、入れかえるか受け取らないかを選べる<br>
              🏅 <b>キャラLv</b>（最大10）：その店員で出勤するほど上がる。Lv2〜4でメンタル+1ずつ、Lv5で体力+1、Lv6〜9でスキルカードが強化、Lv10で体力・メンタル+3。上がるたびにセリフも増える<br>
              🧴 <b>持ち込みアイテム</b>（水筒・ハンドクリーム・メモ帳など）は、シフトごとにランダムで1つ自動で持っていく。買わなくてもOK</p>
@@ -2236,7 +2246,15 @@ function renderScreen() {
     const next2 = (G.bring === 'memo2' || G.charm() === 'rougankyo') ? G.front(2)[1] : null;
     // 列：会計済みは左にまとめて小さく、後ろの人は先頭と同じデザインのミニ版。多すぎる分は「+N人」
     const backAll = G.waiting().filter(c => c !== next).length;
-    const BACK_MAX = backAll > 4 ? 3 : 4; // 4人までは全部出す。それ以上は3人＋「+N人」
+    // 画面の幅に入るぶんだけ後ろの人を出す（入りきらない分は「+N人」）
+    const flashN = G.queue.filter(c => c.done && (c.justPaid || c.justLeft || c.justSnapped)).length;
+    const room = Math.max(2, Math.floor((Math.min(window.innerWidth || 390, 520) - 30 - 140 - (G.queue.some(c => c.done) ? 30 : 0) - flashN * 44) / 44));
+    const BACK_MAX = backAll > room ? Math.max(1, room - 1) : room;
+    // ボスは「+N人」に畳まず、いつも見えるようにする
+    const backList = G.waiting().filter(c => c !== next);
+    const showSet = new Set(backList.slice(0, BACK_MAX));
+    const bossBack = backList.find(c => CUSTOMERS[c.id].kind === 'boss' && !showSet.has(c));
+    if (bossBack && showSet.size) { showSet.delete(backList[BACK_MAX - 1]); showSet.add(bossBack); }
     let doneN = 0, backN = 0, overN = 0;
     const custHTML = c => {
       const def = CUSTOMERS[c.id];
@@ -2265,12 +2283,12 @@ function renderScreen() {
         if (c.justPaid || c.justLeft || c.justSnapped) parts.push(custHTML(c)); else doneN++;
         return;
       }
-      if (c !== next && backN >= BACK_MAX) { overN++; return; }
+      if (c !== next && !showSet.has(c)) { if (!overN) parts.push('%%MORE%%'); overN++; return; }
       if (c !== next) backN++;
       parts.push(custHTML(c));
     });
     const queue = (doneN ? `<div class="qchip done" title="会計がすんだお客さん">🙆<b>${doneN}</b></div>` : '')
-      + parts.join('') + (overN ? `<div class="qchip more" title="まだ後ろに並んでいる">+${overN}人</div>` : '');
+      + parts.join('').replace('%%MORE%%', overN ? `<div class="qchip more" title="まだ後ろに並んでいる">+${overN}人</div>` : '');
     let drawnIdx = 0;
     const hand = G.hand.map((c, i) => {
       const d = CARDS[c.id];
