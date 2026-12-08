@@ -1561,7 +1561,7 @@ const EVENTS = {
       { label: '一緒にママを探す', desc: 'メンタル-3。見つかったらお礼にアイテムをもらえる', givesItem: true,
         run: (g) => { g.loseMental(3); g.giveRandomItem(); } },
       { label: '店内放送をかける', desc: '放送のあいだ列が止まる（並んでいる全員の手間+1）',
-        run: (g) => g.waiting().forEach(c => { c.need++; c.rest++; }) },
+        run: (g) => g.waiting().forEach(c => { c.need++; c.rest++; g.fxNote(c, '📢放送待ち 手間+1', `店内放送で列が止まった（手間+1 → ${c.rest}/${c.need}）`); }) },
     ],
   },
   fugou: {
@@ -1886,6 +1886,11 @@ const SHARED_FURN = {
 // ===== キャラごとのレベル（最大10。そのキャラで出勤すると上がる） =====
 // 必要経験値は v2 で2倍に（まろ決定）。古いセーブの経験値は Save.fix で2倍にしてレベルを保つ
 const CHAR_LV_XP = [0, 40, 100, 180, 280, 400, 540, 700, 880, 1080];
+// キャラLvの上限はバイトLvで解放（まろ決定）：[バイトLv, そこから上がれるキャラLv]
+const CHAR_LV_CAPS = [[1, 3], [10, 6], [20, 7], [30, 8], [40, 9], [45, 10]];
+const charLvCap = (blv) => CHAR_LV_CAPS.reduce((m, [l, c]) => (blv >= l ? c : m), 3);
+// 次の上限が解放されるバイトLv（なければ null）
+const charLvNextUnlock = (blv) => { const n = CHAR_LV_CAPS.find(([l]) => l > blv); return n ? { lv: n[0], cap: n[1] } : null; };
 // キャラLvのボーナス：Lv2〜4でメンタル+1ずつ、Lv5で体力+1、Lv6〜9でスキル強化、Lv10で体力・メンタル+3
 function charLvBonus(lv) {
   return {
