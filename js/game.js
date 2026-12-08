@@ -320,6 +320,7 @@ const G = {
 
   // ---------- ターン ----------
   startTurn() {
+    this.folded = [];
     const t = SHIFT[this.turnIdx];
     if (t.rest) { this.enterRest(); return; }
     const p = this.player;
@@ -1022,6 +1023,8 @@ const G = {
       const max = def.patience;
       if (!max) continue;
       if (armSkip && ['claim', 'boss'].includes(def.kind)) continue;
+      // 「+N人」にまとめられて見えていない人はイライラしない（ボスはいつも見えている）
+      if (this.folded && this.folded.includes(c.key) && def.kind !== 'boss') continue;
       // 下国さん：磨かれた名札（クレーマーも2枚ごと）
       if (claimOnly && (!isClaimer(c) || (this.charm() === 'nafuda' && def.kind === 'claim'))) continue;
       c.irr = (c.irr || 0) + 1;
@@ -2102,6 +2105,7 @@ function renderScreen() {
              ➡️ <b>あまった接客は次のお客さんに流れる</b>（オーバーフロー）。手間3の人に接客5なら、残りの2は2人目へ。カードに「◯人に接客」とあるものは1人ずつで流れない<br>
              😣 ターン終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
+             😌 列が長くて「+N人」にまとめられている人は、見えていない間は<b>イライラしない</b>（ボスはいつも見えていて、イライラもたまる）<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる<br>
              ✋ <b>ふせぐ</b>：お客さんの文句（キレた時・ターン終了で残った時）を1回まるごとなかったことにする。そのカードでキレても防げる。次のターンには消える<br>
              🎬 演出が長いときはタップで飛ばせる。タイトルの「🎬 演出」で短め・なしにもできる<br>
@@ -2277,18 +2281,20 @@ function renderScreen() {
       return `<div class="cust ${cls} ${c.done ? 'done' : ''} ${isFront ? 'front' : 'small'}" id="cust-${c.key}" style="--i:${c.key}">${isFront ? '<div class="nexttag">先頭</div>' : ''}${body}</div>`;
     };
     const parts = [];
+    const folded = new Set();
     G.queue.forEach(c => {
       if (c.done) {
         // さっき帰った人だけ演出のために出す。あとはまとめる
         if (c.justPaid || c.justLeft || c.justSnapped) parts.push(custHTML(c)); else doneN++;
         return;
       }
-      if (c !== next && !showSet.has(c)) { if (!overN) parts.push('%%MORE%%'); overN++; return; }
+      if (c !== next && !showSet.has(c)) { if (!overN) parts.push('%%MORE%%'); overN++; folded.add(c.key); return; }
       if (c !== next) backN++;
       parts.push(custHTML(c));
     });
     const queue = (doneN ? `<div class="qchip done" title="会計がすんだお客さん">🙆<b>${doneN}</b></div>` : '')
-      + parts.join('').replace('%%MORE%%', overN ? `<div class="qchip more" title="まだ後ろに並んでいる">+${overN}人</div>` : '');
+      + parts.join('').replace('%%MORE%%', overN ? `<div class="qchip more" title="まだ後ろに並んでいる（見えていない間はイライラしない）">+${overN}人<small>😌</small></div>` : '');
+    G.folded = [...folded];
     let drawnIdx = 0;
     const hand = G.hand.map((c, i) => {
       const d = CARDS[c.id];
