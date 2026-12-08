@@ -507,7 +507,7 @@ const G = {
     const pool = {};
     for (const [id, w] of Object.entries(t.pool)) {
       if ((CUSTOMERS[id].lv || 1) > curLevel()) continue;   // まだ来ないお客さん
-      pool[id] = CUSTOMERS[id].kind === 'claim' ? w * df.claim : w;
+      pool[id] = CUSTOMERS[id].kind === 'claim' ? w * df.claim * (1 + WEEK_HARD.claimPerDay * (this.day || 0)) : w;
       // 深夜シフト：クセの強いお客さんばかり
       if (this.night) pool[id] *= id === 'yopparai' ? NIGHT.yopparai : (NIGHT.weight[CUSTOMERS[id].kind] || 1);
     }
@@ -531,7 +531,7 @@ const G = {
     const grouped = [];
     ids.forEach(id => { const n = CUSTOMERS[id].group || 1; for (let i = 0; i < n; i++) grouped.push(id); });
     ids.length = 0; ids.push(...grouped);
-    const midBoss = !t.boss && this.diff().mid.includes(this.turnIdx);
+    const midBoss = !t.boss && this.midStages().includes(this.turnIdx);
     const fb = this.finalBossDef();
     if (t.boss) ids.push(...fb.ids);
     if (midBoss) ids.push(fb.mid);
@@ -541,7 +541,7 @@ const G = {
     const bossN = fb.ids.length;
     this.queue = ids.map((id, i) => {
       // 最後のボスの手間は難易度で決まる（軍団は人数で割る）
-      const need = t.boss && fb.ids.includes(id) ? Math.round(df.bossNeed * (DAY_NEED_SCALE[this.day] || 1) / bossN) : Math.round(CUSTOMERS[id].need * scale);
+      const need = t.boss && fb.ids.includes(id) ? Math.round(df.bossNeed * (DAY_NEED_SCALE[this.day] || 1) * (this.isFriday() ? WEEK_HARD.fridayBoss : 1) / bossN) : Math.round(CUSTOMERS[id].need * scale);
       return { key: i, id, need, rest: need, done: false, pat: this.patFor(id) };
     });
     // 集団は並び順に3人ずつ同じグループ
@@ -737,6 +737,10 @@ const G = {
   // 伝説のクレーマーを店長に任せる
   // 今日の難易度（daily・研修は Normal）
   diff() { return diffById(this.diffId); },
+  // 1週間シフトの最終日（金曜）
+  isFriday() { const n = MODES[this.mode] ? MODES[this.mode].days : 1; return n > 1 && this.day === n - 1; },
+  // 下見ボスが来るステージ（金曜は5ステージ目にも）
+  midStages() { const m = this.diff().mid.slice(); if (this.isFriday() && !m.includes(WEEK_HARD.fridayMid)) m.push(WEEK_HARD.fridayMid); return m; },
   stageCounts() {
     const lay = this.layout || SHIFT, df = this.diff();
     const counts = lay.map(t => (t.rest ? 0 : t.count));
@@ -751,7 +755,7 @@ const G = {
   patFor(id) {
     const def = CUSTOMERS[id], df = this.diff();
     if (!def.patience) return 0;
-    if (def.kind === 'normal') return Math.max(df.pat[0], Math.min(df.pat[1], def.patience));
+    if (def.kind === 'normal') { const v = Math.max(df.pat[0], Math.min(df.pat[1], def.patience)); return (this.day || 0) >= WEEK_HARD.patMinusFrom ? Math.max(1, v - 1) : v; }
     if (def.kind === 'claim' || def.kind === 'boss') return Math.max(1, def.patience - df.claimPat);
     return def.patience;
   },
@@ -1250,6 +1254,7 @@ const G = {
       if (!c.gossip || c.gossip <= 0 || c.done) continue;
       const take = Math.min(c.rest, c.gossip);
       c.rest -= take;
+      c.gossipTaken = (c.gossipTaken || 0) + take;   // 世間話で減った手間（この分は余りとして次へ流さない）
       c.gossip -= 1;
       if (take > 0) floatText(`cust-${c.key}`, `💬-${take}`, 'serve');
       if (c.rest <= 0) {
@@ -1432,6 +1437,8 @@ const G = {
         continue;
       }
       if (c.rest <= 0) {
+        // 近川さん：世間話で減っていた手間のぶんは、余りとして次の人へ流さない（まろ決定）
+        if (c.gossipTaken && total > 0) { const cut = Math.min(total, c.gossipTaken); total -= cut; c.gossipTaken -= cut; if (cut) floatText(`cust-${c.key}`, '💬打ち止め', 'guard'); }
         // 下国さん：手間をぴったり0にしてお会計するとメンタル+1
         if (total === 0 && CHARS[this.charId] && CHARS[this.charId].smart) { const m = this.charm() === 'pen' ? 3 : 1; this.gainMental(m); floatText('player', `ぴったり！+${m}💗`, 'heal'); }
         this.finish(c);
@@ -1758,7 +1765,7 @@ const G = {
     Save.data.xp += xp;
     Save.fix();
     const charBefore = charLv(this.charId);
-    Save.data.charXp[this.charId] = charXp(this.charId) + xp;
+    Save.data.charXp[this.charId] = charXp(this.charId) + Math.round(xp * CHAR_XP_RATE);
     const charAfter = charLv(this.charId);
     Save.data.plays++;
     // 成績の記録
@@ -2415,7 +2422,7 @@ function curShift() { return (typeof G !== 'undefined' && G.layout) || SHIFT; }
 function shiftTrack() {
   return `<div class="track">${curShift().map((s, i) => {
     const st = i < G.turnIdx ? 'done' : i === G.turnIdx ? 'now' : '';
-    const icon = s.rest ? '☕' : s.boss ? G.finalBossDef().emoji : G.diff().mid.includes(i) ? '😤' : (i + 1);
+    const icon = s.rest ? '☕' : s.boss ? G.finalBossDef().emoji : G.midStages().includes(i) ? '😤' : (i + 1);
     return `<span class="tk ${st}">${icon}</span>`;
   }).join('')}</div>`;
 }
