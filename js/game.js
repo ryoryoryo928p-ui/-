@@ -1054,12 +1054,13 @@ const G = {
   // スキルカード（1ステージに1回）
   // キャラLv6〜9のスキル強化（0〜4）
   skillUp() { return charLvBonus(charLv(this.charId)).skill; },
-  // カードの実際のコスト（下国さん：毎ステージ最初の2枚はコスト-1）
+  // カードの実際のコスト（下国さん：毎ステージ最初の2枚はコスト-1／全部おぼえました！は覚えた合計で増える）
   cardCost(d) {
     const ch = CHARS[this.charId];
-    const up = (this.turnCostUp || 0) + (this.nextCostUp || 0) - (this.player.powers.gunte && this.playedThisTurn === 0 && d.cost > 0 ? 1 : 0);   // レジ故障・停電・お弁当の温め／軍手
-    if (ch && ch.smart && this.playedThisTurn < (this.charm() === 'yobimegane' ? 3 : 2)) return Math.max(0, d.cost - 1) + up;
-    return d.cost + up;
+    const base = d.dyn === 'learn' ? 2 + Math.floor(this.learnTotal() / 3) : d.cost;
+    const up = (this.turnCostUp || 0) + (this.nextCostUp || 0) - (this.player.powers.gunte && this.playedThisTurn === 0 && base > 0 ? 1 : 0);   // レジ故障・停電・お弁当の温め／軍手
+    if (ch && ch.smart && this.playedThisTurn < (this.charm() === 'yobimegane' ? 3 : 2)) return Math.max(0, base - 1) + up;
+    return base + up;
   },
   // 下国さんのスキル：先頭にするお客さんを選ぶ
   isFinalBoss(c) { return isBoss(c) && !CUSTOMERS[c.id].mid; },
