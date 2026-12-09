@@ -452,6 +452,7 @@ const G = {
     this.eventsSeen = [];
     this.stall = 0;
     this.restBonus = 0;
+    this.planClaim = false; this.planStamina = false; this.planFocus = false;   // 休憩の作戦（シフト中）
     // 今日の最終ボス（バイトレベルで候補が増える）
     this.bossIdx = FINAL_BOSSES.indexOf(pick(FINAL_BOSSES.filter(b => b.lv <= this.diff().bossLv)));
     // 難易度でステージの並びと、各ステージの人数を決める（総人数に合わせて後半から足す）
@@ -500,8 +501,10 @@ const G = {
     p.guard = 0;
     if (t.boss && this.bring === 'kenshu') { p.guard += 5; this.addLog('🔰 研修バッジ：ボス戦の心がまえ（ガード+5）'); }
     if (p.powers.guardTurn) p.guard += p.powers.guardTurn;
+    if (this.planStamina) { p.mental = Math.min(p.maxMental, p.mental + 3); this.addLog('💪 気合チャージ：メンタル+3'); }
     this.firstServeDone = false;
     this.turnBonus = 0;
+    if (this.planFocus) this.turnBonus += 2;   // 休憩の作戦「段取りばっちり」
     this.challenge = null;
     this.event = null;
     p.shield = 0;
@@ -600,7 +603,8 @@ const G = {
     this.queue.forEach(c => this.arriveEffect(c));
     // ご近所手帳（近川さん）：ステージ開始時、先頭のお客さんに世間話+2
     if (this.charm() === 'gokinjo' && this.front(1)[0]) this.gossip(this.front(1)[0], 2);
-    this.extraOffer = (this.player.powers.offer || 0) + (this.turnIdx === 0 && this.charm() === 'helpmemo' ? 1 : 0);
+    this.extraOffer = (this.player.powers.offer || 0) + (this.turnIdx === 0 && this.charm() === 'helpmemo' ? 1 : 0) + (this.planFocus ? 1 : 0);
+    if (this.planFocus) { this.planFocus = false; this.addLog('🚀 段取りばっちり：このステージは接客+2・選択肢+1枚！'); }
     this.dealOffer();
     this.busy = false;
     this.screen = 'turn';
@@ -785,7 +789,7 @@ const G = {
     const def = CUSTOMERS[id], df = this.diff();
     if (!def.patience) return 0;
     if (def.kind === 'normal') { const v = Math.max(df.pat[0], Math.min(df.pat[1], def.patience)); return (this.day || 0) >= WEEK_HARD.patMinusFrom ? Math.max(1, v - 1) : v; }
-    if (def.kind === 'claim' || def.kind === 'boss') return Math.max(1, def.patience - df.claimPat);
+    if (def.kind === 'claim' || def.kind === 'boss') return Math.max(1, def.patience - df.claimPat + (def.kind === 'claim' && this.planClaim ? 1 : 0));   // 休憩の作戦「クレーマー警戒」
     return def.patience;
   },
   patOf(c) { return c.pat !== undefined ? c.pat : (CUSTOMERS[c.id].patience || 0); },
@@ -2145,12 +2149,21 @@ const G = {
     const p = this.player;
     const before = p.hp;
     p.hp = this.bring === 'hahaonigiri' ? p.maxHp : Math.min(p.maxHp, p.hp + REST.baseHp + (this.bring === 'suitou' ? BRING_SUITOU_HP : 0) + ((this.ff && this.ff.restHp) || 0) + (curLevel() >= 20 ? 2 : 0));
-    this.restInfo = { healed: p.hp - before, removed: null, item: null };
+    this.restInfo = { healed: p.hp - before, removed: null, item: null, plan: null };
     // 休憩の差し入れ：アイテムを1つ必ずもらえる（いっぱいなら入れかえを選ぶ）
     const gift = pick(itemPool(curLevel()));
     this.restInfo.item = gift;
     if (!this.giveItem(gift)) this.pendingItem = gift;
     this.screen = 'rest';
+    render();
+  },
+  // 休憩の作戦：後半に向けた準備を1つ選ぶ（休憩ごとに1回）
+  restPlan(kind) {
+    if (!this.restInfo || this.restInfo.plan) return;
+    this.restInfo.plan = kind;
+    if (kind === 'claim') this.planClaim = true;
+    if (kind === 'stamina') this.planStamina = true;
+    if (kind === 'focus') this.planFocus = true;
     render();
   },
   restRemove(cardUid) {
@@ -2626,6 +2639,9 @@ function activePowerList() {
   if (p.calmTurn === G.turnIdx + 1) out.push('🪧 このステージはイライラがたまらない');
   if (p.noDojiTurn === G.turnIdx + 1) out.push('🎀 このステージはドジらない');
   if (G.turnMult() > 1) out.push(`✨ このステージ接客×${G.turnMult()}`);
+  if (G.planClaim) out.push('🎯 クレーマー警戒：クレーマーの我慢+1（作戦）');
+  if (G.planStamina) out.push('💪 気合チャージ：ステージ開始時にメンタル+3（作戦）');
+  if (G.planFocus) out.push('🚀 段取りばっちり：次のステージ接客+2・選択肢+1枚（作戦）');
   return out;
 }
 function pileModal() {
@@ -3425,6 +3441,11 @@ function renderScreen() {
       <p>ひと息ついて 体力が ${ri.healed} 回復した</p>
       ${ri.item ? `<p class="restgift">🎁 店長の差し入れで <b>${ITEMS[ri.item].icon}${esc(ITEMS[ri.item].name)}</b> をもらった！<small>（${esc(ITEMS[ri.item].text)}）</small></p>` : ''}
       ${G.pendingItem ? swapModal() : ''}
+      <h3>🗺️ 後半の作戦（1つ選べる）</h3>
+      ${ri.plan ? `<p>作戦は「${{ claim: '🎯 クレーマー警戒', focus: '🚀 段取りばっちり', stamina: '💪 気合チャージ' }[ri.plan]}」に決めた！</p>` : '<div class="restopts">'
+        + `<button class="restbtn" onclick="G.restPlan('claim')" ${G.planClaim ? 'disabled' : ''}><span class="ricon">🎯</span><b>クレーマー警戒</b><small>${G.planClaim ? '発動中（前半の休憩で選択済み）' : '後半ずっと、クレーマーの我慢+1'}</small></button>`
+        + `<button class="restbtn" onclick="G.restPlan('focus')"><span class="ricon">🚀</span><b>段取りばっちり</b><small>次のステージだけ、接客+2・選択肢+1枚</small></button>`
+        + `<button class="restbtn" onclick="G.restPlan('stamina')" ${G.planStamina ? 'disabled' : ''}><span class="ricon">💪</span><b>気合チャージ</b><small>${G.planStamina ? '発動中（前半の休憩で選択済み）' : '後半ずっと、ステージ開始時にメンタル+3'}</small></button></div>`}
       <h3>休憩中になにする？${G.restBonus ? '<small class="hint">（📋シフト表：2つ選べる・雑談を選ぶと休憩おわり）</small>' : ri.acted ? '<small class="hint">（📋もう1つ選ぼう）</small>' : ''}</h3>
       <div class="restopts">${acts}</div>
       <h3>🗂️ デッキ整理（1枚だけ外せる・しなくてもOK）</h3>
