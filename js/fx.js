@@ -128,6 +128,8 @@ const Sound = {
         case 'shuffle': this.noise(0.25, 0, 0.06); this.noise(0.2, 0.15, 0.05); break;
         case 'turn': this.tone(660, 0.1, 'triangle', 0, 0.1); this.tone(880, 0.18, 'triangle', 0.1, 0.1); break;
         case 'skill': [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.2, 'triangle', i * 0.06, 0.12)); break;
+        case 'gacha': [392, 523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.16, 'triangle', i * 0.07, 0.1)); break;
+        case 'gachafanfare': [784, 988, 1175, 1568, 2093].forEach((f, i) => this.tone(f, 0.35, 'triangle', i * 0.09, 0.13)); break;
         case 'rank': [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.25, 'triangle', i * 0.12, 0.12)); break;
         case 'fail': [392, 330, 262].forEach((f, i) => this.tone(f, 0.3, 'sine', i * 0.18, 0.1)); break;
         case 'buy': this.tone(1046, 0.1, 'triangle', 0, 0.1); this.tone(1568, 0.2, 'triangle', 0.08, 0.1); break;
@@ -206,6 +208,29 @@ const FX = {
     Sound.play('skill');
     if (!this.k()) return;
     this.add('<div class="sf-text">🌟 超大成功！！</div>', 'fx-super', 900);
+  },
+
+  // ガチャ演出（単発）：マシンが震えて、レア度色に光ってアイテムが飛び出す
+  gacha(r, icon, name) {
+    if (G.fast) return;
+    Sound.play('gacha');
+    if (!this.k()) return;
+    if (r === 'SSR') setTimeout(() => Sound.play('gachafanfare'), Math.round(800 * this.k()));
+    this.add(`<div class="gx-rays"></div>
+      <div class="gx-machine">🎰</div>
+      <div class="gx-burst"><div class="gx-icon">${icon}</div><div class="gx-rarity">${r}</div><div class="gx-name">${name}</div></div>
+      <div class="gx-sparks">${'<i></i>'.repeat(14)}</div>`, `fx-gacha gx-${r} skippable`, 1700);
+  },
+
+  // ガチャ演出（10連）：10個が順番に弾けて出る。SSRがあれば金色＋ファンファーレ
+  gacha10(list) {
+    if (G.fast || !list.length) return;
+    Sound.play('gacha');
+    if (!this.k()) return;
+    const hasSSR = list.some(x => x.r === 'SSR');
+    if (hasSSR) setTimeout(() => Sound.play('gachafanfare'), Math.round(1300 * this.k()));
+    const cells = list.map((x, i) => `<div class="gx10-cell gx10-${x.r}" style="animation-delay:${(0.25 + i * 0.13).toFixed(2)}s"><span>${ITEMS[x.id].icon}</span><small>${x.r}</small></div>`).join('');
+    this.add(`<div class="gx-rays"></div><div class="gx10-title">${hasSSR ? '✨ SSRが来た！！ ✨' : '10連ガチャ！'}</div><div class="gx10-grid">${cells}</div>`, `fx-gacha fx-gacha10 ${hasSSR ? 'gx-SSR' : 'gx-SR'} skippable`, 2400);
   },
 
   // シャッフル（カードが広がって集まる）

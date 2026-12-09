@@ -283,7 +283,7 @@ const Gacha = {
     else Bag.add(id);
     Save.store();
     Sound.play(r === 'R' ? 'buy' : 'heal');
-    if (r === 'SSR' && !G.fast) FX.superFlash();
+    if (!quiet && !G.fast) FX.gacha(r, ITEMS[id].icon, ITEMS[id].name);
     if (!quiet) render();
   },
   // 10連：あふれたらそこで止めて、売るか入れかえるかを選ぶ
@@ -297,6 +297,7 @@ const Gacha = {
       if (G.gachaOver) { if (i < 9) got.stopped = `カバンがいっぱいなので${i + 1}回で止めたよ（残りのお金は使ってない）`; break; }
     }
     G.gachaMulti = got;
+    if (!G.fast && got.length) FX.gacha10(got);
     render();
   },
   // あふれたアイテムをそのまま売る

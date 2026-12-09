@@ -517,6 +517,39 @@ h1.gold { color: #d49a00; text-shadow: 0 2px 0 #fff3b0, 0 4px 0 #a87400; }
 .fx-super { position: absolute; inset: 0; background: radial-gradient(circle, #fff 0%, #fff6b0cc 40%, transparent 75%); animation: superFlash .9s ease-out both; display: flex; align-items: center; justify-content: center; }
 .sf-text { font-size: 2.2em; font-weight: bold; color: #ff8a00; text-shadow: 0 3px 0 #fff, 0 0 16px #ffd84d; animation: ciEmoji .9s both; }
 @keyframes superFlash { 0% { opacity: 0; } 12% { opacity: 1; } 60% { opacity: .9; } 100% { opacity: 0; } }
+/* ガチャ演出 */
+.fx-gacha { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; animation: gxBg 1.7s ease-out both; }
+.fx-gacha10 { animation: gxBg 2.4s ease-out both; }
+.fx-gacha.gx-R { background: radial-gradient(circle, #bfe3ffcc 0%, #3a7bd5aa 45%, #12263add 100%); }
+.fx-gacha.gx-SR { background: radial-gradient(circle, #f3d1ffcc 0%, #8e44adaa 45%, #2a1238dd 100%); }
+.fx-gacha.gx-SSR { background: radial-gradient(circle, #fff7c4ee 0%, #f5b921bb 45%, #4a2c00dd 100%); }
+@keyframes gxBg { 0% { opacity: 0; } 8% { opacity: 1; } 84% { opacity: 1; } 100% { opacity: 0; } }
+.gx-rays { position: absolute; width: 160vmax; height: 160vmax; left: 50%; top: 50%; transform: translate(-50%, -50%); background: repeating-conic-gradient(#ffffff30 0 12deg, transparent 12deg 24deg); border-radius: 50%; animation: gxSpin 7s linear infinite; }
+@keyframes gxSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.gx-machine { position: relative; font-size: 110px; filter: drop-shadow(0 0 24px #fff); animation: gxShake .85s ease-in both; }
+@keyframes gxShake { 0% { transform: scale(.6); opacity: 0; } 15% { opacity: 1; transform: scale(1) rotate(0); } 30% { transform: rotate(-7deg) scale(1.05); } 45% { transform: rotate(7deg) scale(1.1); } 60% { transform: rotate(-10deg) scale(1.16); } 75% { transform: rotate(10deg) scale(1.24); opacity: 1; } 92%, 100% { transform: scale(2.2); opacity: 0; } }
+.gx-burst { position: absolute; text-align: center; animation: gxPop 1.7s ease-out both; }
+@keyframes gxPop { 0%, 50% { opacity: 0; transform: scale(.2); } 60% { opacity: 1; transform: scale(1.25); } 70% { transform: scale(1); } 88% { opacity: 1; } 100% { opacity: 0; transform: scale(1.05); } }
+.gx-icon { font-size: 96px; filter: drop-shadow(0 0 30px #fff); }
+.gx-rarity { font-size: 34px; font-weight: 900; color: #fff; letter-spacing: .12em; text-shadow: 0 2px 0 #0006, 0 0 18px #fff; }
+.gx-name { font-size: 20px; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000a; }
+.gx-sparks i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px #fff; opacity: 0; animation: gxSpark 1.7s ease-out both; }
+.gx-sparks i:nth-child(1) { --dx: -150px; --dy: -110px; } .gx-sparks i:nth-child(2) { --dx: 150px; --dy: -100px; }
+.gx-sparks i:nth-child(3) { --dx: -180px; --dy: 30px; } .gx-sparks i:nth-child(4) { --dx: 180px; --dy: 40px; }
+.gx-sparks i:nth-child(5) { --dx: -90px; --dy: -170px; } .gx-sparks i:nth-child(6) { --dx: 90px; --dy: -170px; }
+.gx-sparks i:nth-child(7) { --dx: -120px; --dy: 130px; } .gx-sparks i:nth-child(8) { --dx: 120px; --dy: 130px; }
+.gx-sparks i:nth-child(9) { --dx: 0px; --dy: -190px; } .gx-sparks i:nth-child(10) { --dx: 0px; --dy: 170px; }
+.gx-sparks i:nth-child(11) { --dx: -200px; --dy: -50px; } .gx-sparks i:nth-child(12) { --dx: 200px; --dy: -40px; }
+.gx-sparks i:nth-child(13) { --dx: -60px; --dy: 180px; } .gx-sparks i:nth-child(14) { --dx: 60px; --dy: -190px; }
+@keyframes gxSpark { 0%, 50% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.2); } }
+.gx10-grid { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 16px; width: min(92vw, 430px); }
+.gx10-cell { background: #ffffff22; border: 2px solid #ffffff88; border-radius: 14px; padding: 8px 2px; text-align: center; opacity: 0; animation: gx10Pop .45s ease-out both; }
+.gx10-cell span { font-size: 32px; display: block; }
+.gx10-cell small { color: #fff; font-weight: 700; font-size: 11px; }
+.gx10-SR { border-color: #d98cff; box-shadow: 0 0 12px #b04fe8; }
+.gx10-SSR { border-color: #ffd94d; box-shadow: 0 0 18px #ffb400; background: #ffec9e33; }
+@keyframes gx10Pop { 0% { opacity: 0; transform: scale(.3) rotate(-10deg); } 70% { transform: scale(1.15); } 100% { opacity: 1; transform: scale(1); } }
+.gx10-title { position: absolute; top: 10%; width: 100%; text-align: center; font-size: 26px; font-weight: 900; color: #fff; text-shadow: 0 2px 0 #0006, 0 0 16px #fff; animation: gxPop 2.4s ease-out both; }
 .cust.cutin { animation: cutIn .45s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes cutIn { 0% { transform: translateY(-40px) scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
 /* 深夜シフト */
