@@ -825,8 +825,8 @@ const SKILL_CARDS = {
   },
   kanban: {
     name: '看板娘スマイル', cost: 2, type: 'skill', rarity: 'skill',
-    text: '並んでいる全員に\n接客(このステージ使った\nカードの枚数×2)\n1ステージに1回',
-    play: (g) => { const n = g.playedThisTurn * 2 + g.skillUp(); g.waiting().forEach(c => g.serve(c, n, false)); },
+    text: '並んでいる全員に\n接客(このステージ使った\nカードの枚数ぶん\n6枚まで×2・以降は×1)\n1ステージに1回',
+    play: (g) => { const p = g.playedThisTurn; const n = (p <= 6 ? p * 2 : p + 6) + g.skillUp(); g.waiting().forEach(c => g.serve(c, n, false)); },
   },
   kousoku: {
     name: '無言の高速レジ', cost: 1, type: 'skill', rarity: 'skill',
@@ -866,10 +866,11 @@ const SKILL_AWAKE = {
 Object.assign(SKILL_CARDS, {
   kanban_x: {
     name: '町いちばんの看板娘', cost: 2, type: 'skill', rarity: 'skill', awake: true,
-    text: '並んでいる全員に\n接客(このステージ使った\nカードの枚数×2)\n＋全員のイライラ0\n1ステージに1回',
+    text: '並んでいる全員に\n接客(このステージ使った\nカードの枚数ぶん\n6枚まで×2・以降は×1)\n＋全員のイライラ0\n1ステージに1回',
     play: (g) => {
       g.addLog('海枝「いらっしゃいませ〜！ 今日もいい日になりますように！」 お店じゅうが笑顔に！');
-      const n = g.playedThisTurn * 2 + g.skillUp();
+      const p = g.playedThisTurn;
+      const n = (p <= 6 ? p * 2 : p + 6) + g.skillUp();
       g.waiting().forEach(c => g.serve(c, n, false));
       g.waiting().forEach(c => { c.irr = 0; });
     },
