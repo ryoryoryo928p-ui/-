@@ -421,7 +421,7 @@ const G = {
     if (dr && dr.noBring) this.bring = null;
     if (dr && dr.hpMinus) { this.player.maxHp = Math.max(1, this.player.maxHp - dr.hpMinus); this.player.hp = this.player.maxHp; }
     this.pendingItem = null;
-    this.pickLeft = 0; this.pendingPick = 0; this.doubleNext = 0; this.extraPick = false; this.studyPick = false;
+    this.pickLeft = 0; this.pendingPick = 0; this.doubleNext = 0; this.gumNext = 0; this.extraPick = false; this.studyPick = false;
     // カーナくん：覚えたボーナス
     this.learned = { good: 0, normal: 0, claim: 0 };
     if (charmDef(this.charId).id === 'tangocho') this.learned[pick(['good', 'normal', 'claim'])] = 1;
@@ -1131,7 +1131,7 @@ const G = {
     if (!n) popText('player', '😌イライラ0（対象なし）', 'guard');
     this.addLog(n ? `${n}人のイライラが0になった` : '（いまイライラしている人はいなかった）');
   },
-  // このステージの接客の倍率（ミントガム×2・神対応マニュアル×3）
+  // このステージの接客の倍率（神対応マニュアル×3）
   multTurn(x) { this.player.powers.mult = { t: this.turnIdx + 1, x: Math.max(x, this.turnMult()) }; },
   turnMult() { const m = this.player && this.player.powers.mult; return m && m.t === this.turnIdx + 1 ? m.x : 1; },
   // カードの接客にのるボーナスの内訳（使う前に見せる用にも使う）
@@ -1506,7 +1506,14 @@ const G = {
       if (second) { this._shadowing = true; floatText(`cust-${second.key}`, '🔮', 'guard'); this.serve(second, amount, false); this._shadowing = false; }
     }
     let total = amount + (this.cardBonus || 0);
-    total *= this.turnMult();   // ミントガム・神対応マニュアル：このステージ接客×2・×3
+    total *= this.turnMult();   // 神対応マニュアル：このステージ接客×3
+    // ミントガム：次の接客カード1回だけ2倍（必殺・パッシブ接客には乗らない）
+    if (this.inServeCard && !this._shadowing && this.gumNext > 0) {
+      this.gumNext--;
+      total *= 2;
+      floatText('player', '🍃ガム！ 接客2倍', 'heal');
+      this.addLog('🍃 ミントガム：接客が2倍になった！');
+    }
     // スマホに夢中な客：最初の接客カードは効果半分（注意するでスマホをしまうまで）
     if (this.inServeCard && CUSTOMERS[c.id].phone && !c.phoneOff && !c.halfUsed) {
       c.halfUsed = true;
@@ -3240,6 +3247,7 @@ function renderScreen() {
           ${p.nextBonus ? `<div class="pw nori">次の接客+${p.nextBonus}</div>` : ''}
           ${G.turnBonus ? `<div class="pw">このステージ接客+${G.turnBonus}</div>` : ''}
           ${G.turnMult() > 1 ? `<div class="pw nori">✨このステージ接客×${G.turnMult()}</div>` : ''}
+          ${G.gumNext ? `<div class="pw nori">🍃次の接客カード ×2（${G.gumNext}回分）</div>` : ''}
           ${p.powers.calmTurn === G.turnIdx + 1 ? '<div class="pw">🪧イライラ止め</div>' : ''}
           ${p.powers.gunte ? `<div class="pw">${G.playedThisTurn === 0 ? '🧤次の1枚コスト-1' : '🧤軍手（次のステージ）'}</div>` : ''}
           ${p.powers.yusen ? `<div class="pw">📻あと${4 - (G.playedThisTurn % 4)}枚でイライラ-1</div>` : ''}

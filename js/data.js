@@ -1469,7 +1469,7 @@ const ITEMS = {
   ryokucha: { name: '緑茶',         icon: '🍵', price: 900,  lv: 2, text: 'メンタル+6・ガード+3',  hot: 'mental', use: (g) => { g.gainMental(6); g.gainGuard(3); } },
   smile0:  { name: 'スマイル0円',   icon: '😊', price: 700,  lv: 3, text: '並んでいる全員のイライラ0', hot: 'irr', use: (g) => g.calmAll() },
   kago:    { name: '追加のカゴ',   icon: '🧺', price: 1200, lv: 5, text: '前から3人に接客5',      hot: 'crowd', use: (g) => g.front(3).forEach(c => g.serve(c, 5, false)) },
-  gum:     { name: 'ミントガム',   icon: '🍃', price: 900,  lv: 6, text: 'このステージ、接客が2倍', hot: 'serve', use: (g) => g.multTurn(2) },
+  gum:     { name: 'ミントガム',   icon: '🍃', price: 900,  lv: 6, text: '次の接客カード1回だけ\n接客が2倍（必殺は対象外）', hot: 'serve', use: (g) => { g.gumNext = (g.gumNext || 0) + 1; } },
   honey:   { name: 'はちみつレモン', icon: '🍋', price: 1000, lv: 2, text: '次の「注意する」がタダ（体力・メンタル0）。持っているだけで自動で使われる', use: (g) => { g.player.powers.honey = 1; } },
   gunte:   { name: '軍手',         icon: '🧤', price: 2000, lv: 4, text: 'このシフト中ずっと、毎ステージ最初のカードのコスト-1', hot: 'early', use: (g) => { g.player.powers.gunte = 1; } },
   yusen:   { name: '有線放送',     icon: '📻', price: 1800, lv: 7, text: 'このシフト中ずっと、カード4枚ごとに全員のイライラ-1', hot: 'early', use: (g) => { g.player.powers.yusen = 1; } },
