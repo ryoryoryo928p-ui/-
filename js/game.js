@@ -475,8 +475,8 @@ const G = {
     const lv = curLevel();
     return Object.keys(CARDS).filter(k => {
       const d = CARDS[k];
-      // レアカードは同じものを1枚までしか持てない（持っているレアは出てこない）
-      if (rarity === 'rare' && this.deck.some(c => c.id === k)) return false;
+      // レアカードと unique カードは同じものを1枚までしか持てない（持っているものは出てこない）
+      if ((rarity === 'rare' || d.unique) && this.deck.some(c => c.id === k)) return false;
       // 田原くん：ほかの店員の専用カード（レア以外）も出る
       const other = CHARS[this.charId] && CHARS[this.charId].helper && rarity !== 'rare' && d.char && !['fukushu'].includes(k);
       return d.rarity === rarity && (!d.char || d.char === this.charId || other) && (d.lv || 1) <= lv;
