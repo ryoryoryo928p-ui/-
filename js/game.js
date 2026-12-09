@@ -470,6 +470,12 @@ const G = {
     const base = MODES[this.mode].days > 1 ? `${DAY_NAMES[this.day]}曜日` : '単発シフト';
     return this.night ? `🌙${base}` : base;
   },
+  // ステージが進むごとの手間の倍率（前半は緩やか、休憩を挟むと一段上がる。ボスの手間にはかけない）
+  stageScale() {
+    const lay = this.layout || SHIFT;
+    const rests = lay.slice(0, this.turnIdx).filter(x => x.rest).length;
+    return 1 + 0.03 * this.turnIdx + 0.10 * rests;
+  },
   // 今のバイトレベルで出るカード
   cardPool(rarity) {
     const lv = curLevel();
@@ -547,7 +553,7 @@ const G = {
     if (midBoss) ids.push(fb.mid);
     // Lv20〜：ふつうのステージに、たまに通りすがりの伝説のクレーマーがまぎれる
     if (!t.boss && this.turnIdx > 0 && devFix('stray', df.stray && Math.random() < STRAY_BOSS.chance)) ids.push('bossStray');
-    const scale = (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * df.need;
+    const scale = (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * df.need * this.stageScale();
     const bossN = fb.ids.length;
     this.queue = ids.map((id, i) => {
       // 最後のボスの手間は難易度で決まる（軍団は人数で割る）
@@ -806,7 +812,7 @@ const G = {
     this.addLog('店長「ここは私が対応するよ」');
   },
   addCustomer(id) {
-    const need = Math.max(this.diff().minNeed || 1, Math.round(CUSTOMERS[id].need * (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * this.diff().need));
+    const need = Math.max(this.diff().minNeed || 1, Math.round(CUSTOMERS[id].need * (DAY_NEED_SCALE[this.day] || 1) * NEED_SCALE * this.diff().need * this.stageScale()));
     const key = this.nextKey();
     this.queue.push({ key, id, need, rest: need, done: false, pat: this.patFor(id), no: this.nextNo(id) });
     this.addCame(1);
