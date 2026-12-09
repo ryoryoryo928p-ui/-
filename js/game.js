@@ -2076,11 +2076,15 @@ const G = {
   },
   shopRemove(cardUid) {
     if (!this.shop.removing) return;
-    this.money -= SHOP.removePrice;
-    this.deck = this.deck.filter(c => c.uid !== cardUid);
-    this.shop.removing = false;
-    this.shop.removed = true;
-    render();
+    const c = this.deck.find(x => x.uid === cardUid);
+    if (!c) return;
+    askConfirm('カードを外しますか？', `「${CARDS[c.id].name}」をデッキから外します（${SHOP.removePrice.toLocaleString()}円）。取り消しはできません。`, '外す', () => {
+      this.money -= SHOP.removePrice;
+      this.deck = this.deck.filter(x => x.uid !== cardUid);
+      this.shop.removing = false;
+      this.shop.removed = true;
+      render();
+    });
   },
   nextDay() {
     this.day++;
@@ -2169,10 +2173,13 @@ const G = {
   restRemove(cardUid) {
     if (this.restInfo.removed) return;
     const c = this.deck.find(x => x.uid === cardUid);
-    this.deck = this.deck.filter(x => x.uid !== cardUid);
-    for (const pile of ['drawPile', 'discard', 'hand']) this[pile] = this[pile].filter(x => x.uid !== cardUid);
-    this.restInfo.removed = c.id;
-    render();
+    if (!c) return;
+    askConfirm('カードを外しますか？', `「${CARDS[c.id].name}」をデッキから外します。取り消しはできません。`, '外す', () => {
+      this.deck = this.deck.filter(x => x.uid !== cardUid);
+      for (const pile of ['drawPile', 'discard', 'hand']) this[pile] = this[pile].filter(x => x.uid !== cardUid);
+      this.restInfo.removed = c.id;
+      render();
+    });
   },
   restAction(kind) {
     const p = this.player;
