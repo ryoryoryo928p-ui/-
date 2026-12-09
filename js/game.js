@@ -2598,6 +2598,52 @@ function bagConfirmModal() {
     <div class="evchoices"><button class="evbtn" onclick="G.pickBag('${id}')"><b>持ち込む</b><small>消費の確定は最初のカードを使う時</small></button><button class="evbtn ghostbtn" onclick="G.bagConfirm=null; render()"><b>やめる</b><small>ほかのアイテムを選ぶ</small></button></div>
   </div></div>`;
 }
+// 山札・捨て札の中身と、発動中の心得（パワー）の一覧
+function pileGroupHTML(cards) {
+  const m = new Map();
+  cards.forEach(c => m.set(c.id, (m.get(c.id) || 0) + 1));
+  const rows = [...m.entries()].sort((a, b) => (CARDS[a[0]].cost - CARDS[b[0]].cost) || CARDS[a[0]].name.localeCompare(CARDS[b[0]].name))
+    .map(([id, n]) => `<div class="evbtn"><b>${esc(CARDS[id].name)}${n > 1 ? ` ×${n}` : ''}</b><small>コスト${CARDS[id].cost}・${esc((CARDS[id].text || '').split('\n')[0])}</small></div>`).join('');
+  return rows || '<p class="hint">（なし）</p>';
+}
+function activePowerList() {
+  const p = G.player.powers, out = [];
+  if (p.plus) out.push(`✨ 接客カード+${p.plus}`);
+  if (p.regen) out.push(`💗 ステージ終了時のメンタル回復+${p.regen}`);
+  if (p.offer) out.push(`🃏 毎ステージ最初の選択肢+${p.offer}枚`);
+  if (p.guardTurn) out.push(`🛡️ 毎ステージ開始時ガード+${p.guardTurn}`);
+  if (p.firstPlus) out.push(`🚀 毎ステージ最初の接客+${p.firstPlus}`);
+  if (p.drawServe) out.push(`⚡ カードを使うたび先頭に接客${p.drawServe}`);
+  if (p.luck) out.push(`🍀 大成功の確率+${Math.round(p.luck * 100)}%`);
+  if (p.gossipCap) out.push(`💬 世間話の上限+${p.gossipCap}`);
+  if (p.gossipPlus) out.push(`💬 世間話+${p.gossipPlus}`);
+  if (p.chiefEvery) out.push(`📣 お会計${p.chiefEvery}人ごとに応援が来る`);
+  if (p.shadow) out.push(`🔮 接客が先頭2人に入る（あと${p.shadow}人ぶん）`);
+  if (p.gunte) out.push('🧤 毎ステージ最初のカードのコスト-1');
+  if (p.yusen) out.push('📻 カード4枚ごとに全員のイライラ-1');
+  if (p.angel) out.push('🪽 体力0で1回だけ全回復して復活');
+  if (p.honey) out.push('🍋 次の「注意する」がタダ');
+  if (p.calmTurn === G.turnIdx + 1) out.push('🪧 このステージはイライラがたまらない');
+  if (p.noDojiTurn === G.turnIdx + 1) out.push('🎀 このステージはドジらない');
+  if (G.turnMult() > 1) out.push(`✨ このステージ接客×${G.turnMult()}`);
+  return out;
+}
+function pileModal() {
+  const powers = activePowerList();
+  return `<div class="modal"><div class="modal-in evbox">
+    <h2>📚 山札・捨て札・心得</h2>
+    <h3>🃏 山札（${G.drawPile.length}枚・順番はランダム）</h3>
+    <div class="evchoices">${pileGroupHTML(G.drawPile)}</div>
+    <h3>🗑️ 捨て札（${G.discard.length}枚）</h3>
+    <div class="evchoices">${pileGroupHTML(G.discard)}</div>
+    ${G.benched && G.benched.length ? `<h3>⏸ ステージ除外（${G.benched.length}枚）</h3><div class="evchoices">${pileGroupHTML(G.benched)}</div>` : ''}
+    <h3>🎒 デッキ全体（${G.deck.length}枚）</h3>
+    <div class="evchoices">${pileGroupHTML(G.deck)}</div>
+    <h3>✨ 発動中の心得（${powers.length}）</h3>
+    <div class="evchoices">${powers.length ? powers.map(t => `<div class="evbtn"><b>${t}</b></div>`).join('') : '<p class="hint">（なし）</p>'}</div>
+    <div class="evchoices"><button class="evbtn ghostbtn" onclick="G.pileView=false; render()"><b>閉じる</b></button></div>
+  </div></div>`;
+}
 function bringModal() {
   return `<div class="modal"><div class="modal-in evbox">
     <h2>🎁 今日の持ち込みアイテム</h2>
@@ -3324,7 +3370,7 @@ function renderScreen() {
         </div>
       </div>
       ${G.items.some(Boolean) ? itemBar(true, true) : ''}
-      <div class="piles">山札${G.drawPile.length}・捨て札${G.discard.length}・このステージ${G.playedThisTurn}枚${G.waiting().length && CHARS[G.charId].irrEvery === 1 ? '・<b class="irrwarn">1枚ごとに全員😤+1</b>' : ''}${G.waiting().length && CHARS[G.charId].irrEvery !== 1 ? `・${G.playedThisTurn % IRR_EVERY === IRR_EVERY - 1 ? '<b class="irrwarn">次で全員😤+1</b>' : '次はクレーマーだけ😤+1'}` : ''}</div>
+      <div class="piles" style="cursor:pointer" onclick="G.pileView=true; render()">山札${G.drawPile.length}・捨て札${G.discard.length}・このステージ${G.playedThisTurn}枚・<u>📚中身と心得を見る</u>${G.waiting().length && CHARS[G.charId].irrEvery === 1 ? '・<b class="irrwarn">1枚ごとに全員😤+1</b>' : ''}${G.waiting().length && CHARS[G.charId].irrEvery !== 1 ? `・${G.playedThisTurn % IRR_EVERY === IRR_EVERY - 1 ? '<b class="irrwarn">次で全員😤+1</b>' : '次はクレーマーだけ😤+1'}` : ''}</div>
       ${Save.data.plays < 2 && G.turnIdx === 0 ? '<div class="costhint">💡 カード左上の数字＝必要なメンタル💗。「😤あと◯」＝キレるまでのカード枚数</div>' : ''}
       ${frontBand(next)}
       <div class="hand">${hand}</div>
@@ -3332,6 +3378,7 @@ function renderScreen() {
       ${!G.event && G.pendingItem ? swapModal() : ''}
       ${!G.event && G.bagChoice && !G.bagConfirm ? bagPickModal() : ''}
       ${G.bagConfirm ? bagConfirmModal() : ''}
+      ${G.pileView ? pileModal() : ''}
       ${!G.event && !G.bagChoice && G.bringChoice ? bringModal() : ''}
       ${G.reorderPick ? reorderModal() : ''}
       ${G.tutorial && G.tutorial.phase === 'clear' ? Tut.resultModal() : ''}
