@@ -439,8 +439,9 @@ const G = {
       this.bring = this.bringChoice[0];
     }
     if (this.bring === 'cream') { this.player.maxMental += BRING_CREAM_MENTAL; this.player.mental = this.player.maxMental; }
-    // カバンからアイテムを1個持っていける（使ったら在庫-1、使わなければカバンに戻る）
+    // カバンからアイテムを1個持っていける（使ったら在庫-1、使わなければカバンに戻る。ただしSSR/LRは下記ルール）
     this.bagItem = null; this.bagUsed = false;
+    this.bagCommit = false; this.bagCommitDone = false; this.bagConfirm = null; this._bagBackup = null;
     this.bagChoice = (Bag.total() > 0 || devOn()) && !(dr && dr.noBring) && !this.tutorial;
     // キャラ詳細で先に選んであれば、そのまま持っていく（在庫がなければ出勤してから選ぶ）
     if (this.bagChoice && this.bagPre === 'none') this.bagChoice = false;
@@ -709,6 +710,7 @@ const G = {
     const d = CARDS[c.id];
     const cost = this.cardCost(d);
     if (!this.canPay(cost)) { toast('メンタルも体力も足りない…'); return; }
+    this.commitBag();   // SSR/LRの持ち込みは、最初のカードを使った時点で消費が確定する
     this._devPre = { hp: this.player.hp, mental: this.player.mental, logLen: (this.fullLog || []).length };   // 詳細ログ：コストを払う前の数字
     if (this.player.powers.gunte && this.playedThisTurn === 0 && d.cost > 0) this.fxNote(null, '🧤軍手 コスト-1', `🧤 軍手：最初のカード「${d.name}」のコスト-1（${cost}）`, 'guard');
     if (this.turnCostUp && this.playedThisTurn === 0) this.histLog(`　⚠️ レジ故障・停電：このステージのカードはコスト+${this.turnCostUp}`);
@@ -903,14 +905,23 @@ const G = {
   // カバンから持っていくアイテムを選ぶ（null で持っていかない）
   pickBag(id) {
     if (!this.bagChoice) return;
+    // SSR/LR（不死鳥のエプロンを除く）は「持ち込んだら消費」が確定するので、まず確認を挟む
+    if (id && this.isBagCommit(id) && this.bagConfirm !== id) { this.bagConfirm = id; render(); return; }
+    this.bagConfirm = null;
     if (id && !this.applyBag(id, true)) return;
     this.bagChoice = false;
     render();
   },
+  // 持ち込んだら（使わなくても）消費されるアイテムか：SSR/LR。ただし不死鳥のエプロンは「発動しなければ戻る」が仕様なので対象外
+  isBagCommit(id) { const r = itemRarity(id); return (r === 'SSR' || r === 'LR') && id !== 'fushicho'; },
   applyBag(id, loud = false) {
     {
       if (!Bag.count(id) && !devOn()) return false;
       if (this.items.length >= itemSlots(curLevel())) { if (loud) toast('持ち物がいっぱい…'); return false; }
+      // SSR/LRの持ち込みは、取り消し用にランダム持ち込みの状態を覚えておく
+      this.bagCommit = this.isBagCommit(id);
+      this.bagCommitDone = false;
+      this._bagBackup = this.bagCommit ? { bring: this.bring, bringChoice: this.bringChoice } : null;
       this.items.push(id);
       this.bagItem = id;
       this.bagUsed = false;
@@ -924,12 +935,41 @@ const G = {
     }
     return true;
   },
-  // 使わなかったカバンのアイテムを戻す（シフト終了時）
+  // 使わなかったカバンのアイテムを戻す（シフト終了時）。ただし消費が確定したSSR/LRは、残っていても取り除く
   returnBagItem() {
-    if (!this.bagItem || this.bagUsed) { this.bagItem = null; return; }
+    if (!this.bagItem) return;
+    const i = this.items.indexOf(this.bagItem);
+    if (this.bagUsed) {
+      if (this.bagCommitDone && i >= 0) this.items.splice(i, 1);   // 確定済みで未使用のまま残った分は消える
+      this.bagItem = null; this.bagCommit = false; this.bagCommitDone = false; this._bagBackup = null;
+      return;
+    }
+    if (i >= 0) this.items.splice(i, 1);
+    this.bagItem = null; this.bagCommit = false; this._bagBackup = null;
+  },
+  // SSR/LRの持ち込み確定：最初のカードを使った時点で在庫-1（使わなくても戻らない）
+  commitBag() {
+    if (!this.bagItem || !this.bagCommit || this.bagCommitDone || this.bagUsed) return;
+    this.bagCommitDone = true;
+    this.bagUsed = true;
+    Bag.take(this.bagItem); Save.store();
+    this.addLog(`🎒 持ち込んだ${ITEMS[this.bagItem].icon}${ITEMS[this.bagItem].name}の消費が確定した（使わなくても戻らない）`);
+  },
+  // SSR/LRの持ち込み取り消し：最初のカードを使う前だけ、カバンに戻してランダム持ち込みも復活させる
+  cancelBag() {
+    if (!this.bagItem || !this.bagCommit || this.bagCommitDone || this.bagUsed) return;
+    if (this.turnIdx > 0 || this.playedThisTurn > 0) return;
     const i = this.items.indexOf(this.bagItem);
     if (i >= 0) this.items.splice(i, 1);
-    this.bagItem = null;
+    const bk = this._bagBackup || {};
+    const p = this.player;
+    this.bring = bk.bring || null;
+    this.bringChoice = bk.bringChoice || null;
+    if (this.bring === 'cream') { p.maxMental += BRING_CREAM_MENTAL; p.mental += BRING_CREAM_MENTAL; }
+    if (this.night && this.bring === 'neckwarmer') { p.maxHp += 2; p.hp += 2; }
+    this.addLog(`🎒 ${ITEMS[this.bagItem].icon}${ITEMS[this.bagItem].name}の持ち込みを取り消した（カバンに戻した）`);
+    this.bagItem = null; this.bagCommit = false; this._bagBackup = null;
+    render();
   },
   // 持ち込みアイテムを2つから選ぶ（Lv25〜）
   pickBring(id) {
@@ -2536,11 +2576,20 @@ function reorderModal() {
 // 持ち込みアイテムを2つから選ぶ画面（Lv25〜）
 const RARITY_LABEL = { LR: '<span class="rar rar-LR">LR</span>', SSR: '<span class="rar rar-SSR">SSR</span>', SR: '<span class="rar rar-SR">SR</span>', R: '<span class="rar rar-R">R</span>' };
 function bagPickModal() {
-  const rows = RARITIES.map(r => GACHA.pool[r].filter(id => Bag.count(id) || devOn()).map(id => `<button class="evbtn" onclick="G.pickBag('${id}')"><b>${RARITY_LABEL[r]} ${ITEMS[id].icon} ${esc(ITEMS[id].name)} <small>×${devOn() ? '∞（開発）' : Bag.count(id)}</small></b><small>${esc(ITEMS[id].text)}</small></button>`).join('')).join('');
+  const rows = RARITIES.map(r => GACHA.pool[r].filter(id => Bag.count(id) || devOn()).map(id => `<button class="evbtn" onclick="G.pickBag('${id}')"><b>${RARITY_LABEL[r]} ${ITEMS[id].icon} ${esc(ITEMS[id].name)} <small>×${devOn() ? '∞（開発）' : Bag.count(id)}</small></b><small>${esc(ITEMS[id].text)}${G.isBagCommit(id) ? ' ※持ち込んだら使わなくても消費（最初のカードの前なら取消OK）' : ''}</small></button>`).join('')).join('');
   return `<div class="modal"><div class="modal-in evbox bagpick">
     <h2>🎒 カバンから1個持っていく？</h2>
-    <p class="hint">持ち込みは1個まで。カバンから選ぶと今日のランダム持ち込み${G.bringChoice ? '（2択）' : G.bring ? `（${BRING[G.bring].icon}${esc(BRING[G.bring].name)}）` : ''}はなしになるよ。使ったら在庫-1、使わなかったらカバンに戻る</p>
+    <p class="hint">持ち込みは1個まで。カバンから選ぶと今日のランダム持ち込み${G.bringChoice ? '（2択）' : G.bring ? `（${BRING[G.bring].icon}${esc(BRING[G.bring].name)}）` : ''}はなしになるよ。使ったら在庫-1、使わなかったらカバンに戻る（ただしSSR/LRは、持ち込んで最初のカードを使った時点で消費が確定する）</p>
     <div class="evchoices">${rows}<button class="evbtn ghostbtn" onclick="G.pickBag(null)"><b>カバンからは持っていかない</b><small>${G.bringChoice ? 'いつもどおり持ち込みを2つから選ぶ' : G.bring ? `いつもどおり ${BRING[G.bring].icon}${esc(BRING[G.bring].name)} を持っていく` : ''}</small></button></div>
+  </div></div>`;
+}
+function bagConfirmModal() {
+  const id = G.bagConfirm, it = ITEMS[id];
+  return `<div class="modal"><div class="modal-in evbox">
+    <h2>🎒 ${it.icon} ${esc(it.name)} を持ち込む？</h2>
+    <p class="hint">${esc(it.text)}</p>
+    <p class="hint">このアイテムはレア度が高いので、<b>持ち込んで最初のカードを使った時点で消費が確定</b>します（使わなくてもカバンに戻りません）。最初のカードを使う前なら、取り消してカバンに戻せます。</p>
+    <div class="evchoices"><button class="evbtn" onclick="G.pickBag('${id}')"><b>持ち込む</b><small>消費の確定は最初のカードを使う時</small></button><button class="evbtn ghostbtn" onclick="G.bagConfirm=null; render()"><b>やめる</b><small>ほかのアイテムを選ぶ</small></button></div>
   </div></div>`;
 }
 function bringModal() {
@@ -3275,7 +3324,8 @@ function renderScreen() {
       <div class="hand">${hand}</div>
       ${G.event && !G.eventHidden ? eventModal() : ''}
       ${!G.event && G.pendingItem ? swapModal() : ''}
-      ${!G.event && G.bagChoice ? bagPickModal() : ''}
+      ${!G.event && G.bagChoice && !G.bagConfirm ? bagPickModal() : ''}
+      ${G.bagConfirm ? bagConfirmModal() : ''}
       ${!G.event && !G.bagChoice && G.bringChoice ? bringModal() : ''}
       ${G.reorderPick ? reorderModal() : ''}
       ${G.tutorial && G.tutorial.phase === 'clear' ? Tut.resultModal() : ''}
@@ -3285,6 +3335,7 @@ function renderScreen() {
         ${G.cautionTarget() && !G.cautionUsed ? (() => { const ci = G.cautionInfo(); return `<button class="btn caution" onclick="G.caution()" ${G.busy ? 'disabled' : ''}>🗣️ 注意する<small>${ci.hp ? `💪-${ci.hp} ` : ''}💗-${ci.mental}${ci.success < 1 ? `・成功${Math.round(ci.success * 100)}%` : ''}</small></button>`; })() : ''}
         ${G.front(1)[0] ? `<button class="btn redraw" onclick="G.redraw()" ${G.canRedraw() ? '' : 'disabled'}>🔄 引き直し<small>${(G.front(1)[0].redrawn || 0) >= G.redrawMax() ? 'このお客さんには使った' : `3枚入れかえ・無料・${G.redrawMax() > 1 ? `のこり${G.redrawMax() - (G.front(1)[0].redrawn || 0)}回` : '1人1回'}`}</small></button>` : ''}
         ${G.bring === 'fue' && !G.bringUsed ? `<button class="btn fue" onclick="G.useFue()" ${G.busy ? 'disabled' : ''}>📯 笛<small>イライラ全員0</small></button>` : ''}
+        ${G.bagItem && G.bagCommit && !G.bagCommitDone && G.turnIdx === 0 && G.playedThisTurn === 0 ? `<button class="btn ghost" onclick="G.cancelBag()">🎒 持ち込み取消<small>カバンに戻す</small></button>` : ''}
         ${G.tutorial ? '' : `<button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.dailyRule() && G.dailyRule().noToilet ? 'お題で禁止' : G.toiletReady() ? `💗+${TOILET.mental}` : `ステージ${G.lastToilet + G.toiletCd() + 1}から`}</small></button>
         <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ステージ終了</button>`}
       </div></div>
