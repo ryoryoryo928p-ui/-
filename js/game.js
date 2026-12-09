@@ -1202,6 +1202,7 @@ const G = {
     if (typeof Dev !== 'undefined') Dev.before(this, `${d.type === 'skill' ? '💥必殺' : '🃏'}「${d.name}」`, d);
     const isServe = d.type === 'serve' || d.type === 'skill';
     this.cardBonus = this.bonusParts(d).reduce((a, x) => a + x.n, 0);
+    this._spUsed = false;   // 接客上手（+）は、このカードでまだ使っていない
     const pending = p.nextBonus;
     if (isServe && !this.firstServeDone) this.firstServeDone = true;
     // 石町：ドジっ子（大成功で2回、ドジで効果なし）
@@ -1553,6 +1554,11 @@ const G = {
     }
     let total = amount + (this.cardBonus || 0);
     total *= this.turnMult();   // 神対応マニュアル：このステージ接客×3
+    // 接客上手（プラスの時だけ）：1枚のカードで最初の接客にだけ乗る（多段・全体カードで何回も乗らない）
+    if (this.inServeCard && !this._shadowing) {
+      const sp = (CHARS[this.charId] && CHARS[this.charId].servePlus) || 0;
+      if (sp > 0) { if (this._spUsed) total -= sp * this.turnMult(); else this._spUsed = true; }
+    }
     // ミントガム：次の接客カード1回だけ2倍（必殺・パッシブ接客には乗らない）
     if (this.inServeCard && !this._shadowing && this.gumNext > 0) {
       this.gumNext--;
