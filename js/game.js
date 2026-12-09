@@ -232,9 +232,15 @@ const Bag = {
     return true;
   },
   sell(id) {
-    if (itemRarity(id) === 'LR') return;   // LRは売れない
+    const r = itemRarity(id);
+    if (r === 'LR') return;   // LRは売れない
+    // SR以上はワンタップで売れないように確認を挟む（Rは今まで通りワンタップ）
+    if ((r === 'SR' || r === 'SSR') && !this._sellOk) {
+      askConfirm('アイテムを売りますか？', `「${ITEMS[id].name}」（${r}）を売ります。取り消しはできません。`, '売る', () => { this._sellOk = true; this.sell(id); this._sellOk = false; });
+      return;
+    }
     if (!this.take(id)) return;
-    const v = GACHA.sell[itemRarity(id)];
+    const v = GACHA.sell[r];
     Save.data.coins += v;
     G.sellAllConfirm = false;
     Save.store();
