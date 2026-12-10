@@ -203,7 +203,7 @@ const CARDS = {
     text: '接客3',
     play: (g, t) => g.serve(t, 3),
   },
-  // ===== 海枝（元気な女子大生・アグロ） =====
+  // ===== 海枝ちゃん（元気な女子大生・アグロ） =====
   speed: { char: 'hinata',
     name: 'スピード袋詰め', cost: 1, type: 'serve', rarity: 'basic', dest: 'stay',
     text: '接客2\n次に使う接客カード+2',
@@ -322,7 +322,7 @@ const CARDS = {
     play: (g) => g.front(3).forEach(c => g.serve(c, 5, false)),
   },
 
-  // ===== 岩田舎（ぶっきらぼうな男子高校生・コンボ型） =====
+  // ===== 岩田舎くん（ぶっきらぼうな男子高校生・コンボ型） =====
   unazuku: { char: 'iwataya',
     name: '黙ってうなずく', cost: 1, type: 'guard', rarity: 'basic', dest: 'stay',
     text: 'ガード+2\n次の手札+1枚',
@@ -369,7 +369,7 @@ const CARDS = {
     play: (g, t) => g.serve(t, g.playedThisTurn * 3),
   },
 
-  // ===== 石町（ドジっ子新人・運まかせ） =====
+  // ===== 石町ちゃん（ドジっ子新人・運まかせ） =====
   awawa: { char: 'ishimachi',
     name: 'あわあわ袋詰め', cost: 1, type: 'serve', rarity: 'basic',
     text: '接客5',
@@ -517,7 +517,7 @@ const CARDS = {
     play: (g) => { g.player.powers.plus = Math.min(3, (g.player.powers.plus || 0) + 1); },
   },
 
-  // ===== 横浜さん（定年後の新人おじいちゃん・耐久型） =====
+  // ===== 田外さん（定年後の新人おじいちゃん・耐久型） =====
   y_irasshai: { char: 'yokohama',
     name: '「いらっしゃいませぇ」', cost: 1, type: 'serve', rarity: 'basic',
     text: '接客5',
@@ -559,7 +559,7 @@ const CARDS = {
     play: (g) => g.waiting().forEach(c => g.serve(c, 5, false)),
   },
 
-  // ===== 田原くん（他店から来たベテランアルバイター・オールラウンダー） =====
+  // ===== 田原さん（他店から来たベテランアルバイター・オールラウンダー） =====
   t_help: { char: 'tahara',
     name: '「ヘルプ入ります！」', cost: 1, type: 'serve', rarity: 'basic',
     text: '接客3\n次の手札+1枚',
@@ -601,7 +601,7 @@ const CARDS = {
     play: (g) => g.waiting().forEach(c => g.serve(c, 5, false)),
   },
 
-  // ===== 下国さん（スマートなメガネの次長・テクニック型） =====
+  // ===== 横浜さん（スマートなメガネの次長・テクニック型） =====
   s_kotsu: { char: 'shimokuni',
     name: 'スマートな会計', cost: 1, type: 'serve', rarity: 'basic',
     text: '接客3\nお会計できたら\n次の接客+1',
@@ -728,7 +728,7 @@ const CARDS = {
   },
 };
 
-// 石町の必殺「なんとかなれ〜！」の効果（まろ決定：メンタルは全回復→+8、大成功率は石町の大成功率）
+// 石町ちゃんの必殺「なんとかなれ〜！」の効果（まろ決定：メンタルは全回復→+8、大成功率は石町ちゃんの大成功率）
 // 💬世間話の上限（まろ決定：積み上げすぎて客が溶けるので）
 const GOSSIP_MAX = 5;
 const NANTOKA_MENTAL = 8;
@@ -767,7 +767,7 @@ const SKILL_CARDS = {
     name: 'お客様、こちらへどうぞ', cost: 2, type: 'skill', rarity: 'skill',
     text: '並んでいる人から1人\n選んで先頭にして\n接客5\n1ステージに1回',
     play: (g) => {
-      g.addLog(`下国「${pick(['お客様、こちらへどうぞ', 'お待たせいたしました。こちらのレジへどうぞ', '順番にご案内いたします'])}」`);
+      g.addLog(`横浜さん「${pick(['お客様、こちらへどうぞ', 'お待たせいたしました。こちらのレジへどうぞ', '順番にご案内いたします'])}」`);
       if (g.waiting().length <= 1) { g.cardBonus = 0; g.serve(g.front(1)[0], 5 + g.skillUp() * 2, false); return; }
       g.reorderPick = true;
     },
@@ -776,7 +776,7 @@ const SKILL_CARDS = {
     name: 'ここは任せて', cost: 3, type: 'skill', rarity: 'skill',
     text: '先頭のお客さんを\nすぐにお会計\n(大物クレーマーには接客8)\n2人目に接客3\n1ステージに1回',
     play: (g) => {
-      g.addLog(`田原「${pick(['ここは任せて。こういうの、慣れてるんで', 'うちの店ではこうやってます', 'はい、次の方どうぞ〜'])}」`);
+      g.addLog(`田原さん「${pick(['ここは任せて。こういうの、慣れてるんで', 'うちの店ではこうやってます', 'はい、次の方どうぞ〜'])}」`);
       const c = g.front(1)[0];
       if (!c) return;
       g.cardBonus = 0;
@@ -789,7 +789,7 @@ const SKILL_CARDS = {
     name: '昔はのう…', cost: 1, type: 'skill', rarity: 'skill',
     text: '長話で並んでいる\n全員のイライラ0\nメンタル+5・ガード+3\n(接客はしない)\n1ステージに1回',
     play: (g) => {
-      g.addLog(`横浜「${pick(['わしが若いころはのう、レジなんてものは…', '昔はこの辺り一面田んぼでのう…', '孫がのう、この前なあ…'])}」 みんな聞き入っている`);
+      g.addLog(`田外さん「${pick(['わしが若いころはのう、レジなんてものは…', '昔はこの辺り一面田んぼでのう…', '孫がのう、この前なあ…'])}」 みんな聞き入っている`);
       g.waiting().forEach(c => { c.irr = 0; });
       g.gainMental(5 + g.skillUp());
       g.gainGuard(3 + g.skillUp());
@@ -805,7 +805,7 @@ const SKILL_CARDS = {
     name: 'なんとかなれ〜！', cost: 2, type: 'skill', rarity: 'skill',
     text: 'ランダムで1つ起きる\n・全員に接客4\n・メンタル+8\n・全員のイライラ0\n・先頭に接客5\n・ずっこけてメンタル-2\n大成功なら上の3つ全部！\n1ステージに1回',
     play: (g) => {
-      // 大成功（石町の大成功率）なら3つ全部（全員に接客6・メンタル+8・イライラ全員0）
+      // 大成功（石町ちゃんの大成功率）なら3つ全部（全員に接客6・メンタル+8・イライラ全員0）
       if (Math.random() < nantokaCrit(g)) {
         floatText('player', '大成功！', 'heal');
         FX.superFlash();
@@ -868,7 +868,7 @@ Object.assign(SKILL_CARDS, {
     name: '町いちばんの看板娘', cost: 2, type: 'skill', rarity: 'skill', awake: true,
     text: '並んでいる全員に\n接客(このステージ使った\nカードの枚数ぶん\n6枚まで×2・以降は×1)\n＋全員のイライラ0\n1ステージに1回',
     play: (g) => {
-      g.addLog('海枝「いらっしゃいませ〜！ 今日もいい日になりますように！」 お店じゅうが笑顔に！');
+      g.addLog('海枝ちゃん「いらっしゃいませ〜！ 今日もいい日になりますように！」 お店じゅうが笑顔に！');
       const p = g.playedThisTurn;
       const n = (p <= 6 ? p * 2 : p + 6) + g.skillUp();
       g.waiting().forEach(c => g.serve(c, n, false));
@@ -883,7 +883,7 @@ Object.assign(SKILL_CARDS, {
       const n = g.hand.length;
       g.discard.push(...g.hand);
       g.hand = [];
-      g.addLog(`岩田舎「……」 ${n}枚、見えない速さで打ち抜いた！`);
+      g.addLog(`岩田舎くん「……」 ${n}枚、見えない速さで打ち抜いた！`);
       g.cardBonus = 0;
       g.serve(g.front(1)[0], n * 4 + g.skillUp() * 2);
       g.moreOptions(Math.max(1, n + 1 - OFFER_SIZE));
@@ -897,7 +897,7 @@ Object.assign(SKILL_CARDS, {
       const all = Math.random() < nantokaCrit(g);
       const picks = all ? [0, 1, 2] : shuffle([0, 1, 2, 3]).slice(0, 2);   // 覚醒版はハズレなし
       if (all) { floatText('player', '大成功！', 'heal'); FX.superFlash(); }
-      g.addLog(all ? '🌟 石町「なんとかなった〜！！」 ぜんぶうまくいった！（このステージはドジらない）' : '石町「なんとかなった〜！」（このステージはドジらない）');
+      g.addLog(all ? '🌟 石町ちゃん「なんとかなった〜！！」 ぜんぶうまくいった！（このステージはドジらない）' : '石町ちゃん「なんとかなった〜！」（このステージはドジらない）');
       picks.forEach(i => NANTOKA_FX[i](g, all));
       if (g.skillUp()) g.gainGuard(g.skillUp());
     },
@@ -940,7 +940,7 @@ Object.assign(SKILL_CARDS, {
     name: 'わしが若いころはのう…', cost: 1, type: 'skill', rarity: 'skill', awake: true,
     text: '長話で並んでいる\n全員のイライラ0\nメンタル+5・ガード+3\n＋全員に接客2\n1ステージに1回',
     play: (g) => {
-      g.addLog('横浜「わしが若いころはのう、そろばんでレジを…」 話しながら手も動いている！');
+      g.addLog('田外さん「わしが若いころはのう、そろばんでレジを…」 話しながら手も動いている！');
       g.waiting().forEach(c => { c.irr = 0; });
       g.gainMental(5 + g.skillUp());
       g.gainGuard(3 + g.skillUp());
@@ -952,7 +952,7 @@ Object.assign(SKILL_CARDS, {
     name: 'ここは全部任せて', cost: 3, type: 'skill', rarity: 'skill', awake: true,
     text: '先頭のお客さんを\nすぐにお会計\n(大物クレーマーには接客8)\n2人目に接客6\n1ステージに1回',
     play: (g) => {
-      g.addLog('田原「ここは全部任せて。どこの店でも、やることは同じなんで」');
+      g.addLog('田原さん「ここは全部任せて。どこの店でも、やることは同じなんで」');
       const c = g.front(1)[0];
       if (!c) return;
       g.cardBonus = 0;
@@ -965,7 +965,7 @@ Object.assign(SKILL_CARDS, {
     name: '段取り十割', cost: 2, type: 'skill', rarity: 'skill', awake: true,
     text: '並んでいる人から1人\n選んで先頭にして\n接客5・その人のイライラ0\nメンタル+3\n1ステージに1回',
     play: (g) => {
-      g.addLog('下国「すべて段取りどおりです。お客様、こちらへどうぞ」');
+      g.addLog('横浜さん「すべて段取りどおりです。お客様、こちらへどうぞ」');
       g.gainMental(3);
       if (g.waiting().length <= 1) { const c = g.front(1)[0]; if (c) c.irr = 0; g.cardBonus = 0; g.serve(c, 5 + g.skillUp() * 2, false); return; }
       g.reorderPick = true;
@@ -995,7 +995,7 @@ Object.assign(SKILL_CARDS, {
 // ----- キャラクター（全員レジ店員） -----
 const CHARS = {
   hinata: {
-    name: '海枝', emoji: '🙋‍♀️', icon: 'img/hinata.svg', role: '元気な女子大生バイト', style: 'アグロタイプ',
+    name: '海枝ちゃん', emoji: '🙋‍♀️', icon: 'img/hinata.svg', role: '元気な女子大生バイト', style: 'アグロタイプ',
     hp: 10, mental: 20,
     desc: '愛想をふりまいて、安いカードで次々さばくアグロ型！',
     skillCard: 'kanban',
@@ -1015,18 +1015,18 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'ochitsuki', 'aizuchi', 'aizuchi', 'bagging'],
   },
   iwataya: {
-    name: '岩田舎', emoji: '🧑', icon: 'img/iwataya.svg', role: 'ぶっきらぼうな男子高校生バイト', style: 'コンボタイプ',
+    name: '岩田舎くん', emoji: '🧑', icon: 'img/iwataya.svg', role: 'ぶっきらぼうな男子高校生バイト', style: 'コンボタイプ',
     hp: 12, mental: 15,
     ownCardDraw: 1,
     iiHalf: true,
-    passive: '手際がいい：岩田舎専用のカードを使うと、次に配られる手札（選択肢）が1枚増える（3枚→4枚…と重なる）。でも愛想がないので、いいお客さんからのメンタル回復は半分',
+    passive: '手際がいい：岩田舎くん専用のカードを使うと、次に配られる手札（選択肢）が1枚増える（3枚→4枚…と重なる）。でも愛想がないので、いいお客さんからのメンタル回復は半分',
     desc: '無口だけど手は速い。カードをどんどん引いて一気にさばくコンボ型！',
     skillCard: 'kousoku',
     charm: { id: 'earphone', icon: '🎧', name: 'イヤホン（片耳）', desc: 'お客さんにキレられてもメンタルは減らない' },
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'tebayaku', 'tebayaku', 'unazuku', 'mendou'],
   },
   ishimachi: {
-    name: '石町', emoji: '🙇‍♀️', icon: 'img/ishimachi.svg', role: 'ドジっ子新人バイト', style: 'ギャンブルタイプ',
+    name: '石町ちゃん', emoji: '🙇‍♀️', icon: 'img/ishimachi.svg', role: 'ドジっ子新人バイト', style: 'ギャンブルタイプ',
     hp: 11, mental: 20,
     unlockLv: 3,
     dojiko: { crit: 0.20, doji: 0.15, super: 0.05 },   // 大成功 35%→20%（まろ決定）
@@ -1082,7 +1082,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'i_shiji', 'i_shiji', 'i_mekubase', 'i_miwatasu'],
   },
   shimokuni: {
-    name: '下国さん', emoji: '👓', icon: 'img/shimokuni.svg', role: 'スマートに接客するメガネの次長', style: 'テクニックタイプ',
+    name: '横浜さん', emoji: '👓', icon: 'img/shimokuni.svg', role: 'スマートに接客するメガネの次長', style: 'テクニックタイプ',
     hp: 10, mental: 25,
     unlockLv: 30,
     smart: true,
@@ -1094,7 +1094,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 's_kotsu', 's_kotsu', 's_megane', 's_yudou'],
   },
   tahara: {
-    name: '田原くん', emoji: '🧢', icon: 'img/tahara.svg', role: '他店から来たヘルプのベテランアルバイター', style: 'オールラウンダータイプ',
+    name: '田原さん', emoji: '🧢', icon: 'img/tahara.svg', role: '他店から来たヘルプのベテランアルバイター', style: 'オールラウンダータイプ',
     hp: 11, mental: 22,
     unlockLv: 20,
     helper: true,
@@ -1105,12 +1105,12 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 't_help', 't_help', 't_yoso', 't_kizukai'],
   },
   yokohama: {
-    name: '横浜さん', emoji: '👴', icon: 'img/yokohama.svg', role: '定年後に始めた新人バイト', style: '耐久タイプ',
+    name: '田外さん', emoji: '👴', icon: 'img/yokohama.svg', role: '定年後に始めた新人バイト', style: '耐久タイプ',
     hp: 8, mental: 30,
     unlockLv: 15,
     servePlus: -1,
     iiDouble: true,
-    passive: 'のんびり接客：接客カードの効果がいつも-1（横浜さん専用カードは慣れているので-1なし）。でもお客さんに好かれるので、いいお客さんからのメンタル回復は2倍',
+    passive: 'のんびり接客：接客カードの効果がいつも-1（田外さん専用カードは慣れているので-1なし）。でもお客さんに好かれるので、いいお客さんからのメンタル回復は2倍',
     desc: '定年してから始めた新人。手は遅いけど、人生経験でどんなお客さんにも動じない耐久型！',
     skillCard: 'mukashi',
     charm: { id: 'rougankyo', icon: '👓', name: '老眼鏡', desc: '列の2人目のお客さんのタイプも見える' },
@@ -1304,7 +1304,7 @@ const TUTORIAL = {
     { stage: 2, info: true, title: '⑥ 装備と持ち込み',
       text: '<b>🏠部屋</b>：キャラごとの「固有アイテム」（いつでも効く装備）を付けかえられる。家具を置くとステータスもアップ。<br><b>🎒カバン</b>：ガチャやごほうびで手に入れたアイテム。出勤するときに<b>1個だけ</b>持っていける（使ったら1個へる、使わなければカバンに戻る）。<br><b>今日の持込</b>：出勤のたびにランダムで1つもらえるおまけ（水筒・笛など）。<br>キャラを選ぶ画面の「固有」「カバン」のボタンからも、その場で選べるよ' },
     { stage: 2, skill: true, title: '🌟 おまけ：必殺を使ってみる',
-      text: '画面左下の大きいカードが<b>必殺</b>（1ステージ1回）。海枝の「看板娘スマイル」は、<b>このステージで使ったカードの枚数×2</b>だけ並んでいる全員に接客。カードを2枚使ってから押してみよう。必殺を使ってもステージは終わらないよ',
+      text: '画面左下の大きいカードが<b>必殺</b>（1ステージ1回）。海枝ちゃんの「看板娘スマイル」は、<b>このステージで使ったカードの枚数×2</b>だけ並んでいる全員に接客。カードを2枚使ってから押してみよう。必殺を使ってもステージは終わらないよ',
       queue: ['kaishain', 'kaishain', 'kaishain'], need: [4, 4, 4], hp: 10, mental: 20,
       draws: TUT_REP(['egao', 'chotto', 'egao'], 10),
       check: (g) => g.skillUsed ? { ok: true, msg: '必殺で全員にまとめて接客！カードを何枚か使ってから撃つと強いよ' } : { ok: false, msg: '必殺を使わずにさばききった！↺で必殺もためせるよ' } },
@@ -1903,10 +1903,10 @@ function charLvBonus(lv) {
 // キャラLvが上がるたびに増えるセリフ（Lv1〜10）
 const CHAR_LINES = {
   chikagawa: ['あらあら、よろしくね〜', 'ねえ聞いた？ 駅前に新しいパン屋さんできたのよ', 'お客さんの顔と名前、だいたい覚えちゃった', '話してるうちに、お会計終わってるでしょ？', '常連さんのお孫さんの名前まで知ってるわよ', 'うわさ話も、使いようなのよ〜', 'クレーマーさん？ 話してみたらいい人だったわ', 'この町のことなら、なんでも聞いてちょうだい', '「近川さんと話すと元気出る」って言われちゃった', 'レジは社交場よ〜！ さあ、次の方どうぞ〜'],
-  hinata: ['いらっしゃいませー！今日もがんばります！', 'レジ打ち、だいぶ慣れてきたかも！', '常連さんに名前覚えてもらえた〜！', '笑顔は無料、でも効果は抜群！', '推しのライブ代のために、今日も稼ぐぞ〜！', 'スマイルにも磨きがかかってきた気がする！', 'クレーマーさんも、笑顔で包んじゃいます！', '後輩に「海枝さんみたいになりたい」って言われた…！', 'このレジは、わたしのステージ！', '看板娘、ここに極まれり！いらっしゃいませ〜！'],
+  hinata: ['いらっしゃいませー！今日もがんばります！', 'レジ打ち、だいぶ慣れてきたかも！', '常連さんに名前覚えてもらえた〜！', '笑顔は無料、でも効果は抜群！', '推しのライブ代のために、今日も稼ぐぞ〜！', 'スマイルにも磨きがかかってきた気がする！', 'クレーマーさんも、笑顔で包んじゃいます！', '後輩に「海枝ちゃんみたいになりたい」って言われた…！', 'このレジは、わたしのステージ！', '看板娘、ここに極まれり！いらっしゃいませ〜！'],
   oomoto: ['はいはい、今日もよろしくね', '若い子には負けてられないわよ', 'あら、そのお野菜なら今日は安いわよ', '腰は痛いけど、レジは軽快よ', 'この道20年、だてじゃないのよ', 'クレームなんて、お茶の子さいさい', 'みんなのお母さん、なんて言われちゃって', '店長より店のことは知ってるわよ', 'あと10年は現役でいくわよ', 'ベテランの意地、見せてあげるわ'],
   iwataya: ['…っす', '…まあ、慣れてきたっす', '…バイト代、ゲームに消えるんで', '…別に、楽しくなくはないっす', '…あざっす（ちょっと笑顔）', '…今日は早く上がれそうっすね', '…先輩に褒められたっす。別にうれしくないっすけど', '…クレーマー、慣れたっす', '…このレジ、わりと好きっす', '…自分、ここで働けてよかったっす'],
-  ishimachi: ['よ、よろしくお願いしますっ！', '今日は転ばないようにします…！', 'お釣り、まちがえませんでした！', '先輩のメモ、ぜんぶ覚えました！', 'ドジっても、くじけません！', '今日は大成功の予感がします！', 'お客さんに「がんばってね」って言われました！', '後輩ができたら、教えてあげたいです！', 'もうドジっ子なんて呼ばせません…たぶん！', '石町、一人前になりました！…ですよね？'],
+  ishimachi: ['よ、よろしくお願いしますっ！', '今日は転ばないようにします…！', 'お釣り、まちがえませんでした！', '先輩のメモ、ぜんぶ覚えました！', 'ドジっても、くじけません！', '今日は大成功の予感がします！', 'お客さんに「がんばってね」って言われました！', '後輩ができたら、教えてあげたいです！', 'もうドジっ子なんて呼ばせません…たぶん！', '石町ちゃん、一人前になりました！…ですよね？'],
   kana: ['よろしくおねがいします！', '「レジ袋はご利用ですか」、言えました！', '日本の「おつかれさま」、好きです', '敬語、すこしずつわかってきました', 'お客さんの顔、ぜんぶ覚えています', '漢字の値札も、もう読めます！', '「とんでもないです」の使い方、覚えました', '国の家族に、この店の話をしました', '日本語検定、合格しました！', 'このお店が、わたしの日本のホームです'],
   yokohama: ['いやあ、よろしくのう', '新人じゃが、やる気だけはあるぞい', 'ピッとするやつ、だいぶ慣れたわい', '孫にレジの話をしたら喜んでおった', '若いもんと働くのは楽しいのう', '腰はまだまだ大丈夫じゃ', '昔取った杵柄じゃ、なんでも来い', '人生、いくつになっても勉強じゃのう', 'わしの接客、ちょっと評判らしいぞい', '生涯現役じゃ！いらっしゃいませぇ！'],
   tahara: ['今日からヘルプ入ります、田原です', 'この店のレイアウト、だいたい覚えました', 'よその店より、ここの常連さん優しいっすね', 'うちの店のやり方、ちょっと試していいっすか', 'ヘルプのつもりが、すっかりなじんじゃって', 'どこの店でも、接客の基本は同じっすよ', 'ここの店長、いい人っすね', 'もうここが本店みたいなもんっす', 'どの店から呼ばれても、ここには戻ってきます', 'ヘルプ歴10年、ここが一番好きな店っす'],
@@ -1963,7 +1963,7 @@ const BOSS_BREAK = { hp: 3, mental: 3 };
 
 // ----- 💴 加入レベルが高いキャラほど、部屋の家具と店員アイテムが高い（まろ決定） -----
 // Lv50の横山がいちばん高い（×21）。持ち込みは安いまま
-// 最初の2人（海枝・岩田舎）の家具も、序盤ですぐそろわないように石町と同じ×2.2（まろ決定。店員アイテムはそのまま）
+// 最初の2人（海枝ちゃん・岩田舎くん）の家具も、序盤ですぐそろわないように石町ちゃんと同じ×2.2（まろ決定。店員アイテムはそのまま）
 const charPriceMult = (cid) => 1 + ((CHARS[cid] && CHARS[cid].unlockLv) || 0) / 2.5;
 const FURN_MIN_LV = 3;
 (() => {

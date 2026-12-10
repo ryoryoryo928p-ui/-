@@ -202,7 +202,7 @@ const FX = {
       <div class="ci-sparkles">${'<i></i>'.repeat(12)}</div>`, 'fx-cutin skippable', 750);
   },
 
-  // 石町の超大成功：画面がピカッと光る
+  // 石町ちゃんの超大成功：画面がピカッと光る
   superFlash() {
     if (G.fast) return;
     Sound.play('skill');

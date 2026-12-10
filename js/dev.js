@@ -12,7 +12,7 @@ const Dev = {
   prob: { night: 'rand', luck: 'rand', gacha: 'rand', caution: 'rand', event: 'rand', stray: 'rand' },
   PROBS: {
     night: { label: '🌙 深夜シフト', opts: [['rand', 'ランダム'], ['on', '必ず深夜'], ['off', '必ず昼']] },
-    luck: { label: '🍀 石町のドジ・大成功', opts: [['rand', 'ランダム'], ['doji', '必ずドジ'], ['crit', '必ず大成功'], ['super', '必ず超大成功'], ['none', '必ずふつう']] },
+    luck: { label: '🍀 石町ちゃんのドジ・大成功', opts: [['rand', 'ランダム'], ['doji', '必ずドジ'], ['crit', '必ず大成功'], ['super', '必ず超大成功'], ['none', '必ずふつう']] },
     gacha: { label: '🎰 ガチャのレア度', opts: [['rand', 'ランダム'], ['SSR', '必ずSSR'], ['SR', '必ずSR'], ['R', '必ずR']] },
     caution: { label: '🗣️ 注意する', opts: [['rand', 'ランダム'], ['ok', '必ず成功'], ['ng', '必ず失敗']] },
     event: { label: '🎲 接客イベント', opts: [['rand', 'ランダム'], ['on', '毎ステージ（上限まで）'], ['off', '出ない']] },

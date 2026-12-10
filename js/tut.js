@@ -114,14 +114,14 @@ const Tut = {
     let body = '';
     if (T.phase === 'intro') {
       body = `<div class="logo">🔰</div><h2>研修</h2>
-        <p>海枝といっしょに、レジの基本を3ステージで練習しよう。お客さんの並びと出てくるカードは決まっているよ。ボスは来ない。</p>
+        <p>海枝ちゃんといっしょに、レジの基本を3ステージで練習しよう。お客さんの並びと出てくるカードは決まっているよ。ボスは来ない。</p>
         <ol class="tutlist">${TUTORIAL.steps.filter(s => !s.skill).map(s => `<li>${esc(s.title.replace(/^[①-⑥]\s*/, ''))}</li>`).join('')}</ol>
         <p class="hint">失敗しても何度でもやり直せる（ペナルティなし）。${Save.data.tutorialDone ? '修了ずみ（ごほうびは1回だけ）' : `はじめて修了すると 💴${TUTORIAL.reward.coins.toLocaleString()}円＋${ITEMS[TUTORIAL.reward.item].icon}${ITEMS[TUTORIAL.reward.item].name} をもらえる`}</p>
         <div class="rowbtns"><button class="btn big" onclick="Tut.load(0)">はじめる</button></div>${quit}`;
     } else if (T.phase === 'info') {
       const cm = charmDef(G.charId);
       body = `<h2>🔰 ${esc(st.title)}</h2><div class="tutinfo">${this.text(st)}</div>
-        <div class="tutsum">いまの海枝の固有アイテム：${cm.icon}${esc(cm.name)}（${esc(cm.desc)}）<br>🎒カバンの中身：${Bag.total()}個</div>
+        <div class="tutsum">いまの海枝ちゃんの固有アイテム：${cm.icon}${esc(cm.name)}（${esc(cm.desc)}）<br>🎒カバンの中身：${Bag.total()}個</div>
         <div class="rowbtns"><button class="btn big" onclick="Tut.next()">わかった</button></div>${quit}`;
     } else if (T.phase === 'skillask') {
       body = `<h2>🌟 おまけ：必殺の体験</h2><p>最後に、キャラごとの必殺カードを1回ためしてみる？（やらなくても研修は修了あつかい）</p>

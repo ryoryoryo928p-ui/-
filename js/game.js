@@ -492,7 +492,7 @@ const G = {
       const d = CARDS[k];
       // レアカードと unique カードは同じものを1枚までしか持てない（持っているものは出てこない）
       if ((rarity === 'rare' || d.unique) && this.deck.some(c => c.id === k)) return false;
-      // 田原くん：ほかの店員の専用カード（レア以外）も出る
+      // 田原さん：ほかの店員の専用カード（レア以外）も出る
       const other = CHARS[this.charId] && CHARS[this.charId].helper && rarity !== 'rare' && d.char && !['fukushu'].includes(k);
       return d.rarity === rarity && (!d.char || d.char === this.charId || other) && (d.lv || 1) <= lv;
     });
@@ -1111,7 +1111,7 @@ const G = {
   // スキルカード（1ステージに1回）
   // キャラLv6〜9のスキル強化（0〜4）
   skillUp() { return charLvBonus(charLv(this.charId)).skill; },
-  // カードの実際のコスト（下国さん：毎ステージ最初の2枚はコスト-1／全部おぼえました！は覚えた合計で増える）
+  // カードの実際のコスト（横浜さん：毎ステージ最初の2枚はコスト-1／全部おぼえました！は覚えた合計で増える）
   cardCost(d) {
     const ch = CHARS[this.charId];
     const base = d.dyn === 'learn' ? 2 + Math.floor(this.learnTotal() / 3) : d.cost;
@@ -1119,7 +1119,7 @@ const G = {
     if (ch && ch.smart && this.playedThisTurn < (this.charm() === 'yobimegane' ? 3 : 2)) return Math.max(0, base - 1) + up;
     return base + up;
   },
-  // 下国さんのスキル：先頭にするお客さんを選ぶ
+  // 横浜さんのスキル：先頭にするお客さんを選ぶ
   isFinalBoss(c) { return isBoss(c) && !CUSTOMERS[c.id].mid; },
   pickFront(key) {
     const c = this.queue.find(x => x.key === key && !x.done);
@@ -1202,7 +1202,7 @@ const G = {
     if (isServe) {
       add('次の接客', p.nextBonus || 0);
       if (this.bring === 'densetsu') add('エプロン', 1);   // 伝説のエプロン
-      if (ch.servePlus && d.type === 'serve' && !(ch.servePlus < 0 && d.char === this.charId)) add(ch.servePlus < 0 ? '老眼' : '慣れ', ch.servePlus);   // 横浜さんの-1は自分専用カードには付かない
+      if (ch.servePlus && d.type === 'serve' && !(ch.servePlus < 0 && d.char === this.charId)) add(ch.servePlus < 0 ? '老眼' : '慣れ', ch.servePlus);   // 田外さんの-1は自分専用カードには付かない
       if (d.type === 'serve' && ch.learner && this.front(1)[0] && !CUSTOMERS[this.front(1)[0].id].noType) add('おぼえた', this.learned[this.kindGroup(this.front(1)[0])] || 0);
       if (!this.firstServeDone) add('1枚目', (p.powers.firstPlus || 0) + ((this.ff && this.ff.firstPlus) || 0) + (this.charm() === 'helpbadge' ? 2 : 0));
     }
@@ -1216,7 +1216,7 @@ const G = {
     this._spUsed = false;   // 接客上手（+）は、このカードでまだ使っていない
     const pending = p.nextBonus;
     if (isServe && !this.firstServeDone) this.firstServeDone = true;
-    // 石町：ドジっ子（大成功で2回、ドジで効果なし）
+    // 石町ちゃん：ドジっ子（大成功で2回、ドジで効果なし）
     const dj = card && CHARS[this.charId].dojiko;
     let luck = null;
     if (dj) {
@@ -1264,10 +1264,10 @@ const G = {
       this.cardBonus = 0;
       this.serve(this.front(1)[0], extraServe);
     }
-    // 岩田舎：専用カードを使うと次の選択肢+1
+    // 岩田舎くん：専用カードを使うと次の選択肢+1
     const ch = CHARS[this.charId];
     if (card && ch.ownCardDraw && d.char === this.charId) this.moreOptions(ch.ownCardDraw);
-    // 海枝：推しのキーホルダー（3枚ごとにメンタル+2・まろ決定）
+    // 海枝ちゃん：推しのキーホルダー（3枚ごとにメンタル+2・まろ決定）
     if (this.charm() === 'oshi' && this.playedThisTurn % 3 === 0 && p.mental < p.maxMental) {
       const m = Math.min(2, p.maxMental - p.mental);
       p.mental += m;
@@ -1504,7 +1504,7 @@ const G = {
       if (armSkip && ['claim', 'boss'].includes(def.kind)) continue;
       // 「+N人」にまとめられて見えていない人はイライラしない（ボスはいつも見えている）
       if (this.folded && this.folded.includes(c.key) && def.kind !== 'boss') continue;
-      // 下国さん：磨かれた名札（クレーマーも2枚ごと）
+      // 横浜さん：磨かれた名札（クレーマーも2枚ごと）
       if (claimOnly && (!isClaimer(c) || (this.charm() === 'nafuda' && def.kind === 'claim'))) continue;
       c.irr = (c.irr || 0) + 1;
       if (c.irr < max) continue;
@@ -1542,7 +1542,7 @@ const G = {
       this.addLog(`${def.name}がキレた！「${say}」`);
       FX.bubble(`cust-${c.key}`, say, 'angry');
       c.justSnapped = true;
-      // 岩田舎：イヤホンでメンタルへの文句は聞き流す
+      // 岩田舎くん：イヤホンでメンタルへの文句は聞き流す
       if (this.charm() === 'earphone' && snap.mental) {
         floatText(`cust-${c.key}`, '🎧 聞いてない', 'guard');
         this.addLog('🎧 イヤホンで文句を聞き流した（メンタルは減らない）');
@@ -1601,7 +1601,7 @@ const G = {
       if (c.rest <= 0) {
         // 近川さん：世間話で減っていた手間のぶんは、余りとして次の人へ流さない（まろ決定）
         if (c.gossipTaken && total > 0) { const cut = Math.min(total, c.gossipTaken); total -= cut; c.gossipTaken -= cut; if (cut) floatText(`cust-${c.key}`, '💬打ち止め', 'guard'); }
-        // 下国さん：手間をぴったり0にしてお会計するとメンタル+1
+        // 横浜さん：手間をぴったり0にしてお会計するとメンタル+1
         if (total === 0 && CHARS[this.charId] && CHARS[this.charId].smart) { const m = this.charm() === 'pen' ? 3 : 1; this.gainMental(m); floatText('player', `ぴったり！+${m}💗`, 'heal'); }
         // まとめ買いの大家族：さばいた時の余りが2倍
         if (CUSTOMERS[c.id].bigOverflow && total > 0 && overflow) { total *= 2; floatText(`cust-${c.key}`, '余り×2！', 'heal'); this.addLog(`👨‍👩‍👧‍👦 大家族「助かったわ〜！」 余りが2倍（${total}）になって次の人へ`); }
@@ -1617,14 +1617,14 @@ const G = {
   // いいお客さんからのメンタル回復量（扇子の効果もここで）
   goodMental(c) {
     const def = CUSTOMERS[c.id];
-    // 岩田舎は愛想がないので回復が半分
-    // 横浜さんは好かれるので回復が2倍
+    // 岩田舎くんは愛想がないので回復が半分
+    // 田外さんは好かれるので回復が2倍
     const ch = CHARS[this.charId];
     const m = (ch.iiHalf ? Math.ceil(def.done.mental / 2) : ch.iiDouble ? def.done.mental * 2 : def.done.mental) + (this.charm() === 'lip' ? 2 : 0);
     if (def.kind === 'good' && this.charm() === 'sensu') { this.waiting().forEach(x => { x.irr = Math.max(0, (x.irr || 0) - 1); }); this.addLog('🪭 扇子でひとあおぎ。みんな少し落ち着いた（イライラ-1）'); }
     return m;
   },
-  // 大元さん・下国さん：顔なじみのいいお客さんは、先頭に来た時点でメンタル回復
+  // 大元さん・横浜さん：顔なじみのいいお客さんは、先頭に来た時点でメンタル回復
   checkGreet() {
     if (!CHARS[this.charId] || !CHARS[this.charId].veteran || this.screen !== 'turn') return false;
     const c = this.front(1)[0];
@@ -1717,7 +1717,7 @@ const G = {
       this.addLog(`${def.name}「${def.doneSay}」 給料+${def.done.money}円`);
       FX.bubble(`cust-${c.key}`, def.doneSay, 'happy');
     } else if (def.done && def.done.mental) {
-      // 大元さん・下国さん（顔なじみ）は先頭に来た時点でもらっているので、会計ではもらわない
+      // 大元さん・横浜さん（顔なじみ）は先頭に来た時点でもらっているので、会計ではもらわない
       const m = c.greeted ? 0 : this.goodMental(c);
       if (m) this.gainMental(m);
       if (def.done.next) this.player.nextBonus += def.done.next;
@@ -2281,7 +2281,7 @@ const HINTS = {
   cut: '🏃このステージは割り込み客がいる！最初は並んでいないけど、カードを何枚か使うと急に先頭に割り込んでくるよ',
   shield: '✋ふせぐ＝お客さんの文句（体力・メンタルが減る）を1回なかったことにする。キレた時、またはステージ終了で残ったお客さんが文句を言って帰る時に1回ずつ使われる。今使ったカードでキレても、ちゃんとふせげるよ（次のステージには消える）',
   more: '🃏「手札+1枚」は、次に配られる選択肢が1枚増えるってこと（3枚→4枚）。重ねればもっと増えるよ',
-  earphone: '🎧「聞いてない」は岩田舎のイヤホン片耳の効果。キレられても文句を聞き流して、メンタルが減らない（体力のダメージは受ける）',
+  earphone: '🎧「聞いてない」は岩田舎くんのイヤホン片耳の効果。キレられても文句を聞き流して、メンタルが減らない（体力のダメージは受ける）',
   hppay: '💪 メンタルが足りない分は、体力で払ったよ（無理して働く）。カードに「💪-1」と出ているのが体力で払う分。体力が0になる使い方はできないよ',
   pinch: '✨ 光っている持ち物は「今使うと効く」合図。1回きりだから、ピンチのときは遠慮なく使おう',
   overflow: '💡 接客であまった分は、次のお客さんに流れるよ（オーバーフロー）。手間3の人に接客5なら、残り2は2人目へ',
@@ -2499,7 +2499,7 @@ function rareModal() {
     <button class="btn ghost" onclick="G.pickRare(null)">入れない</button>
   </div></div>`;
 }
-// 下国さんのスキル：先頭にするお客さんを選ぶ画面
+// 横浜さんのスキル：先頭にするお客さんを選ぶ画面
 // ===== 長押し（カード・持ち物・お客さん）で詳しい説明 =====
 // 通常のタップはそのまま。0.45秒押しっぱなしで説明が出て、そのときは指を離しても使わない
 const DEST_HELP = {
@@ -3125,7 +3125,7 @@ function renderScreen() {
              😣 ステージ終了時に残ったお客さんは、<b>体力💪</b>や<b>メンタル💗</b>を削ってくる<br>
              😤 カードを使うと並んでいる人の<b>イライラ</b>がたまる（クレーマーは毎回、ほかの人は2枚ごと）。満タンになるとその場で文句を言われる<br>
              😌 列が長くて「+N人」にまとめられている人は、見えていない間は<b>イライラしない</b>（ボスはいつも見えていて、イライラもたまる）<br>
-             🗣️ <b>注意する</b>：先頭の非常識なお客さんを帰らせる（体力-${CAUTION.hp}・メンタル-${CAUTION.mental}、成功${Math.round(CAUTION.success * 100)}%、1ステージ1回。大元さんはコスト半分、岩田舎は必ず成功）。成功すると並んでいる全員のイライラ-1、たまに次の人がお礼でメンタル+3<br>
+             🗣️ <b>注意する</b>：先頭の非常識なお客さんを帰らせる（体力-${CAUTION.hp}・メンタル-${CAUTION.mental}、成功${Math.round(CAUTION.success * 100)}%、1ステージ1回。大元さんはコスト半分、岩田舎くんは必ず成功）。成功すると並んでいる全員のイライラ-1、たまに次の人がお礼でメンタル+3<br>
              🛡️ <b>ガード</b>で体力ダメージを防げる<br>
              ✋ <b>ふせぐ</b>：お客さんの文句（キレた時・ステージ終了で残った時）を1回まるごとなかったことにする。そのカードでキレても防げる。次のステージには消える<br>
              🎬 演出が長いときはタップで飛ばせる。タイトルの「🎬 演出」で短め・なしにもできる<br>
