@@ -1688,11 +1688,12 @@ const G = {
       this.chiefCount = (this.chiefCount || 0) + 1;
       const every = this.player.powers.chiefEvery || chief.every;
       if (this.chiefCount % every === 0) {
-        const t = this.waiting().filter(x => x !== c)[1];
+        const queue = this.waiting().filter(x => x !== c);
+        const t = queue[1] || queue[0];   // 2人目がいなければ先頭へ（ボス戦・終盤の空振り防止）
         if (t) {
           const keep = this.cardBonus;
           this.cardBonus = 0;
-          this.addLog(`となりのレジ「稲荷さん、手伝いまーす！」 2人目に接客${chief.amount + (this.charm() === 'wanshou' ? 2 : 0)}`);
+          this.addLog(`となりのレジ「稲荷さん、手伝いまーす！」 ${queue[1] ? '2人目' : '先頭'}に接客${chief.amount + (this.charm() === 'wanshou' ? 2 : 0)}`);
           this.serve(t, chief.amount + (this.charm() === 'wanshou' ? 2 : 0), false);
           this.cardBonus = keep;
         }
