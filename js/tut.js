@@ -133,6 +133,6 @@ const Tut = {
         ${T.skillSkipped ? '<p class="hint">必殺の体験はスキップした。研修はタイトルからいつでもやり直せるよ</p>' : ''}
         <div class="rowbtns"><button class="btn big" onclick="Tut.quit()">タイトルへ</button></div>`;
     }
-    root.innerHTML = `<div class="screen title tutscreen">${body}</div>`;
+    setScreenHTML(root, `<div class="screen title tutscreen">${body}</div>`);
   },
 };

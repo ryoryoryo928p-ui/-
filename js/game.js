@@ -2858,13 +2858,114 @@ const Zukan = {
 };
 const KIND_LABEL = { good: 'いいお客さん', normal: 'ふつう', claim: 'クレーマー', boss: 'ボス', special: 'イベント' };
 
+// ===== 差分描画 =====
+// 画面HTMLを毎回 innerHTML で作り直すと、バーやカードの transition/animation が
+// 再生し直しになって「画面が切り替わる」感じになる。そこで新しいHTMLと今のDOMを
+// 突き合わせて、変わった所だけ書き換える。要素そのものは使い回す。
+// data-key（無ければ id）が同じ要素は、並びが変わっても同一要素として追う。
+const MORPH_KEEP_CLASS = ['shake', 'dupback']; // 描画の外で付けたクラスは消さない
+function morphKey(el) {
+  return el.nodeType === 1 ? (el.getAttribute('data-key') || (el.id ? '#' + el.id : null)) : null;
+}
+function morphKeep(el) {
+  // 描画HTMLに無い、後付けの演出・固定ボタンは残す
+  return el.nodeType === 1 && (el.classList.contains('float') || el.classList.contains('backfix') || el.classList.contains('pausemodal'));
+}
+function morphAttrs(oldEl, newEl) {
+  const keepCls = MORPH_KEEP_CLASS.filter(cls => oldEl.classList.contains(cls) && !newEl.classList.contains(cls));
+  for (const a of [...oldEl.attributes]) {
+    if (!newEl.hasAttribute(a.name)) oldEl.removeAttribute(a.name);
+  }
+  for (const a of [...newEl.attributes]) {
+    if (oldEl.getAttribute(a.name) !== a.value) oldEl.setAttribute(a.name, a.value);
+  }
+  for (const cls of keepCls) oldEl.classList.add(cls);
+  // 入力中・開いている所は触らない
+  if ((oldEl.tagName === 'TEXTAREA' || oldEl.tagName === 'INPUT') && document.activeElement === oldEl) return;
+  if (oldEl.tagName === 'DETAILS' && oldEl.open) oldEl.open = true;
+}
+function morphNode(oldNode, newNode) {
+  if (oldNode.nodeType !== newNode.nodeType || oldNode.nodeName !== newNode.nodeName) {
+    oldNode.replaceWith(newNode);
+    return newNode;
+  }
+  if (oldNode.nodeType === 3) {
+    if (oldNode.textContent !== newNode.textContent) oldNode.textContent = newNode.textContent;
+    return oldNode;
+  }
+  if (oldNode.nodeType !== 1) return oldNode;
+  morphAttrs(oldNode, newNode);
+  if (oldNode.tagName === 'TEXTAREA' && document.activeElement === oldNode) return oldNode;
+  morphChildren(oldNode, newNode);
+  return oldNode;
+}
+function morphChildren(parent, newParent) {
+  const oldKids = [...parent.childNodes];
+  const keyed = new Map();
+  const unkeyed = [];
+  for (const k of oldKids) {
+    if (morphKeep(k)) continue;
+    const key = morphKey(k);
+    if (key && !keyed.has(key)) keyed.set(key, k);
+    else unkeyed.push(k);
+  }
+  const used = new Set();
+  let anchor = null;
+  for (const newKid of [...newParent.childNodes]) {
+    const key = morphKey(newKid);
+    let old = key ? keyed.get(key) : null;
+    if (old && used.has(old)) old = null;
+    if (!old) {
+      const i = unkeyed.findIndex(k => !used.has(k) && k.nodeType === newKid.nodeType && k.nodeName === newKid.nodeName);
+      if (i >= 0) old = unkeyed[i];
+    }
+    let node;
+    if (old) {
+      used.add(old);
+      node = morphNode(old, newKid);
+    } else {
+      node = newKid;
+    }
+    const ref = anchor ? anchor.nextSibling : parent.firstChild;
+    if (ref !== node) {
+      // 後付け演出（.float 等）は飛び越えて、その手前に入れる
+      let r = ref;
+      while (r && morphKeep(r) && r !== node) r = r.nextSibling;
+      if (r !== node) parent.insertBefore(node, r);
+    }
+    anchor = node;
+  }
+  for (const k of oldKids) {
+    if (!used.has(k) && !morphKeep(k) && k.parentNode === parent) k.remove();
+  }
+}
+function setScreenHTML(root, html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  morphChildren(root, tpl.content);
+}
+
 function render() {
   Zukan.scan();
   document.body.classList.toggle('night', !!G.night && ['turn', 'reward', 'rest', 'result'].includes(G.screen));
   renderScreen();
   if (G.screen !== 'turn') document.querySelectorAll('.fxpop').forEach(e => e.remove());   // ステージを出たら効果ポップは片づける
   if (G.screen === 'turn' && G.checkGreet()) renderScreen();
-  if (G.paused) { if (PAUSE_SCREENS.includes(G.screen)) document.getElementById('app').insertAdjacentHTML('beforeend', pauseModal()); else G.paused = false; }
+  if (G.paused) {
+    if (PAUSE_SCREENS.includes(G.screen)) {
+      const app = document.getElementById('app');
+      const html = pauseModal();
+      const cur = app.querySelector('.pausemodal');
+      if (!cur || cur.dataset.html !== html) {
+        if (cur) cur.remove();
+        app.insertAdjacentHTML('beforeend', html);
+        app.querySelector('.pausemodal').dataset.html = html;
+      }
+    } else { G.paused = false; const cur = document.querySelector('.pausemodal'); if (cur) cur.remove(); }
+  } else {
+    const cur = document.querySelector('.pausemodal');
+    if (cur) cur.remove();
+  }
   fixBackButton();
   Run.autosave();
   if (typeof Dev !== 'undefined') Dev.overlay();
@@ -2901,30 +3002,33 @@ function fixBackButton() {
   const root = document.getElementById('app');
   const on = BACK_SCREENS.includes(G.screen);
   document.body.classList.toggle('hasback', on);
-  if (!on) return;
+  if (!on) { const fb = root.querySelector('.backfix'); if (fb) fb.remove(); return; }
   const btns = [...root.querySelectorAll('button')].filter(b => b.textContent.trim() === 'もどる' && !b.closest('.modal'));
   const src = btns[btns.length - 1];
   if (!src) { document.body.classList.remove('hasback'); return; }
   btns.forEach(b => b.classList.add('dupback'));
-  const fb = document.createElement('button');
-  fb.className = 'backfix';
+  let fb = root.querySelector('.backfix');
+  if (!fb) {
+    fb = document.createElement('button');
+    fb.className = 'backfix';
+    fb.textContent = '← もどる';
+    root.prepend(fb);
+  }
   fb.setAttribute('onclick', src.getAttribute('onclick'));
-  fb.textContent = '← もどる';
-  root.prepend(fb);
 }
 function renderScreen() {
   const s = G.screen;
   const root = document.getElementById('app');
 
   if (s === 'title') {
-    root.innerHTML = `
+    setScreenHTML(root, `
       <div class="screen title">
         <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${(Save.data.coins || 0).toLocaleString()}円</span><span class="tlv">⭐ バイトLv${curLevel()}</span></div>
         <div class="logo">🛒</div>
         ${curLevel() >= PERK_LV.legend ? '<div class="legend">👑 伝説のレジ係</div>' : ''}
         <h1 class="${curLevel() >= PERK_LV.legend ? 'gold' : ''}">接客無双</h1>
         ${achTitle() ? `<div class="mytitle">${achTitle().icon} 称号「${esc(achTitle().title)}」</div>` : ''}
-        <p class="sub">スーパーのレジ店員ローグライク・カードゲーム</p>
+        <p class="sub">スーパーのレジ店員ローグライク・カードゲーム<br><small>build 2026-12-14a（差分描画）</small></p>
         <div class="titlebtns">
           ${Run.peek() ? `<button class="modebtn resume" onclick="Run.resume()"><b>▶ 続きから</b><small>${esc(Run.label())}</small></button>` : ''}
           ${!Save.data.tutorialDone ? `<button class="modebtn tutbtn ${Save.data.plays ? '' : 'recommend'}" onclick="Tut.start()"><b>🔰 研修</b><small>${Save.data.plays ? '' : 'はじめての人におすすめ！'}3ステージで基本を練習・修了で${TUTORIAL.reward.coins.toLocaleString()}円</small></button>` : ''}
@@ -2936,12 +3040,12 @@ function renderScreen() {
           <button class="modebtn daily" onclick="G.screen='daily'; render()"><b>📅 今日のお題</b><small>${Save.data.dailyDone === todayStr() ? '✅ 今日はクリア済み' : `クリアで +${DAILY.reward.toLocaleString()}円`}</small></button>
         </div>
         <div class="titlesub"><button class="btn ghost small howtobtn" onclick="G.screen='howto'; render()">❓ あそびかた</button><button class="btn ghost small howtobtn" onclick="G.saveModal = true; render()">💾 セーブコード</button><button class="btn ghost small howtobtn" onclick="G.screen='zukan'; render()">📖 図鑑</button>${Save.data.tutorialDone ? '<button class="btn ghost small howtobtn" onclick="Tut.start()">🔰 研修</button>' : ''}<button class="btn ghost small howtobtn" onclick="G.screen='records'; render()">🏆 実績・成績</button><button class="btn ghost small howtobtn" onclick="FX.toggleMode()">🎬 演出：${FX.MODES[FX.mode()].label}</button></div>
-      </div>${SaveCode.modal()}`;
+      </div>${SaveCode.modal()}`);
     return;
   }
 
   if (s === 'modes') {
-    root.innerHTML = `
+    setScreenHTML(root, `
       <div class="screen title">
         <h2>🏃 出勤する</h2>
         ${levelBox()}
@@ -2952,7 +3056,7 @@ function renderScreen() {
           <button class="modebtn" onclick="G.chooseMode('${k}')"><b>${m.name}</b><small>${m.desc}</small></button>`).join('')}
         </div>
         <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button>
-      </div>`;
+      </div>`);
     return;
   }
 
@@ -2961,7 +3065,7 @@ function renderScreen() {
     const c = CHARS[d.char];
     const r = DAILY.rules.find(x => x.id === d.rule);
     const done = Save.data.dailyDone === d.date;
-    root.innerHTML = `
+    setScreenHTML(root, `
       <div class="screen title">
         <h2>📅 今日のお題</h2>
         <p class="hint">${d.date.replace(/-/g, '/')} のお題（毎日0時に変わるよ）</p>
@@ -2973,7 +3077,7 @@ function renderScreen() {
         <p class="hint">単発シフト1回で挑戦。今日のクリア回数 合計${Save.data.rec.dailyClears}回</p>
         <div class="rowbtns"><button class="btn big" onclick="G.startDaily()">挑戦する</button></div>
         <div class="rowbtns"><button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
-      </div>`;
+      </div>`);
     return;
   }
 
@@ -3013,12 +3117,12 @@ function renderScreen() {
           <h3>👹 ボス撃退</h3><div class="wage">${bossRows(cr.boss)}</div>`;
       }
     }
-    root.innerHTML = `
+    setScreenHTML(root, `
       <div class="screen title zukanscreen">
         <h2>🏆 実績・成績</h2>
         ${tabs}${body}
         <div class="rowbtns"><button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
-      </div>`;
+      </div>`);
     return;
   }
 
@@ -3034,7 +3138,7 @@ function renderScreen() {
       return `<h3>${RARITY_LABEL[r]} ${n}${r === 'LR' ? '個（上限なし）' : `/${GACHA.cap[r]}個`} <small class="hint">（${own.length}/${GACHA.pool[r].length}種）</small></h3>${allBtn}
         ${list ? `<div class="flist">${list}</div>` : '<p class="hint">まだ持ってない</p>'}`;
     }).join('');
-    root.innerHTML = `
+    setScreenHTML(root, `
       <div class="screen title storescreen">
         <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${coins.toLocaleString()}円</span></div>
         <h2>🎒 カバン</h2>
@@ -3042,7 +3146,7 @@ function renderScreen() {
         ${sec}
         <div class="rowbtns"><button class="btn" onclick="G.gachaLast = null; G.screen='gacha'; render()">🎰 ガチャへ</button>
         <button class="btn ghost" onclick="G.sellAllConfirm = false; G.screen='title'; render()">もどる</button></div>
-      </div>`;
+      </div>`);
     return;
   }
 
@@ -3062,7 +3166,7 @@ function renderScreen() {
       </div></div>`;
     })() : '';
     const pool = GACHA_RARITIES.map(r => `<p class="gpool">${RARITY_LABEL[r]} ${Math.round(GACHA.rates[r] * 100)}%：${GACHA.pool[r].map(id => ITEMS[id].icon).join('')}</p>`).join('');
-    root.innerHTML = `
+    setScreenHTML(root, `
       <div class="screen title storescreen gachascreen">
         <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${coins.toLocaleString()}円</span></div>
         <h2>🎰 アイテムガチャ</h2>
@@ -3075,7 +3179,7 @@ function renderScreen() {
         <div class="rowbtns"><button class="btn" onclick="G.sellAllConfirm = false; G.screen='bag'; render()">🎒 カバンへ</button>
         <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
         ${over}
-      </div>`;
+      </div>`);
     return;
   }
 
@@ -3099,19 +3203,19 @@ function renderScreen() {
     const zk = { cust: 'cust', boss: 'cust', card: 'card', item: 'item' };
     const count = t => lists[t].ids.filter(k => z[zk[t]][k]).length;
     const tabs = Object.entries(lists).map(([k, l]) => `<button class="rtab ${k === tab ? 'on' : ''}" onclick="G.zukanTab='${k}'; render()">${l.label} ${count(k)}/${l.ids.length}</button>`).join('');
-    root.innerHTML = `
+    setScreenHTML(root, `
       <div class="screen title zukanscreen">
         <h2>📖 図鑑</h2>
         <p class="hint">出会ったお客さん、手に入れたカードやアイテムが記録されるよ</p>
         <div class="rtabs">${tabs}</div>
         <div class="zlist">${lists[tab].html.join('')}</div>
         <div class="rowbtns"><button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
-      </div>`;
+      </div>`);
     return;
   }
 
   if (s === 'howto') {
-    root.innerHTML = `
+    setScreenHTML(root, `
       <div class="screen title">
         <h2>❓ あそびかた</h2>
         <div class="rules">
@@ -3138,7 +3242,7 @@ function renderScreen() {
           <p>💴 給料は<b>所持金</b>として貯まる。🏪お店で家具や店員アイテムを買って、🏠部屋に置くと店員が強くなるよ。</p>
         </div>
         <button class="btn ghost" onclick="G.screen = G.howtoBack || 'title'; G.howtoBack = null; render()">もどる</button>
-      </div>`;
+      </div>`);
     return;
   }
 
@@ -3167,7 +3271,7 @@ function renderScreen() {
     const sel = charmDef(cid).id;
     const charmList = charms.map(c => `<button class="charmpick ${c.id === sel ? 'on' : ''}" onclick="equipCharm('${cid}', '${c.id}')">
       <span class="ficon">${c.icon}</span><div><b>${esc(c.name)}</b><small>${esc(c.desc)}</small></div>${c.id === sel ? '<span class="fstate">装備中</span>' : ''}</button>`).join('');
-    root.innerHTML = `
+    setScreenHTML(root, `
       <div class="screen title roomscreen">
         <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${(Save.data.coins || 0).toLocaleString()}円</span></div>
         <h2>🏠 店員の部屋</h2>
@@ -3185,7 +3289,7 @@ function renderScreen() {
         ${charms.length === 1 ? '<p class="hint">ほかの店員アイテムはお店で買えるよ</p>' : ''}
         <div class="rowbtns"><button class="btn" onclick="G.screen='store'; render()">🏪 お店へ</button>
         <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
-      </div>`;
+      </div>`);
     return;
   }
 
@@ -3207,7 +3311,7 @@ function renderScreen() {
     const charms = Object.entries(CHARM_ALT).filter(([cid]) => !charLocked(CHARS[cid])).map(([cid, list]) => list.map(c =>
       row(c.icon, `${c.name}（${CHARS[cid].name}）`, c.desc, c.price, Save.data.charms.includes(c.id), c.lv, `buyCharm('${c.id}')`)).join('')).join('');
     const brings = Object.keys(BRING_PRICE).map(id => row(BRING[id].icon, BRING[id].name, BRING[id].desc, BRING_PRICE[id], bringUnlocked().includes(id), BRING_LV[id] || 1, `buyBring('${id}')`)).join('');
-    root.innerHTML = `
+    setScreenHTML(root, `
       <div class="screen title storescreen">
         <div class="titlehead">${muteBtn()}<span class="tcoins">💴 ${coins.toLocaleString()}円</span><span class="tlv">⭐ バイトLv${lv}</span></div>
         <h2>🏪 お店</h2>
@@ -3222,7 +3326,7 @@ function renderScreen() {
         })()}
         <div class="rowbtns"><button class="btn" onclick="G.roomChar = G.roomChar || 'hinata'; G.screen='room'; render()">🏠 部屋へ</button>
         <button class="btn ghost" onclick="G.screen='title'; render()">もどる</button></div>
-      </div>`;
+      </div>`);
     return;
   }
 
@@ -3276,14 +3380,14 @@ function renderScreen() {
         <button class="btn ghost" onclick="G.charDetail = null; render()">とじる</button></div>
       </div></div>`;
     }
-    root.innerHTML = `<div class="screen chars">
+    setScreenHTML(root, `<div class="screen chars">
       <h2>今日シフトに入るのは？</h2>
       <p class="hint">タップでくわしく見る</p>
       ${G.mode === 'single' && Save.data.bossStock && CARDS[Save.data.bossStock] ? `<p class="stockline">🎁 持ち込みレア「${esc(CARDS[Save.data.bossStock].name)}」${CARDS[Save.data.bossStock].char ? `（${esc(CHARS[CARDS[Save.data.bossStock].char].name)}専用）` : ''}が最初からデッキに入るよ</p>` : ''}
       <div class="ctiles">${tiles}${future}</div>
       <button class="btn ghost" onclick="G.screen='modes'; render()">もどる</button>
       ${detail}
-    </div>`;
+    </div>`);
     return;
   }
 
@@ -3351,7 +3455,7 @@ function renderScreen() {
     const hand = G.hand.map((c, i) => {
       const d = CARDS[c.id];
       const drawn = G.justDrawn.has(c.uid);
-      const attrs = `onclick="G.tapCard(${i})"${drawn ? ` style="--d:${drawnIdx++}"` : ''}`;
+      const attrs = `data-key="card-${c.uid}" onclick="G.tapCard(${i})"${drawn ? ` style="--d:${drawnIdx++}"` : ''}`;
       const ec = G.cardCost(d);
       const hc = G.hpCost(ec);
       return cardHTML(c.id, attrs, (!G.canPay(ec) ? 'unplayable' : hc ? 'hppay' : '') + (drawn ? ' drawn' : ''), hc && G.canPay(ec) ? hc : 0, ec !== d.cost ? ec : null, serveNote(d));
@@ -3361,7 +3465,7 @@ function renderScreen() {
     const ch = CHARS[G.charId];
     const sk = SKILL_CARDS[skillIdOf(G.charId)];
     const skillCls = G.skillUsed ? 'used' : (!G.canPay(G.skillCost()) || (sk.canUse && !sk.canUse(G))) ? 'unplayable' : '';
-    root.innerHTML = `${topbar()}<div class="screen turn">
+    setScreenHTML(root, `${topbar()}<div class="screen turn">
       ${shiftTrack()}
       ${G.tutorial ? Tut.bar() : ''}
       <div class="queue">${queue}</div>
@@ -3414,7 +3518,7 @@ function renderScreen() {
       ${G.reorderPick ? reorderModal() : ''}
       ${G.tutorial && G.tutorial.phase === 'clear' ? Tut.resultModal() : ''}
       ${!G.event && !G.bringChoice && !G.bagChoice && G.rareChoice ? rareModal() : ''}
-      <div class="skillrow"><div class="skillslot">${cardHTML(skillIdOf(G.charId), 'onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(G.skillCost()) : 0, G.skillCost())}</div>
+      <div class="skillrow"><div class="skillslot">${cardHTML(skillIdOf(G.charId), 'data-key="skill" onclick="G.tapSkill()"', skillCls, !skillCls ? G.hpCost(G.skillCost()) : 0, G.skillCost())}</div>
       <div class="sidebtns">
         ${G.cautionTarget() && !G.cautionUsed ? (() => { const ci = G.cautionInfo(); return `<button class="btn caution" onclick="G.caution()" ${G.busy ? 'disabled' : ''}>🗣️ 注意する<small>${ci.hp ? `💪-${ci.hp} ` : ''}💗-${ci.mental}${ci.success < 1 ? `・成功${Math.round(ci.success * 100)}%` : ''}</small></button>`; })() : ''}
         ${G.front(1)[0] ? `<button class="btn redraw" onclick="G.redraw()" ${G.canRedraw() ? '' : 'disabled'}>🔄 引き直し<small>${(G.front(1)[0].redrawn || 0) >= G.redrawMax() ? 'このお客さんには使った' : `3枚入れかえ・無料・${G.redrawMax() > 1 ? `のこり${G.redrawMax() - (G.front(1)[0].redrawn || 0)}回` : '1人1回'}`}</small></button>` : ''}
@@ -3423,13 +3527,13 @@ function renderScreen() {
         ${G.tutorial ? '' : `<button class="btn toilet" onclick="G.goToilet()" ${G.busy || !G.toiletReady() ? 'disabled' : ''}>🚻 トイレ<small>${G.dailyRule() && G.dailyRule().noToilet ? 'お題で禁止' : G.toiletReady() ? `💗+${TOILET.mental}` : `ステージ${G.lastToilet + G.toiletCd() + 1}から`}</small></button>
         <button class="btn endturn" onclick="G.endTurn()" ${G.busy ? 'disabled' : ''}>ステージ終了</button>`}
       </div></div>
-    </div>`;
+    </div>`);
     return;
   }
 
   if (s === 'reward') {
     const cards = G.reward.choices.map(id => cardHTML(id, `onclick="G.takeReward('${id}')"`)).join('');
-    root.innerHTML = `${topbar()}<div class="screen reward">
+    setScreenHTML(root, `${topbar()}<div class="screen reward">
       ${shiftTrack()}
       <h2>${G.reward.title ? '💬 雑談タイム' : `ステージ ${G.turnIdx + 1} 終了！`}</h2>
       ${G.reward.gift ? (() => { const gf = G.reward.gift; const it = ITEMS[gf.item]; return gf.chosen
@@ -3440,7 +3544,7 @@ function renderScreen() {
       <p class="hint">${G.reward.title || '新しいカードを1枚デッキに入れよう'}</p>
       <div class="choices">${cards}</div>
       ${G.pendingItem ? swapModal() : ''}
-    </div>`;
+    </div>`);
     return;
   }
 
@@ -3450,7 +3554,7 @@ function renderScreen() {
     const acts = Object.entries(REST.actions).map(([k, a]) => `
       <button class="restbtn ${ri.acted && ri.acted.includes(k) ? 'used' : ''}" onclick="G.restAction('${k}')" ${ri.acted && ri.acted.includes(k) ? 'disabled' : ''}>
         <span class="ricon">${a.icon}</span><b>${a.name}</b><small>${a.desc}</small></button>`).join('');
-    root.innerHTML = `${topbar()}<div class="screen rest">
+    setScreenHTML(root, `${topbar()}<div class="screen rest">
       ${shiftTrack()}
       <h2>☕ 休憩ステージ</h2>
       <p>ひと息ついて 体力が ${ri.healed} 回復した</p>
@@ -3466,7 +3570,7 @@ function renderScreen() {
       <h3>🗂️ デッキ整理（1枚だけ外せる・しなくてもOK）</h3>
       ${ri.removed ? `<p>「${esc(CARDS[ri.removed].name)}」をデッキから外した</p>` : '<p class="hint">いらないカードをタップ</p>'}
       <div class="choices ${ri.removed ? 'dim' : ''}">${cards}</div>
-    </div>`;
+    </div>`);
     return;
   }
 
@@ -3480,7 +3584,7 @@ function renderScreen() {
       ${r.unlocked.length ? `<div class="hint">新しく出るようになったカード</div><div class="choices">${r.unlocked.map(id => cardHTML(id, '', 'mini')).join('')}</div>` : ''}</div>` : '';
     const days = MODES[G.mode].days;
     const nextLabel = r.weekOver ? (days > 1 ? '1週間のまとめへ' : 'タイトルへ') : 'ショップへ';
-    root.innerHTML = `<div class="screen result">
+    setScreenHTML(root, `<div class="screen result">
       <h2>📋 本日の評価 <small>${G.dayLabel()}・${esc(r.diffName || G.diff().name)}</small></h2>
       <div class="rank rank-${r.rank}">${r.rank}</div>
       <p class="comment">${esc(r.comment)}</p>
@@ -3499,7 +3603,7 @@ function renderScreen() {
       ${charLvBox(r)}
       <button class="btn big" onclick="G.afterResult()">${nextLabel}</button>
       ${r.weekOver && days === 1 ? (G.daily ? `<button class="btn" onclick="G.startDaily()">もう一度お題</button>` : `<div class="rowbtns"><button class="btn" onclick="G.againSame()">🔁 ${esc(CHARS[G.charId].name)}でもう一回出勤</button><button class="btn ghost" onclick="G.chooseMode('single')">店員を選んで出勤</button></div>`) : ''}
-    </div>`;
+    </div>`);
     return;
   }
 
@@ -3509,7 +3613,7 @@ function renderScreen() {
         ${cardHTML(it.id, it.sold ? '' : `onclick="G.buy(${i})"`, it.price > G.money && !it.sold ? 'unplayable' : '')}
         <div class="price">${it.sold ? '売り切れ' : it.price.toLocaleString() + '円'}</div></div>`).join('');
     const deck = sh.removing ? `<p class="hint">外すカードをタップ</p><div class="choices">${G.deck.map(c => cardHTML(c.id, `onclick="G.shopRemove(${c.uid})"`, 'mini')).join('')}</div>` : '';
-    root.innerHTML = `<div class="topbar"><span>🏪 スタッフ用ショップ</span><span>💴 ${G.money.toLocaleString()}円</span>
+    setScreenHTML(root, `<div class="topbar"><span>🏪 スタッフ用ショップ</span><span>💴 ${G.money.toLocaleString()}円</span>
       <button class="btn small" onclick="showDeck()">🃏${G.deck.length}</button>${muteBtn()}</div>
       <div class="screen shop">
       <h2>給料でカードを買おう</h2>
@@ -3525,7 +3629,7 @@ function renderScreen() {
         ${sh.removed ? 'カードを外した' : sh.removing ? 'やめる' : `カードを1枚外す（${SHOP.removePrice.toLocaleString()}円）`}</button>
       ${deck}
       <div><button class="btn big" onclick="G.nextDay()">${DAY_NAMES[G.day + 1]}曜日のシフトへ</button></div>
-    </div>`;
+    </div>`);
     return;
   }
 
@@ -3533,14 +3637,14 @@ function renderScreen() {
     const total = G.history.reduce((a, h) => a + h.wage, 0);
     const rows = G.history.map(h => `<div class="wl"><span>${DAY_NAMES[h.day]}曜日</span><span class="rank-mini rank-${h.rank}">${h.rank}</span><span>${h.wage.toLocaleString()}円</span></div>`).join('');
     const full = G.history.length === MODES.week.days && !G.result.fainted;
-    root.innerHTML = `<div class="screen result">
+    setScreenHTML(root, `<div class="screen result">
       <div class="logo">${full ? '🎉' : '😵'}</div>
       <h2>${full ? '1週間おつかれさま！' : `${DAY_NAMES[G.day]}曜日で早退…`}</h2>
       <div class="wage">${rows}<div class="wl total"><span>今週の給料</span><span>${total.toLocaleString()}円</span></div></div>
       ${levelBox()}
       <button class="btn big" onclick="G.chooseMode('week')">もう一度1週間</button>
       <button class="btn ghost" onclick="G.toTitle()">タイトルへ</button>
-    </div>`;
+    </div>`);
   }
 }
 
