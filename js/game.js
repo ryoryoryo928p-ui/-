@@ -3028,7 +3028,7 @@ function renderScreen() {
         ${curLevel() >= PERK_LV.legend ? '<div class="legend">👑 伝説のレジ係</div>' : ''}
         <h1 class="${curLevel() >= PERK_LV.legend ? 'gold' : ''}">接客無双</h1>
         ${achTitle() ? `<div class="mytitle">${achTitle().icon} 称号「${esc(achTitle().title)}」</div>` : ''}
-        <p class="sub">スーパーのレジ店員ローグライク・カードゲーム<br><small>build 2026-12-15b（ドット絵）</small></p>
+        <p class="sub">スーパーのレジ店員ローグライク・カードゲーム<br><small>build 2026-12-15c（ドット絵）</small></p>
         <div class="titlebtns">
           ${Run.peek() ? `<button class="modebtn resume" onclick="Run.resume()"><b>▶ 続きから</b><small>${esc(Run.label())}</small></button>` : ''}
           ${!Save.data.tutorialDone ? `<button class="modebtn tutbtn ${Save.data.plays ? '' : 'recommend'}" onclick="Tut.start()"><b>🔰 研修</b><small>${Save.data.plays ? '' : 'はじめての人におすすめ！'}3ステージで基本を練習・修了で${TUTORIAL.reward.coins.toLocaleString()}円</small></button>` : ''}
