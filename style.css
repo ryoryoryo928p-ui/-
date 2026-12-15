@@ -765,8 +765,21 @@ body.hasback .screen { padding-top: 46px; }
 
 /* クリア時のよろこびアニメ（40×40の4コマ：立つ→しゃがむ→ジャンプでバンザイ→着地。Sound 'yay' と同じタイミング） */
 .rankrow { display: flex; align-items: center; justify-content: center; gap: 12px; }
-.yay { width: 120px; height: 120px; flex: none; background-repeat: no-repeat; background-size: 480px 120px; image-rendering: pixelated; animation: yay 1.64s steps(1, end) forwards; }
-.yay.still { animation: none; background-position: -360px 0; }
+.yay, .sad { width: 120px; height: 120px; flex: none; background-repeat: no-repeat; background-size: 480px 120px; image-rendering: pixelated; animation: yay 1.64s steps(1, end) forwards; }
+.yay.still, .sad.still { animation: none; background-position: -360px 0; }
+/* しょんぼり（立つ→うつむく→ずーん→どんより雲。Sound 'sad' と同じタイミング） */
+.sad { animation-name: sad; animation-duration: 1.2s; }
+@keyframes sad {
+  0% { background-position: 0 0; }
+  25% { background-position: -120px 0; }
+  41.7% { background-position: -240px 0; }
+  75% { background-position: -360px 0; }
+  100% { background-position: -360px 0; }
+}
+/* お会計のときの小さなガッツポーズ（アイコンの上に重ねて、ぴょこっと跳ねる） */
+.fx-guts { position: fixed; animation: guts .6s ease-out both; }
+.fx-guts img { width: 100%; height: 100%; display: block; border-radius: 22%; background: #f5ecdd; image-rendering: pixelated; }
+@keyframes guts { 0% { transform: translateY(0); } 30% { transform: translateY(-5px); } 60% { transform: translateY(0); } 100% { transform: translateY(0); } }
 @keyframes yay {
   0% { background-position: 0 0; }
   24.4% { background-position: -120px 0; }
@@ -776,4 +789,4 @@ body.hasback .screen { padding-top: 46px; }
   75.6% { background-position: -360px 0; }
   100% { background-position: -360px 0; }
 }
-@media (prefers-reduced-motion: reduce) { .yay { animation: none; background-position: -360px 0; } }
+@media (prefers-reduced-motion: reduce) { .yay, .sad { animation: none; background-position: -360px 0; } .fx-guts { display: none; } }
