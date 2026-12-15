@@ -2003,7 +2003,8 @@ const G = {
       weekOver: fainted || this.day >= days - 1, comment: fainted ? '体力の限界…早退しました' : RANKS.find(r => r.rank === rank).comment };
     this.screen = 'result';
     render();
-    Sound.play(rank === 'D' ? 'fail' : 'rank');
+    // クリア（D以外）は店員がぴょんぴょん喜ぶ。演出が「なし」のときは今までどおりの音
+    Sound.play(rank === 'D' ? 'fail' : yayAnimated(this.result) ? 'yay' : 'rank');
   },
   pickLR(id) {
     const r = this.result;
@@ -2449,6 +2450,13 @@ function topbar() {
     <button class="btn small pausebtn" onclick="G.paused = true; G.pauseQuit = false; render()" ${G.busy && !G.event ? 'disabled' : ''} title="一時停止">⏸</button>
   </div>`;
 }
+// クリアしたときの「よろこび」ドット絵アニメ（img/dot/yay/キャラキー.png：40×40の4コマ横並び）
+function yayOn(r) { return !!r && !r.fainted && r.rank !== 'D' && !!(CHARS[G.charId] || {}).icon; }
+function yayAnimated(r) { return yayOn(r) && FX.k() > 0; }
+function yayHTML(r) {
+  return `<div class="yay ${yayAnimated(r) ? '' : 'still'}" style="background-image:url('img/dot/yay/${G.charId}.png')" role="img" aria-label="${esc(CHARS[G.charId].name)}がよろこんでいる"></div>`;
+}
+
 // キャラのアイコン（絵があれば絵、なければ絵文字）
 function charIcon(ch, cls) {
   return ch.icon ? `<img class="${cls} icon" src="${ch.icon}" alt="${esc(ch.name)}">` : `<span class="${cls}">${ch.emoji}</span>`;
@@ -3028,7 +3036,7 @@ function renderScreen() {
         ${curLevel() >= PERK_LV.legend ? '<div class="legend">👑 伝説のレジ係</div>' : ''}
         <h1 class="${curLevel() >= PERK_LV.legend ? 'gold' : ''}">接客無双</h1>
         ${achTitle() ? `<div class="mytitle">${achTitle().icon} 称号「${esc(achTitle().title)}」</div>` : ''}
-        <p class="sub">スーパーのレジ店員ローグライク・カードゲーム<br><small>build 2026-12-15c（ドット絵）</small></p>
+        <p class="sub">スーパーのレジ店員ローグライク・カードゲーム<br><small>build 2026-12-15d（よろこびアニメ）</small></p>
         <div class="titlebtns">
           ${Run.peek() ? `<button class="modebtn resume" onclick="Run.resume()"><b>▶ 続きから</b><small>${esc(Run.label())}</small></button>` : ''}
           ${!Save.data.tutorialDone ? `<button class="modebtn tutbtn ${Save.data.plays ? '' : 'recommend'}" onclick="Tut.start()"><b>🔰 研修</b><small>${Save.data.plays ? '' : 'はじめての人におすすめ！'}3ステージで基本を練習・修了で${TUTORIAL.reward.coins.toLocaleString()}円</small></button>` : ''}
@@ -3586,7 +3594,7 @@ function renderScreen() {
     const nextLabel = r.weekOver ? (days > 1 ? '1週間のまとめへ' : 'タイトルへ') : 'ショップへ';
     setScreenHTML(root, `<div class="screen result">
       <h2>📋 本日の評価 <small>${G.dayLabel()}・${esc(r.diffName || G.diff().name)}</small></h2>
-      <div class="rank rank-${r.rank}">${r.rank}</div>
+      ${yayOn(r) ? `<div class="rankrow">${yayHTML(r)}<div class="rank rank-${r.rank}">${r.rank}</div></div>` : `<div class="rank rank-${r.rank}">${r.rank}</div>`}
       <p class="comment">${esc(r.comment)}</p>
       ${r.bossNote ? `<p class="bossnote">${esc(r.bossNote)}</p>` : ''}
       ${r.rankHint ? `<p class="hint">🏅 ${esc(r.rankHint)}</p>` : ''}
