@@ -72,6 +72,7 @@
 - `js/tut.js` … 研修（チュートリアル）。3ステージ・ボスなし・並びとカード固定。中身は data.js の `TUTORIAL`
 - `audio/` … BGM（通常 perfectly_stocked.mp3、トラブル時 pantry_panic.mp3）
 - `style.css` … 見た目とアニメーション
+- `tests/smoke.js` … スモークテスト。全キャラの単発シフト（昼・深夜）、はじめてのセーブ、1週間シフト（5日・ショップ込み）を自動で通しプレイして、JSエラーが0件か確かめる。ゲームのファイルは書き換えない。`npm install --no-save playwright` のあと `node tests/smoke.js`（約20秒）。大きく変えたあとに回すと、壊れた所がすぐ分かる
 
 ## 更新（PR22）
 - 割り込み客は最初は並んでいない。カードを1〜3枚使うと急に先頭へ割り込んでくる
