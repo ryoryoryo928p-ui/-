@@ -1,0 +1,11 @@
+{
+  "name": "sekkyaku-musou",
+  "private": true,
+  "description": "接客無双（ビルド不要の素のHTML/CSS/JS）。package.json はスモークテスト用だけ",
+  "scripts": {
+    "test": "node tests/smoke.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

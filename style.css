@@ -554,7 +554,7 @@ h1.gold { color: #d49a00; text-shadow: 0 2px 0 #fff3b0, 0 4px 0 #a87400; }
 @keyframes cutIn { 0% { transform: translateY(-40px) scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
 /* 深夜シフト */
 body.night { background: #2b2f4a; background-image: repeating-linear-gradient(90deg, #30355a 0 40px, #2b2f4a 40px 80px); }
-body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.night .log, body.night .piles { color: #eef; }
+body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.night .screen > .score, body.night .log, body.night .piles { color: #eef; }
 .zlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; text-align: left; margin: 8px 0; }
 .ztile { display: flex; gap: 6px; align-items: flex-start; background: #fff; border-radius: 10px; padding: 6px; box-shadow: 0 1px 4px #0002; }
 .ztile.unknown { background: #eee8de; color: #a09080; }
@@ -572,7 +572,9 @@ body.night .screen > h2, body.night .screen > p, body.night .screen > h3, body.n
 .dchar small, .drule small { display: block; color: #666; font-size: .8em; }
 .dicon { font-size: 36px; width: 48px; text-align: center; }
 .dreward { text-align: center; font-weight: bold; color: #c25a00; }
-.achpop { margin: 6px auto; max-width: 380px; padding: 8px 12px; border-radius: 12px; background: linear-gradient(90deg, #fff6d6, #ffe7a0); border: 2px solid #f0c040; animation: hintIn .4s ease; }
+/* 実績通知は結果画面の流れの中に出す。hintIn（画面中央に固定するポップ用の translate(-50%)）を使うと左上にずれて給料の表に重なるので、専用の動きにする */
+.achpop { margin: 6px auto; max-width: 380px; padding: 8px 12px; border-radius: 12px; background: linear-gradient(90deg, #fff6d6, #ffe7a0); border: 2px solid #f0c040; animation: achIn .4s ease; }
+@keyframes achIn { from { opacity: 0; transform: translateY(8px); } }
 .achpop small { display: block; color: #775; font-size: .8em; }
 .dailyres { background: #e9f4ff; }
 .ztile.ach.tap { cursor: pointer; }
