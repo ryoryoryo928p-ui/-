@@ -132,6 +132,15 @@ const Sound = {
         case 'gachafanfare': [784, 988, 1175, 1568, 2093].forEach((f, i) => this.tone(f, 0.35, 'triangle', i * 0.09, 0.13)); break;
         case 'rank': [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.25, 'triangle', i * 0.12, 0.12)); break;
         case 'fail': [392, 330, 262].forEach((f, i) => this.tone(f, 0.3, 'sine', i * 0.18, 0.1)); break;
+        case 'yay': // クリア時のよろこび（ファミコン風のぴこぴこ。.yay のアニメのコマに合わせてある）
+          this.tone(330, 0.06, 'square', 0.40, 0.05);           // しゃがむ「ぽ」
+          this.tone(392, 0.14, 'square', 0.52, 0.06, 1046);     // ジャンプ「ぴょん↑」
+          this.tone(1046, 0.07, 'square', 0.78, 0.05);          // 着地「ぴ」
+          this.tone(1318, 0.07, 'square', 0.86, 0.05);          // 「こ」
+          this.tone(523, 0.14, 'square', 0.98, 0.06, 1318);     // 2回目のジャンプ
+          [[1046, 0.05], [1318, 0.035], [1568, 0.035]].forEach(([f, v]) => this.tone(f, 0.3, 'square', 1.24, v));   // じゃーん（ドミソ）
+          this.tone(523, 0.3, 'triangle', 1.24, 0.1);
+          break;
         case 'buy': this.tone(1046, 0.1, 'triangle', 0, 0.1); this.tone(1568, 0.2, 'triangle', 0.08, 0.1); break;
       }
     } catch (e) { /* 音が出せなくてもゲームは続ける */ }

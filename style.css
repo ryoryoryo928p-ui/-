@@ -762,3 +762,18 @@ body.hasback .screen { padding-top: 46px; }
 #askconfirm { z-index: 80; }
 .askbox { max-width: 360px; }
 .askbox p { text-align: left; line-height: 1.6; }
+
+/* クリア時のよろこびアニメ（40×40の4コマ：立つ→しゃがむ→ジャンプでバンザイ→着地。Sound 'yay' と同じタイミング） */
+.rankrow { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.yay { width: 120px; height: 120px; flex: none; background-repeat: no-repeat; background-size: 480px 120px; image-rendering: pixelated; animation: yay 1.64s steps(1, end) forwards; }
+.yay.still { animation: none; background-position: -360px 0; }
+@keyframes yay {
+  0% { background-position: 0 0; }
+  24.4% { background-position: -120px 0; }
+  31.7% { background-position: -240px 0; }
+  47.6% { background-position: -360px 0; }
+  59.8% { background-position: -240px 0; }
+  75.6% { background-position: -360px 0; }
+  100% { background-position: -360px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .yay { animation: none; background-position: -360px 0; } }
