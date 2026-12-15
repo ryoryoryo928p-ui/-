@@ -141,6 +141,17 @@ const Sound = {
           [[1046, 0.05], [1318, 0.035], [1568, 0.035]].forEach(([f, v]) => this.tone(f, 0.3, 'square', 1.24, v));   // じゃーん（ドミソ）
           this.tone(523, 0.3, 'triangle', 1.24, 0.1);
           break;
+        case 'sad': // Dや早退のしょんぼり「ぷぅ〜」（.sad のアニメのコマに合わせてある）
+          this.tone(494, 0.16, 'square', 0.10, 0.045);
+          this.tone(466, 0.16, 'square', 0.30, 0.045);
+          this.tone(440, 0.16, 'square', 0.50, 0.045);
+          this.tone(415, 0.60, 'square', 0.72, 0.045, 330);   // ぷぅ〜↓
+          this.tone(208, 0.60, 'triangle', 0.72, 0.08, 165);
+          break;
+        case 'piron': // お客さんが満足して帰るときの小さな「ピロン♪」（チャリンのあとに控えめに）
+          this.tone(1760, 0.05, 'square', 0.16, 0.025);
+          this.tone(2349, 0.09, 'square', 0.21, 0.025);
+          break;
         case 'buy': this.tone(1046, 0.1, 'triangle', 0, 0.1); this.tone(1568, 0.2, 'triangle', 0.08, 0.1); break;
       }
     } catch (e) { /* 音が出せなくてもゲームは続ける */ }
@@ -272,6 +283,19 @@ const FX = {
   },
 
   // キラキラ（お会計・回復）
+  // お客さんが満足して帰ったとき、店員のアイコンが一瞬ガッツポーズ（img/dot/guts/キャラキー.png を上に重ねる）
+  guts() {
+    if (G.fast || !this.k()) return;
+    requestAnimationFrame(() => {
+      const icon = document.querySelector('#player img.icon');
+      if (!icon || document.querySelector('.fx-guts')) return;   // 連続でお会計しても重ねない
+      const r = icon.getBoundingClientRect();
+      if (!r.width) return;
+      const el = this.add(`<img src="img/dot/guts/${G.charId}.png" alt="">`, 'fx-guts', 600);
+      Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    });
+  },
+
   burst(targetId, chars = ['✨', '💴', '⭐']) {
     if (G.fast) return;
     requestAnimationFrame(() => {
