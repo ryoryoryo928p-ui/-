@@ -1415,7 +1415,7 @@ const G = {
     if (this.learned[k] > before) {
       const label = { good: 'いいお客さん', normal: '普通のお客さん', claim: 'クレーマー' }[k];
       floatText('player', `📗${label}+${this.learned[k]}`, 'heal');
-      this.addLog(`カーナ「${pick(['勉強になります。メモしておきます', 'なるほど…次はもっとうまくやります', '今の言い方、覚えました！'])}」（${label}への接客+${this.learned[k]}）`);
+      this.addLog(`カーナくん「${pick(['勉強になります。メモしておきます', 'なるほど…次はもっとうまくやります', '今の言い方、覚えました！'])}」（${label}への接客+${this.learned[k]}）`);
     }
   },
   learn(c, n) { if (CUSTOMERS[c.id].noType) return; this.learnKind(this.kindGroup(c), n); },   // 観光客はタイプ別のボーナス対象外
@@ -1776,7 +1776,7 @@ const G = {
     if (!this.extraPick) return;
     this.extraPick = false;
     this.pickLeft = 0;
-    if (this.studyPick) { this.studyPick = false; this.gainMental(1); this.addLog('📗 カーナ「ここは見て学びます」 メンタル+1'); }
+    if (this.studyPick) { this.studyPick = false; this.gainMental(1); this.addLog('📗 カーナくん「ここは見て学びます」 メンタル+1'); }
     this.discard.push(...this.hand);
     this.hand = [];
     if (this.screen === 'turn' && !this.busy) this.dealOffer();
@@ -3028,7 +3028,7 @@ function renderScreen() {
         ${curLevel() >= PERK_LV.legend ? '<div class="legend">👑 伝説のレジ係</div>' : ''}
         <h1 class="${curLevel() >= PERK_LV.legend ? 'gold' : ''}">接客無双</h1>
         ${achTitle() ? `<div class="mytitle">${achTitle().icon} 称号「${esc(achTitle().title)}」</div>` : ''}
-        <p class="sub">スーパーのレジ店員ローグライク・カードゲーム<br><small>build 2026-12-14a（差分描画）</small></p>
+        <p class="sub">スーパーのレジ店員ローグライク・カードゲーム<br><small>build 2026-12-15b（ドット絵）</small></p>
         <div class="titlebtns">
           ${Run.peek() ? `<button class="modebtn resume" onclick="Run.resume()"><b>▶ 続きから</b><small>${esc(Run.label())}</small></button>` : ''}
           ${!Save.data.tutorialDone ? `<button class="modebtn tutbtn ${Save.data.plays ? '' : 'recommend'}" onclick="Tut.start()"><b>🔰 研修</b><small>${Save.data.plays ? '' : 'はじめての人におすすめ！'}3ステージで基本を練習・修了で${TUTORIAL.reward.coins.toLocaleString()}円</small></button>` : ''}

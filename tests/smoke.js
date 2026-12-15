@@ -55,6 +55,8 @@ function step(opt) {
     // モーダル（イベント・持ち込み・入れかえ・お客さん選びなど）は最初の選択肢（イベント中は busy のまま待っている）
     const rare = document.querySelector('.modal [onclick^="G.pickRare("]');
     if (rare) return click(rare) && 'pickRare';
+    // 持ち物がいっぱいのときはカバンから選べない（押しても「いっぱい」と出るだけ）ので、持っていかない側を押す
+    if (G.bagChoice && G.items.length >= itemSlots(curLevel())) { G.pickBag(null); return 'pickBag(null)'; }
     const ev = [...document.querySelectorAll('.evbtn')].find(vis);
     if (ev) return click(ev) && 'evbtn:' + (ev.getAttribute('onclick') || '').slice(0, 30);
     if (G.busy) return 'busy';

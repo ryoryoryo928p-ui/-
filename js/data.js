@@ -470,7 +470,7 @@ const CARDS = {
       const n = f ? (f.gossip || 0) : 0;
       if (!n) { g.addLog('話のオチ…先頭に世間話がなかった'); return; }
       f.gossip = 0;
-      g.addLog(`近川「…ってわけなのよ〜！」 オチで列じゅうが笑った（接客${n}）`);
+      g.addLog(`近川さん「…ってわけなのよ〜！」 オチで列じゅうが笑った（接客${n}）`);
       g.waiting().forEach(c => g.serve(c, n, false));
     },
   },
@@ -743,7 +743,7 @@ const SKILL_CARDS = {
   soieba: {
     name: 'そういえばね…', cost: 2, type: 'skill', rarity: 'skill',
     text: '先頭3人に世間話+3\nそれ以外の全員に+1\n1ステージに1回',
-    play: (g) => { g.addLog(`近川「${pick(['そういえばね、聞いた？', 'ここだけの話なんだけど…', 'あらやだ、知らないの？'])}」 列じゅうが世間話に巻きこまれた！`); g.waiting().forEach((c, i) => g.gossip(c, i < 3 ? 3 + g.skillUp() : 1)); },
+    play: (g) => { g.addLog(`近川さん「${pick(['そういえばね、聞いた？', 'ここだけの話なんだけど…', 'あらやだ、知らないの？'])}」 列じゅうが世間話に巻きこまれた！`); g.waiting().forEach((c, i) => g.gossip(c, i < 3 ? 3 + g.skillUp() : 1)); },
   },
   ichida: {
     name: '伝説の一打', cost: 3, type: 'skill', rarity: 'skill',
@@ -758,7 +758,7 @@ const SKILL_CARDS = {
     name: '「レジ応援お願いしまーす！」', cost: 3, type: 'skill', rarity: 'skill',
     text: '並んでいる全員に接客3\n全員のイライラ-2\n1ステージに1回',
     play: (g) => {
-      g.addLog(`稲荷「${pick(['はいはい〜、レジ応援お願いしまーす！', 'こっち空いてるよ〜、2番どうぞ〜！', 'ほらほら、みんなで回すよ〜！'])}」`);
+      g.addLog(`稲荷さん「${pick(['はいはい〜、レジ応援お願いしまーす！', 'こっち空いてるよ〜、2番どうぞ〜！', 'ほらほら、みんなで回すよ〜！'])}」`);
       g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 2); });
       g.waiting().forEach(c => g.serve(c, 3 + g.skillUp(), false));
     },
@@ -799,7 +799,7 @@ const SKILL_CARDS = {
     name: 'おぼえたてのケイゴ', cost: 2, type: 'skill', rarity: 'skill',
     text: '覚えたボーナスの合計\nだけ前から接客\n1ステージに1回',
     canUse: (g) => g.learnTotal() > 0,
-    play: (g) => { g.addLog('カーナ「本日はご来店いただき、まことにありがとうございます！」'); g.serve(g.front(1)[0], g.learnTotal() + g.skillUp() * 2); },
+    play: (g) => { g.addLog('カーナくん「本日はご来店いただき、まことにありがとうございます！」'); g.serve(g.front(1)[0], g.learnTotal() + g.skillUp() * 2); },
   },
   nantoka: {
     name: 'なんとかなれ〜！', cost: 2, type: 'skill', rarity: 'skill',
@@ -907,7 +907,7 @@ Object.assign(SKILL_CARDS, {
     text: 'クレーマー1人を\nすぐにおとなしくさせる\n(大物には手間半分)\n＋全員のイライラ-2\n・ガード+3\n1ステージに1回',
     canUse: (g) => g.waiting().some(c => isClaim(c) || isBoss(c)),
     play: (g) => {
-      g.addLog('大元「はいはい、お話はあちらで聞きますからね」 店じゅうが落ち着いた');
+      g.addLog('大元さん「はいはい、お話はあちらで聞きますからね」 店じゅうが落ち着いた');
       const t = g.currentTarget();
       const c = (t && isClaim(t)) ? t : g.waiting().find(x => isClaim(x)) || g.waiting().find(x => isBoss(x));
       if (!c) return;
@@ -921,7 +921,7 @@ Object.assign(SKILL_CARDS, {
     name: 'ここだけの話なんだけどね…', cost: 2, type: 'skill', rarity: 'skill', awake: true,
     text: '先頭3人に世間話+3\nそれ以外の全員に+1\n＋全員のイライラ-1\n1ステージに1回',
     play: (g) => {
-      g.addLog('近川「ここだけの話なんだけどね…」 列じゅうが聞き入って、少し落ち着いた');
+      g.addLog('近川さん「ここだけの話なんだけどね…」 列じゅうが聞き入って、少し落ち着いた');
       g.waiting().forEach((c, i) => g.gossip(c, i < 3 ? 3 + g.skillUp() : 1));
       g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 1); });
     },
@@ -930,7 +930,7 @@ Object.assign(SKILL_CARDS, {
     name: 'かんぺきなケイゴ', cost: 2, type: 'skill', rarity: 'skill', awake: true,
     text: '覚えたボーナスの合計\n＋4だけ前から接客\n先頭のタイプを1つ覚える\n1ステージに1回',
     play: (g) => {
-      g.addLog('カーナ「誠に恐れ入りますが、少々お待ちくださいませ」 かんぺきだ！');
+      g.addLog('カーナくん「誠に恐れ入りますが、少々お待ちくださいませ」 かんぺきだ！');
       const f = g.front(1)[0];
       g.serve(f, g.learnTotal() + 4 + g.skillUp() * 2);
       if (f) g.learnKind(g.kindGroup(f), 1);
@@ -975,7 +975,7 @@ Object.assign(SKILL_CARDS, {
     name: '「全員集合〜！レジ応援！」', cost: 3, type: 'skill', rarity: 'skill', awake: true,
     text: '並んでいる全員に接客5\n全員のイライラ-3\n1ステージに1回',
     play: (g) => {
-      g.addLog('稲荷「全員集合〜！ 1番から5番まで、ぜんぶ開けるよ〜！」');
+      g.addLog('稲荷さん「全員集合〜！ 1番から5番まで、ぜんぶ開けるよ〜！」');
       g.waiting().forEach(c => { c.irr = Math.max(0, (c.irr || 0) - 3); });
       g.waiting().forEach(c => g.serve(c, 5 + g.skillUp(), false));
     },
@@ -995,7 +995,7 @@ Object.assign(SKILL_CARDS, {
 // ----- キャラクター（全員レジ店員） -----
 const CHARS = {
   hinata: {
-    name: '海枝ちゃん', emoji: '🙋‍♀️', icon: 'img/hinata.svg', role: '元気な女子大生バイト', style: 'アグロタイプ',
+    name: '海枝ちゃん', emoji: '🙋‍♀️', icon: 'img/dot/hinata.png', role: '元気な女子大生バイト', style: 'アグロタイプ',
     hp: 10, mental: 20,
     desc: '愛想をふりまいて、安いカードで次々さばくアグロ型！',
     skillCard: 'kanban',
@@ -1003,7 +1003,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'speed', 'speed', 'speed', 'genkismile'],
   },
   oomoto: {
-    name: '大元さん', emoji: '👵', icon: 'img/oomoto.svg', role: 'ベテランパート', style: '安定タイプ',
+    name: '大元さん', emoji: '👵', icon: 'img/dot/oomoto.png', role: 'ベテランパート', style: '安定タイプ',
     hp: 7, mental: 30,
     unlockLv: 5,
     servePlus: 1,
@@ -1015,7 +1015,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'ochitsuki', 'aizuchi', 'aizuchi', 'bagging'],
   },
   iwataya: {
-    name: '岩田舎くん', emoji: '🧑', icon: 'img/iwataya.svg', role: 'ぶっきらぼうな男子高校生バイト', style: 'コンボタイプ',
+    name: '岩田舎くん', emoji: '🧑', icon: 'img/dot/iwataya.png', role: 'ぶっきらぼうな男子高校生バイト', style: 'コンボタイプ',
     hp: 12, mental: 15,
     ownCardDraw: 1,
     iiHalf: true,
@@ -1026,7 +1026,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'tebayaku', 'tebayaku', 'unazuku', 'mendou'],
   },
   ishimachi: {
-    name: '石町ちゃん', emoji: '🙇‍♀️', icon: 'img/ishimachi.svg', role: 'ドジっ子新人バイト', style: 'ギャンブルタイプ',
+    name: '石町ちゃん', emoji: '🙇‍♀️', icon: 'img/dot/ishimachi.png', role: 'ドジっ子新人バイト', style: 'ギャンブルタイプ',
     hp: 11, mental: 20,
     unlockLv: 3,
     dojiko: { crit: 0.20, doji: 0.15, super: 0.05 },   // 大成功 35%→20%（まろ決定）
@@ -1037,7 +1037,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'awawa', 'awawa', 'ganbarimasu', 'sumimasen'],
   },
   chikagawa: {
-    name: '近川さん', emoji: '🗣️', icon: 'img/chikagawa.svg', role: '話好きのパートさん', style: '世間話タイプ',
+    name: '近川さん', emoji: '🗣️', icon: 'img/dot/chikagawa.png', role: '話好きのパートさん', style: '世間話タイプ',
     hp: 10, mental: 22,
     unlockLv: 7,
     gossiper: true,
@@ -1048,7 +1048,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'saikin', 'saikin', 'uwasa', 'unun'],
   },
   kana: {
-    name: 'カーナくん', emoji: '🙋‍♂️', icon: 'img/kana.svg', role: 'まじめな留学生バイト', style: '成長タイプ',
+    name: 'カーナくん', emoji: '🙋‍♂️', icon: 'img/dot/kana.png', role: 'まじめな留学生バイト', style: '成長タイプ',
     hp: 11, mental: 18,
     unlockLv: 10,
     learner: { max: 4 },
@@ -1059,7 +1059,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'teinei', 'teinei', 'yubisashi', 'benkyou'],
   },
   yokoyama: {
-    name: '横山', emoji: '⚡', icon: 'img/yokoyama.svg', role: '伝説のレジ打ち', style: '伝説タイプ',
+    name: '横山', emoji: '⚡', icon: 'img/dot/yokoyama.png', role: '伝説のレジ打ち', style: '伝説タイプ',
     hp: 12, mental: 25,
     unlockLv: 50,
     legend: { serve: 2 },
@@ -1071,7 +1071,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'yk_scan', 'yk_scan', 'yk_zanzou', 'yk_manazashi'],
   },
   inari: {
-    name: '稲荷さん', emoji: '🎧', icon: 'img/inari.svg', role: 'レジチーフのパートさん', style: '指揮タイプ',
+    name: '稲荷さん', emoji: '🎧', icon: 'img/dot/inari.png', role: 'レジチーフのパートさん', style: '指揮タイプ',
     hp: 9, mental: 26,
     unlockLv: 40,
     chief: { every: 3, amount: 4 },
@@ -1082,7 +1082,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 'i_shiji', 'i_shiji', 'i_mekubase', 'i_miwatasu'],
   },
   shimokuni: {
-    name: '横浜さん', emoji: '👓', icon: 'img/shimokuni.svg', role: 'スマートに接客するメガネの次長', style: 'テクニックタイプ',
+    name: '横浜さん', emoji: '👓', icon: 'img/dot/shimokuni.png', role: 'スマートに接客するメガネの次長', style: 'テクニックタイプ',
     hp: 10, mental: 25,
     unlockLv: 30,
     smart: true,
@@ -1094,7 +1094,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 's_kotsu', 's_kotsu', 's_megane', 's_yudou'],
   },
   tahara: {
-    name: '田原さん', emoji: '🧢', icon: 'img/tahara.svg', role: '他店から来たヘルプのベテランアルバイター', style: 'オールラウンダータイプ',
+    name: '田原さん', emoji: '🧢', icon: 'img/dot/tahara.png', role: '他店から来たヘルプのベテランアルバイター', style: 'オールラウンダータイプ',
     hp: 11, mental: 22,
     unlockLv: 20,
     helper: true,
@@ -1105,7 +1105,7 @@ const CHARS = {
     deck: ['egao', 'egao', 'egao', 'egao', 'chotto', 'chotto', 't_help', 't_help', 't_yoso', 't_kizukai'],
   },
   yokohama: {
-    name: '田外さん', emoji: '👴', icon: 'img/yokohama.svg', role: '定年後に始めた新人バイト', style: '耐久タイプ',
+    name: '田外さん', emoji: '👴', icon: 'img/dot/yokohama.png', role: '定年後に始めた新人バイト', style: '耐久タイプ',
     hp: 8, mental: 30,
     unlockLv: 15,
     servePlus: -1,
