@@ -790,3 +790,38 @@ body.hasback .screen { padding-top: 46px; }
   100% { background-position: -360px 0; }
 }
 @media (prefers-reduced-motion: reduce) { .yay, .sad { animation: none; background-position: -360px 0; } .fx-guts { display: none; } }
+
+/* ===== 手触り（押した瞬間の反応・モーダル開閉） ===== */
+.btn, .modebtn, .restbtn, .evbtn, .ctile, .islot, .backfix, .char {
+  transition: transform .08s ease-out, box-shadow .08s ease-out, border-color .08s ease-out;
+}
+.card, .cust { transition: transform .08s ease-out, opacity .3s, box-shadow .08s ease-out; }
+button:not(:disabled):active { transform: translateY(2px); }
+.btn:disabled:active, .islot:disabled:active { transform: none; }
+.card:active, .card.pressing { transform: translateY(1px) scale(.97); box-shadow: 0 1px 3px #0003; }
+.card.unplayable:active, .card.used:active { transform: none; box-shadow: 0 3px 6px #0002; }
+.cust:not(.done):active, .cust.pressing { transform: scale(.97); box-shadow: 0 1px 3px #0003; }
+.cust.target:active { transform: translateY(-3px) scale(.97); }
+.char:not(.locked):active { transform: scale(.99); }
+.ctile:active { transform: translateY(2px) scale(.98); }
+.islot:not(:disabled):active { transform: translateY(2px); box-shadow: 0 0 0 #e0b060; }
+[data-lp] { -webkit-touch-callout: none; }
+.modal { animation: modalFade .18s ease-out; }
+.modal-in { animation: modalPop .18s ease-out; }
+.modal.closing { animation: modalFadeOut .17s ease-in forwards; pointer-events: none; }
+.modal.closing .modal-in { animation: modalPopOut .17s ease-in forwards; }
+@keyframes modalFade { from { opacity: 0; } }
+@keyframes modalFadeOut { to { opacity: 0; } }
+@keyframes modalPop { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+@keyframes modalPopOut { to { opacity: 0; transform: translateY(8px) scale(.96); } }
+/* 音量スライダー（一時停止） */
+.volbox { margin: 10px auto 2px; max-width: 320px; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 2px 6px #0001; }
+.volrow { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-weight: bold; font-size: .9em; }
+.volrow span { flex: 0 0 64px; text-align: left; }
+.volrow input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); height: 28px; }
+.volrow b { flex: 0 0 44px; text-align: right; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .modal, .modal-in, .modal.closing, .modal.closing .modal-in { animation: none !important; }
+  .btn, .modebtn, .restbtn, .evbtn, .ctile, .islot, .backfix, .char, .card, .cust { transition: none !important; }
+  .card:active, .card.pressing, .cust:not(.done):active, .cust.pressing, .char:not(.locked):active, .ctile:active { transform: none; }
+}

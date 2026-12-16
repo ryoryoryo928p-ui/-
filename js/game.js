@@ -2527,12 +2527,15 @@ const DEST_HELP = {
   power: '✨ 心得：使うとこのシフト中ずっと効く（カードは消える）',
 };
 const LongPress = {
-  t: null, fired: false, x: 0, y: 0,
+  t: null, fired: false, moved: false, x: 0, y: 0, el: null,
   init() {
     document.addEventListener('pointerdown', (e) => {
       this.fired = false;
+      this.moved = false;
       const el = e.target.closest('[data-lp]');
       if (!el) return;
+      this.el = el;
+      el.classList.add('pressing'); // 押した瞬間の反応（長押し中も沈んだまま）
       this.x = e.clientX; this.y = e.clientY;
       clearTimeout(this.t);
       this.t = setTimeout(() => {
@@ -2541,12 +2544,14 @@ const LongPress = {
         showInfo(el.dataset.lp);
       }, 450);
     });
-    const cancel = () => clearTimeout(this.t);
+    const cancel = () => { clearTimeout(this.t); if (this.el) this.el.classList.remove('pressing'); this.el = null; };
     document.addEventListener('pointerup', cancel);
     document.addEventListener('pointercancel', cancel);
-    document.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - this.x, e.clientY - this.y) > 10) cancel(); });
-    // 長押しのあとのクリックは使わない（誤タップ防止）
-    document.addEventListener('click', (e) => { if (this.fired) { this.fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    document.addEventListener('pointermove', (e) => {
+      if (this.el && Math.hypot(e.clientX - this.x, e.clientY - this.y) > 10) { this.moved = true; cancel(); }
+    });
+    // 長押し・指ずらしのあとのクリックは使わない（誤タップ防止）
+    document.addEventListener('click', (e) => { if (this.fired || this.moved) { this.fired = false; this.moved = false; e.stopPropagation(); e.preventDefault(); } }, true);
     document.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-lp]')) e.preventDefault(); });
   },
 };
@@ -2971,15 +2976,25 @@ function render() {
       const app = document.getElementById('app');
       const html = pauseModal();
       const cur = app.querySelector('.pausemodal');
-      if (!cur || cur.dataset.html !== html) {
-        if (cur) cur.remove();
-        app.insertAdjacentHTML('beforeend', html);
-        app.querySelector('.pausemodal').dataset.html = html;
+      if (cur && cur.classList.contains('closing')) { // 閉じ途中で開き直したらそのまま戻す
+        cur.classList.remove('closing');
+        clearTimeout(cur._closeT);
+        cur.dataset.html = html;
+      } else if (!cur || cur.dataset.html !== html) {
+        const dragging = cur && cur.contains(document.activeElement) && document.activeElement.type === 'range';
+        if (!dragging) { // 音量スライダーを触っている間は作り直さない
+          if (cur) cur.remove();
+          app.insertAdjacentHTML('beforeend', html);
+          app.querySelector('.pausemodal').dataset.html = html;
+        }
       }
     } else { G.paused = false; const cur = document.querySelector('.pausemodal'); if (cur) cur.remove(); }
   } else {
     const cur = document.querySelector('.pausemodal');
-    if (cur) cur.remove();
+    if (cur && !cur.classList.contains('closing')) { // 開くときと同じ経路で閉じる（入力は止めない）
+      cur.classList.add('closing');
+      cur._closeT = setTimeout(() => cur.remove(), 170);
+    }
   }
   fixBackButton();
   Run.autosave();
@@ -2998,6 +3013,10 @@ function pauseModal() {
     <button class="btn big" onclick="G.paused = false; render()">▶ つづける</button>
     <button class="btn" onclick="G.paused = false; G.howtoBack = G.screen; G.screen = 'howto'; render(); window.scrollTo(0, 0)">❓ あそびかた</button>
     <button class="btn" onclick="FX.toggleMode()">🎬 演出：${FX.MODES[FX.mode()].label}</button>
+    <div class="volbox">
+      <label class="volrow"><span>🎵 BGM</span><input type="range" min="0" max="100" step="1" value="${Math.round(Vol.bgm * 100)}" oninput="setVolFromSlider('bgm', this)"><b id="volBgmVal">${Math.round(Vol.bgm * 100)}%</b></label>
+      <label class="volrow"><span>🔔 SE</span><input type="range" min="0" max="100" step="1" value="${Math.round(Vol.se * 100)}" oninput="setVolFromSlider('se', this)"><b id="volSeVal">${Math.round(Vol.se * 100)}%</b></label>
+    </div>
     ${G.pauseQuit ? `<p class="hint">${quitNote}</p>
       <button class="btn danger" onclick="pauseToTitle()">タイトルにもどる</button><button class="btn ghost" onclick="G.pauseQuit = false; render()">やめる</button>`
       : '<button class="btn ghost" onclick="G.pauseQuit = true; render()">🏠 タイトルにもどる…</button>'}
@@ -3043,7 +3062,7 @@ function renderScreen() {
         ${curLevel() >= PERK_LV.legend ? '<div class="legend">👑 伝説のレジ係</div>' : ''}
         <h1 class="${curLevel() >= PERK_LV.legend ? 'gold' : ''}">接客無双</h1>
         ${achTitle() ? `<div class="mytitle">${achTitle().icon} 称号「${esc(achTitle().title)}」</div>` : ''}
-        <p class="sub">スーパーのレジ店員ローグライク・カードゲーム<br><small>build 2026-12-15e（しょんぼり・ガッツポーズ）</small></p>
+        <p class="sub">スーパーのレジ店員ローグライク・カードゲーム<br><small>build 2026-12-17a（手触り・音量）</small></p>
         <div class="titlebtns">
           ${Run.peek() ? `<button class="modebtn resume" onclick="Run.resume()"><b>▶ 続きから</b><small>${esc(Run.label())}</small></button>` : ''}
           ${!Save.data.tutorialDone ? `<button class="modebtn tutbtn ${Save.data.plays ? '' : 'recommend'}" onclick="Tut.start()"><b>🔰 研修</b><small>${Save.data.plays ? '' : 'はじめての人におすすめ！'}3ステージで基本を練習・修了で${TUTORIAL.reward.coins.toLocaleString()}円</small></button>` : ''}

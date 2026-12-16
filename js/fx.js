@@ -3,21 +3,67 @@
 //  画面は毎回まるごと描き直すので、演出は body 直下に重ねて出す
 // =========================================================
 
-// ----- BGM（通常とトラブル時の2曲をループ。🔊でオンオフ） -----
+// ----- 音量設定（BGM/SE別。一時停止メニューのスライダーで調整・保存） -----
+// iPhoneは Audio.volume が効かないので、BGMもWeb Audioのゲイン経由で音量を変える。
+// 初期値は BGM 0.30（従来の実質最大の約1/3）、SE 0.80（従来より少し小さめ）。
+const Vol = {
+  bgm: 0.30,
+  se: 0.80,
+  load() {
+    try {
+      const v = JSON.parse(localStorage.getItem('reji-mae-vol') || 'null');
+      if (v) {
+        if (typeof v.bgm === 'number') this.bgm = Math.min(1, Math.max(0, v.bgm));
+        if (typeof v.se === 'number') this.se = Math.min(1, Math.max(0, v.se));
+      }
+    } catch (e) { /* 保存できない環境 */ }
+  },
+  save() {
+    try { localStorage.setItem('reji-mae-vol', JSON.stringify({ bgm: this.bgm, se: this.se })); } catch (e) { /* 保存できない環境 */ }
+  },
+  set(kind, v) {
+    v = Math.min(1, Math.max(0, v));
+    if (kind === 'bgm') { this.bgm = v; if (Sound.bgmGain) Sound.bgmGain.gain.value = v; }
+    else { this.se = v; if (Sound.seGain) Sound.seGain.gain.value = v; }
+    this.save();
+  },
+};
+Vol.load();
+// スライダー操作（再描画しないのでドラッグ中に値が飛ばない）
+function setVolFromSlider(kind, el) {
+  Vol.set(kind, Number(el.value) / 100);
+  const lab = document.getElementById(kind === 'bgm' ? 'volBgmVal' : 'volSeVal');
+  if (lab) lab.textContent = Math.round(Vol[kind] * 100) + '%';
+  if (kind === 'se' && !Sound.muted && Date.now() - (setVolFromSlider._t || 0) > 150) { setVolFromSlider._t = Date.now(); Sound.play('tap'); } // SEはその場で確認できるように（間引き付き）
+}
+
+// ----- BGM（場面ごとに曲をループ。🔊でオンオフ） -----
 const BGM = {
   tracks: { normal: 'audio/perfectly_stocked.mp3', trouble: 'audio/pantry_panic.mp3', shop: 'audio/sunday_market_stroll.mp3', result: 'audio/stage_clear_bonus.mp3', menu: 'audio/sunlight_through_the_blinds.mp3' },
-  vol: 0.35,
   els: {},
   current: null,     // いま鳴らしたい曲
   unlocked: false,   // ブラウザは最初のタップまで音を出せない
+  retryPending: false, // play() が弾かれたら次の契機（タップ・復帰）で再試行
   el(name) {
     if (!this.els[name]) {
       const a = new Audio(this.tracks[name]);
-      a.loop = true; a.preload = 'auto'; a.volume = this.vol;
+      a.loop = true; a.preload = 'auto';
       this.els[name] = a;
+      this.route(a);
     }
     return this.els[name];
   },
+  // ゲイン経由に接続する（要素ごとに1回だけ。AudioContextがまだ無いときは後で）
+  route(a) {
+    if (a._routed) return;
+    const ac = Sound.ac();
+    if (!ac || !Sound.bgmGain) return;
+    try {
+      ac.createMediaElementSource(a).connect(Sound.bgmGain);
+      a._routed = true;
+    } catch (e) { /* 接続できなくても素の音量で鳴る */ }
+  },
+  routeAll() { for (const a of Object.values(this.els)) this.route(a); },
   // いまの状況でどっちの曲を鳴らすか
   want() {
     if (typeof G === 'undefined') return 'normal';
@@ -32,32 +78,69 @@ const BGM = {
     }
     return 'normal';
   },
-  // 鳴らすのは常に1曲だけ。iPhoneは音量を変えられないのでフェードはせず、切り替え時はほかの曲を必ず止める
+  playEl(a) {
+    try {
+      const p = a.play();
+      if (p && p.catch) p.then(() => { this.retryPending = false; }).catch(() => { this.retryPending = true; });
+      else this.retryPending = false;
+    } catch (e) { this.retryPending = true; }
+  },
+  // 鳴らすのは常に1曲だけ。切り替え時はほかの曲を必ず止める
   update() {
     if (typeof G !== 'undefined' && G.fast) return;
+    if (typeof document !== 'undefined' && document.hidden) { this.pauseAll(); return; }
     const name = Sound.muted || !this.unlocked ? null : this.want();
     for (const [k, a] of Object.entries(this.els)) {
       if (k !== name && !a.paused) a.pause();
     }
     if (name) {
       const a = this.el(name);
+      this.route(a);
       if (name !== this.current && !['normal', 'menu'].includes(name)) a.currentTime = 0; // トラブル・お店・結果の曲は毎回頭から
-      if (a.paused) { const p = a.play(); if (p) p.catch(() => {}); }
+      if (a.paused) this.playEl(a);
     }
     this.current = name;
   },
+  pauseAll() {
+    for (const a of Object.values(this.els)) if (!a.paused) a.pause();
+  },
+  // バックグラウンドへ回ったら止め、戻ったら続きから再開する
+  pauseForBackground() { this.pauseAll(); },
+  resume() {
+    if (typeof document !== 'undefined' && document.hidden) return; // 隠れている間は絶対に鳴らさない
+    const wasStopped = Sound.wake(); // interrupted等からも起こす
+    this.routeAll();
+    this.update();
+    // 要素は再生中表示なのにcontextが止まっていた（他アプリの割り込み）場合は止めて鳴らし直す
+    const a = this.current && this.els[this.current];
+    if (wasStopped && a && !a.paused && !Sound.muted && this.unlocked) {
+      a.pause();
+      this.playEl(a);
+    }
+  },
   unlock() {
-    if (this.unlocked) return;
+    if (this.unlocked) { this.resume(); return; }
     this.unlocked = true;
+    Sound.wake();
+    this.routeAll();
     this.update();
   },
 };
-document.addEventListener('pointerdown', () => BGM.unlock(), { once: true, capture: true });
-document.addEventListener('keydown', () => BGM.unlock(), { once: true, capture: true });
+document.addEventListener('pointerdown', () => BGM.unlock(), { capture: true });
+document.addEventListener('keydown', () => BGM.unlock(), { capture: true });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) BGM.pauseForBackground();
+  else BGM.resume();
+});
+window.addEventListener('pagehide', () => BGM.pauseForBackground());
+window.addEventListener('pageshow', () => BGM.resume());
+window.addEventListener('focus', () => BGM.resume());
 
 // ----- 効果音（Web Audio で鳴らす。音声ファイルは使わない） -----
 const Sound = {
   ctx: null,
+  bgmGain: null, // BGM用マスターゲイン（iPhoneで音量を効かせるため）
+  seGain: null,  // SE用マスターゲイン
   muted: false,
   init() {
     try { this.muted = localStorage.getItem('reji-mae-muted') === '1'; } catch (e) { /* 保存できない環境 */ }
@@ -74,9 +157,25 @@ const Sound = {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       this.ctx = new AC();
+      this.bgmGain = this.ctx.createGain();
+      this.bgmGain.gain.value = Vol.bgm;
+      this.bgmGain.connect(this.ctx.destination);
+      this.seGain = this.ctx.createGain();
+      this.seGain.gain.value = Vol.se;
+      this.seGain.connect(this.ctx.destination);
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
     return this.ctx;
+  },
+  // suspended だけでなく interrupted（他アプリの音声割り込み）等からも起こす。
+  // 止まっていたら true を返す（BGMの鳴らし直し判定用）。
+  wake() {
+    const ac = this.ac();
+    if (!ac) return false;
+    if (ac.state !== 'running') {
+      try { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 次の契機で再試行 */ }
+      return true;
+    }
+    return false;
   },
   // 単音：周波数、長さ、波形、開始までの遅れ、音量
   tone(freq, dur, type = 'sine', delay = 0, vol = 0.15, slideTo = null) {
@@ -91,7 +190,7 @@ const Sound = {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(ac.destination);
+    o.connect(g).connect(this.seGain || ac.destination);
     o.start(t);
     o.stop(t + dur + 0.02);
   },
@@ -106,11 +205,12 @@ const Sound = {
     const g = ac.createGain();
     g.gain.value = vol;
     src.buffer = buf;
-    src.connect(g).connect(ac.destination);
+    src.connect(g).connect(this.seGain || ac.destination);
     src.start(ac.currentTime + delay);
   },
   play(name) {
     if (this.muted || (typeof G !== 'undefined' && G.fast)) return;
+    this.wake();
     try {
       switch (name) {
         case 'tap': this.tone(880, 0.06, 'square', 0, 0.05); break;
